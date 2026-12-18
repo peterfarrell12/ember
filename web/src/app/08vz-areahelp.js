@@ -61,8 +61,11 @@ function ahAiFacts() {
     tone: !!CO.tone,
     facts: rows.filter(r => r.kind === 'fact').length,
     avoid: rows.filter(r => r.kind === 'avoid').length,
+    targets: ahCount(typeof bkTargets === 'function' ? bkTargets() : null),
+    plan: !!(CO.aiDay && monthPlanClean(CO.aiDay.plan)),
   };
 }
+const ahCount = x => (Array.isArray(x) ? x.length : x && typeof x === 'object' ? Object.keys(x).length : 0);
 function ahTeamFacts() {
   const ms = ((TM.mine && TM.mine.members) || []).filter(m => m.status !== 'removed' && !inviteGone(m));
   return {

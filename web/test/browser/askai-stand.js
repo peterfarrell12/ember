@@ -60,7 +60,17 @@ window.__salesStand = { leads: 'people' };
               ? 'leads'
               : /^You help someone who sells coaching think about one lead/.test(input)
                 ? 'lead'
-                : '';
+                : /^You help a coach read a client's weekly check-in/.test(input)
+                  ? 'checkin'
+                  : /^You help a coach write to a client/.test(input)
+                    ? 'chat'
+                    : /^You help a fitness coach read their business figures/.test(input)
+                      ? 'numbers'
+                      : /^You are a calm, experienced mentor/.test(input)
+                        ? 'month'
+                        : /^You help a fitness coach turn a sales call into posts/.test(input)
+                          ? 'call'
+                          : '';
       if (!kind) return json(input, o);
       window.__askPrompts.push({ kind, input });
       await new Promise(r => setTimeout(r, 120));
@@ -69,6 +79,62 @@ window.__salesStand = { leads: 'people' };
         e.code = 'rate_limited';
         throw e;
       }
+      // the numbers the app said may be used: the read uses the first, and invents one to be taken out
+      const may = ((/Every number you may use: ([^\n]*)/.exec(input) || [])[1] || '').split(',').filter(Boolean);
+      if (kind === 'checkin')
+        return { summary: 'A steady week.', reply: 'Good week. Keep the evening walks going and log Saturday.' };
+      if (kind === 'chat') return { text: 'Thanks for the update. How did the session on Thursday feel?' };
+      if (kind === 'numbers')
+        return {
+          reasons: [
+            `The figure of ${may[0] || 'none'} may come from the new link in your bio.`,
+            'You likely had 9731 visits from the post.',
+          ],
+          ask: 'What did you post on the days people enquired?',
+        };
+      if (kind === 'month')
+        return {
+          said: `Enquiries held at ${may[0] || 'none'}. You will double your income next month.`,
+          items: [
+            {
+              change: 'Answer new enquiries the same day',
+              figure: 'Leads in',
+              step: 'Block 15 minutes at 6pm',
+              measure: 'Leads in',
+            },
+            {
+              change: 'Book more first calls',
+              figure: 'Calls booked',
+              step: 'Add the booking link to your bio',
+              measure: 'Calls booked',
+            },
+            {
+              change: 'Follow up the quiet ones',
+              figure: 'Leads in',
+              step: 'Message three people who went quiet',
+              measure: 'Replies',
+            },
+          ],
+        };
+      if (kind === 'call')
+        return {
+          ideas: [
+            {
+              title: 'No time to train',
+              platform: 'ig',
+              hook: 'Most people think they have no time.',
+              caption: 'Three short sessions a week is a real start. Pick the days now.',
+              from: 'A worry about time',
+            },
+            {
+              title: 'Aoife and her meals',
+              platform: 'ig',
+              hook: 'Aoife asked',
+              caption: 'Aoife wanted to know about meals.',
+              from: '',
+            },
+          ],
+        };
       if (kind === 'help')
         return { answer: 'Go to Forms, choose the form, then set the day and time under Who gets it.', found: true };
       if (kind === 'clients')

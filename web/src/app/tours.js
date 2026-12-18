@@ -665,7 +665,7 @@ export const TOURS = {
     },
     {
       id: 'co-ai',
-      v: 1,
+      v: 2,
       t: 'Ember AI',
       s: 'Ask it about your coaching; it prepares and you send.',
       mins: 2,
@@ -677,6 +677,24 @@ export const TOURS = {
           go: 'co.ai',
           t: 'Ask anything',
           s: 'About a client, your list, the pipeline or how Ember works. Each answer says what it was worked from, and nothing is sent or saved until you press.',
+        },
+        {
+          at: 'ai.day',
+          go: 'co.ai',
+          t: 'Your day',
+          s: 'What needs you today, check-ins first, then messages, then leads. Draft one, or Draft the lot: it says how many first, and every draft waits for you, unsent.',
+        },
+        {
+          at: 'ai.numbers',
+          go: 'co.ai',
+          t: 'Your numbers',
+          s: 'Last week as Coach Command counts it, and what moved. Ember AI’s read may only use those figures, and Review the month leaves you three changes to keep or leave.',
+        },
+        {
+          at: 'ai.call',
+          go: 'co.ai',
+          t: 'Posts from a call',
+          s: 'Paste a sales call you recorded elsewhere. Names come out on your device first, and the ideas are about the topic, never the person.',
         },
         {
           at: 'ai.meter',
