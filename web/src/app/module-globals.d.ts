@@ -420,6 +420,11 @@ declare global {
   const breakCheck: typeof m35.breakCheck;
   const breakWeeks: typeof m35.breakWeeks;
   const breakEnding: typeof m35.breakEnding;
+  const NO_REPLY_DAYS: typeof m35.NO_REPLY_DAYS;
+  const SILENT_DAYS: typeof m35.SILENT_DAYS;
+  const replyState: typeof m35.replyState;
+  const READY_VIEWS: typeof m35.READY_VIEWS;
+  const waitedFor: typeof m35.waitedFor;
   const PLATFORMS: typeof m36.PLATFORMS;
   const platformOf: typeof m36.platformOf;
   const NOTE_MAX: typeof m36.NOTE_MAX;

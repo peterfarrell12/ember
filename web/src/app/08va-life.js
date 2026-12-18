@@ -73,12 +73,12 @@ function cdInvRows(cols) {
       const life = lifeInv(l),
         late = typeof fdInvLate === 'function' && fdInvLate(l),
         name = l.client_name || 'No name';
-      return `<tr class="lf-inv" id="lfInv-${l.id}"><td class="pick"></td><td><span class="row" style="gap:10px"><span class="av sm lf-av">${ic('mail')}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${lifePill(life)}<span class="tiny ${late ? 'fd-stall' : 'muted'}">${esc(life.words)}${late ? ', not accepted yet' : ''}</span></span></span></span></td><td colspan="${cols.length + 1}"><span class="row lf-acts">${lifeInvActs(l, name)}</span></td></tr>`;
+      return `<tr class="lf-inv" id="lfInv-${l.id}"><td class="pick"></td><td><span class="row" style="gap:10px"><span class="av sm lf-av">${ic('send')}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${lifePill(life)}<span class="tiny ${late ? 'fd-stall' : 'muted'}">${esc(life.words)}${late ? ', not accepted yet' : ''}</span></span></span></span></td><td colspan="${cols.length + 1}"><span class="row lf-acts">${lifeInvActs(l, name)}</span></td></tr>`;
     })
     .join('')}`;
 }
 const lifeInvActs = (l, name) =>
-  `<button class="btn sm ghost" data-act="cgInviteCopy" data-code="${esc(l.code)}">${ic('link')} Copy link</button><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(name)}">${ic('copy')} Copy a reminder</button><button class="btn sm ghost" data-act="lfEmail" data-id="${l.id}">${ic('mail')} Email it again</button><button class="icon-btn" data-act="cgInviteCancel" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(name)}" title="Withdraw">${ic('x')}</button>`;
+  `<button class="btn sm ghost" data-act="cgInviteCopy" data-code="${esc(l.code)}">${ic('link')} Copy link</button><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(name)}">${ic('copy')} Copy a reminder</button><button class="btn sm ghost" data-act="lfEmail" data-id="${l.id}">${ic('send')} Email it again</button><button class="icon-btn" data-act="cgInviteCancel" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(name)}" title="Withdraw">${ic('x')}</button>`;
 /* email an invitation again: the server knows the address the coach gave, and refuses a fourth send or one
    within twelve hours; until the owner has set up an email sender it says so */
 A.lfEmail = async ({ id }, el) => {
@@ -109,7 +109,7 @@ function cmInvitesPhone() {
       const life = lifeInv(l),
         late = typeof fdInvLate === 'function' && fdInvLate(l),
         name = l.client_name || 'No name';
-      return `<div class="crow lf-prow"><span class="av lf-av">${ic('mail')}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="small ${late ? 'fd-stall' : 'muted'}">${esc(life.words)}</span><span class="row lf-acts">${lifeInvActs(l, name)}</span></span></div>`;
+      return `<div class="crow lf-prow"><span class="av lf-av">${ic('send')}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="small ${late ? 'fd-stall' : 'muted'}">${esc(life.words)}</span><span class="row lf-acts">${lifeInvActs(l, name)}</span></span></div>`;
     })
     .join('')}</section>`;
 }

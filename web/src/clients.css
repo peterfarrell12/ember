@@ -424,3 +424,96 @@ table.ctab tr.lf-grp td {
 .brk-what {
   background: var(--surface-2);
 }
+
+/* ---------- ready views and a quick look from a row (08va-peek.js) ---------- */
+.rv-h {
+  align-self: center;
+  margin-right: 2px;
+}
+.chip-b.rv-c .tn {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chip-b.rv-c[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.chip-b.rv-c[aria-pressed='true'] .tn {
+  color: inherit;
+}
+.rv-w {
+  display: block;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rv-w[data-k='you'] {
+  color: var(--gold-ink);
+}
+.ctab .pv-btn {
+  flex: none;
+}
+table.ctab tr.pv-on > td {
+  background: var(--surface-2);
+}
+.pv {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  bottom: 16px;
+  width: min(380px, calc(100vw - 32px));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ink) 18%, transparent);
+  overflow: hidden;
+}
+.pv-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.pv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: var(--s3);
+  gap: var(--s3);
+}
+.pv-s {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pv-m {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pv-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pv-f {
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.pv-k {
+  padding: 0 var(--s3) var(--s3);
+  margin: 0;
+}

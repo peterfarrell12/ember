@@ -182,3 +182,52 @@ export function breakEnding(b, today) {
   if (today > b.to && today <= addDays(b.to, 3)) return 'back';
   return '';
 }
+
+/* ---------- who owes a reply (Clients round two, F) ---------- */
+/** How long a message of the coach's waits with no answer before the client reads as "No reply yet". */
+export const NO_REPLY_DAYS = 2;
+/** How long with no message either way before a client reads as "No message in 30 days". */
+export const SILENT_DAYS = 30;
+
+/**
+ * Who the conversation waits on, from its messages (oldest first; f 'u' the client, 'c' the coach).
+ *  - 'you': the client wrote last and the coach has not answered;
+ *  - 'them': the coach wrote last, NO_REPLY_DAYS or more ago, and the client has not answered;
+ *  - 'silent': nothing either way for SILENT_DAYS (or nothing ever);
+ *  - '' otherwise.
+ * `at` is when the last message went. Messages a rule or a broadcast sent count as the coach's.
+ * @param {Array<{ f?: string, ts?: number }>} thread
+ * @param {number} now
+ * @returns {{ k: '' | 'you' | 'them' | 'silent', at: number }}
+ */
+export function replyState(thread, now) {
+  const ms = (thread || []).filter(m => m && (m.f === 'u' || m.f === 'c') && Number.isFinite(m.ts));
+  const last = ms[ms.length - 1];
+  if (!last) return { k: 'silent', at: 0 };
+  const at = /** @type {number} */ (last.ts);
+  if (now - at >= SILENT_DAYS * DAY) return { k: 'silent', at };
+  if (last.f === 'u') return { k: 'you', at };
+  if (now - at >= NO_REPLY_DAYS * DAY) return { k: 'them', at };
+  return { k: '', at };
+}
+
+/** The ready-made views over the clients list, in their order. Drafts for the owner and Cillian. */
+export const READY_VIEWS = Object.freeze([
+  ['you', 'Waiting on you'],
+  ['them', 'No reply yet'],
+  ['lined', 'Nothing lined up'],
+  ['silent', 'No message in ' + SILENT_DAYS + ' days'],
+]);
+
+/**
+ * "2 hours", "3 days": how long a message has waited, said plainly.
+ * @param {number} at
+ * @param {number} now
+ */
+export function waitedFor(at, now) {
+  const h = Math.max(0, Math.floor((now - at) / 36e5));
+  if (h < 1) return 'under an hour';
+  if (h < 24) return h + ' hour' + (h === 1 ? '' : 's');
+  const d = Math.floor(h / 24);
+  return d + ' day' + (d === 1 ? '' : 's');
+}

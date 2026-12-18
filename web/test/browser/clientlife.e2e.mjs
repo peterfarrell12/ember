@@ -128,6 +128,44 @@ await step('an archived client is under Archived, and Everyone no longer counts 
   assert.equal(await desk.locator('#cdBody tr[data-act="coClient"]').count(), 1);
   await act(desk, 'coArchive', { id: 's2' });
 });
+await step('ready views: Waiting on you shows only those whose last message is theirs, with how long ago', async () => {
+  await clients(desk);
+  await desk.click('#cdLife [data-k="all"]');
+  await settle(desk, 200);
+  const chip = desk.locator('[data-act="cdReady"][data-k="you"]');
+  const n = +(await chip.locator('.tn').textContent());
+  assert.ok(n >= 1, 'waiting on you ' + n);
+  await chip.click();
+  await settle(desk, 300);
+  assert.equal(await chip.getAttribute('aria-pressed'), 'true');
+  assert.equal(await desk.locator('#cdBody tr[data-act="coClient"]').count(), n);
+  assert.match(await desk.innerText('#cdBody .rv-w'), /^Wrote .+ ago$/);
+  await chip.click();
+  await settle(desk, 300);
+  assert.equal(await chip.getAttribute('aria-pressed'), 'false');
+});
+await step('a quick look from a row: the panel, J to the next client, Esc to close, Open their page', async () => {
+  await clients(desk);
+  await desk.click('#cdBody tr[data-act="coClient"] [data-act="cdPeek"]');
+  await settle(desk, 300);
+  const first = await desk.innerText('#cdPeek .pv-h b');
+  assert.ok(await desk.locator('#cdPeek #pkMsgs').count(), 'messages in the look');
+  assert.equal(await desk.locator('#cdBody tr.pv-on').count(), 1);
+  await desk.keyboard.press('j');
+  await settle(desk, 200);
+  assert.notEqual(await desk.innerText('#cdPeek .pv-h b'), first);
+  await desk.keyboard.press('Escape');
+  await settle(desk, 200);
+  assert.equal(await desk.locator('#cdPeek').count(), 0);
+  assert.equal(await desk.locator('#cdBody tr.pv-on').count(), 0);
+  await desk.click('#cdBody tr[data-act="coClient"] [data-act="cdPeek"]');
+  await settle(desk, 300);
+  await desk.click('#cdPeek [data-to="coClient"]');
+  await settle(desk, 500);
+  assert.equal(await desk.locator('#cdPeek').count(), 0);
+  assert.ok(await desk.locator('#chHd').count(), 'their page opened');
+  await act(desk, 'close');
+});
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
 for (const [w, th] of [

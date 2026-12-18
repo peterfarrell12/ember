@@ -100,3 +100,47 @@ test('a break: the dates that can be set, the weeks it excuses, and the To do as
   assert.equal(breakEnding(b, '2026-12-24'), '');
   assert.ok(CO_BREAK_WHY.away && CO_BREAK_WHY.other);
 });
+
+test('who the conversation waits on, and the words for how long', async () => {
+  const { replyState, waitedFor, READY_VIEWS, NO_REPLY_DAYS } = await import('../src/app/clientlife.js');
+  const now = Date.parse('2026-12-18T12:00:00Z'),
+    h = 36e5;
+  assert.deepEqual(replyState([], now), { k: 'silent', at: 0 });
+  assert.equal(
+    replyState(
+      [
+        { f: 'c', ts: now - 5 * h },
+        { f: 'u', ts: now - 2 * h },
+      ],
+      now,
+    ).k,
+    'you',
+  );
+  assert.equal(
+    replyState(
+      [
+        { f: 'u', ts: now - 50 * h },
+        { f: 'c', ts: now - 3 * h },
+      ],
+      now,
+    ).k,
+    '',
+  );
+  assert.equal(replyState([{ f: 'c', ts: now - NO_REPLY_DAYS * 24 * h }], now).k, 'them');
+  assert.equal(replyState([{ f: 'u', ts: now - 31 * 24 * h }], now).k, 'silent');
+  // anything else in a thread (a note of the app's own) is not a message either way
+  assert.equal(
+    replyState(
+      [
+        { f: 'u', ts: now - h },
+        { f: 'x', ts: now },
+      ],
+      now,
+    ).k,
+    'you',
+  );
+  assert.equal(waitedFor(now - 20 * 60e3, now), 'under an hour');
+  assert.equal(waitedFor(now - 3 * h, now), '3 hours');
+  assert.equal(waitedFor(now - 49 * h, now), '2 days');
+  assert.equal(READY_VIEWS.length, 4);
+});

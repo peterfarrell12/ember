@@ -394,6 +394,8 @@ function cdRows() {
         (CD.f === 'arch' ? coArchived(c) : !coArchived(c)) &&
         // the tab of where they are (08va-life.js): Joining, On a break, Stopped sharing...
         (!CD.f.startsWith('life:') || cdLifeOk(c)) &&
+        // a ready view (08va-peek.js): Waiting on you, No reply yet, Nothing lined up, No message in 30 days
+        (!CD.f.startsWith('rv:') || readyIn(c, CD.f.slice(3))) &&
         (!q ||
           c.name.toLowerCase().includes(q) ||
           (c.st.progN || '').toLowerCase().includes(q) ||
@@ -403,6 +405,7 @@ function cdRows() {
         (CD.f === 'all' ||
           CD.f === 'arch' ||
           CD.f.startsWith('life:') ||
+          CD.f.startsWith('rv:') ||
           // a term near its end or past it (08vx-terms.js)
           (CD.f === 'renew' && trmDue(c)) ||
           // one of the dashboard's states (08vq-dash.js)
@@ -436,7 +439,7 @@ function cdTableBody() {
         const st = c.st || {};
         return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}">
         <td class="pick">${c.kind === 'me' ? '' : `<input type="checkbox" data-act="cdPick" data-id="${c.id}" ${CD.sel.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.name)}">`}</td>
-        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? youPill(c) : kindPill(c)}${guided() ? lifePill(lifeFor(c)) + (lifeQuiet(c) ? '' : lightPill(c)) : engPill(c) + (c.paused ? '<span class="pill">Paused</span>' : '')}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
+        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? youPill(c) : kindPill(c)}${guided() ? lifePill(lifeFor(c)) + (lifeQuiet(c) ? '' : lightPill(c)) : engPill(c) + (c.paused ? '<span class="pill">Paused</span>' : '')}${cols.includes('tags') ? '' : tagPills(c)}</span>${guided() ? rvWaitLine(c) : ''}</span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}${peekBtn(c)}</span></td>
         ${cols.map(k => `<td class="c-${k}">${CD_COLS[k][2](c, st, al)}</td>`).join('')}<td class="cd-ce"></td>
       </tr>`;
       })
@@ -551,9 +554,10 @@ const cdFiltered = () => !!(CD.q || CD.tags.length || CD.f !== 'all');
    search or filter that could be kept */
 function cdViewsBar() {
   const views = CO.views || [],
-    save = !CD.view && (cdFiltered() || CD.s);
-  if (!views.length && !save && !CD.view) return '';
-  return `<div class="cd-bar" id="cdBar"><div class="chips">${views
+    save = !CD.view && (cdFiltered() || CD.s),
+    ready = cdReadyChips();
+  if (!views.length && !save && !CD.view && !ready) return '';
+  return `<div class="cd-bar" id="cdBar"><div class="chips">${ready}${views
     .map(
       v =>
         `<button class="chip-b" data-act="cdView" data-id="${v.id}" aria-pressed="${CD.view === v.id}">${esc(v.n)}</button>`,
@@ -564,7 +568,7 @@ function cdViewsBar() {
 }
 /* the controls over the list, in one row: search, Status, Tags, how it is laid out, and Add */
 const cdStatusName = () =>
-  CD.f === 'arch' || CD.f.startsWith('life:')
+  CD.f === 'arch' || CD.f.startsWith('life:') || CD.f.startsWith('rv:')
     ? 'Status'
     : CD.f === 'renew'
       ? 'Renewal due'
@@ -583,7 +587,7 @@ function cdCtlRest() {
     'cdStatus',
     'cdStatusB',
     cdStatusName(),
-    CD.f !== 'all' && !CD.f.startsWith('life:') && !(guided() && CD.f === 'arch'),
+    CD.f !== 'all' && !CD.f.startsWith('life:') && !CD.f.startsWith('rv:') && !(guided() && CD.f === 'arch'),
   )}${cdDrop('cdTags', 'cdTagsB', cdTagsName(), CD.tags.length)}${segHtml(
     'cdB',
     [
