@@ -644,9 +644,10 @@ try {
       await a.reload();
       await toHome(a);
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
+      // from the weekly review day Needs you holds more than one area, so a row names its area after the name
       assert.match(
         await text(a, "#main"),
-        /Needs you[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
+        /Needs you[\s\S]*Bee \|(?: Clients \|)? Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
       );
       await shot(a, "coach-clients-inbox", true);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
