@@ -55,6 +55,9 @@ const sales = async v => {
   await settle(pg, 400);
 };
 const day = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+// Ember's switch for the lead's pages is on since 20270217100000_sales_on.sql: the pass turns it off and
+// on as it goes, so keep what the database had and put it back at the end.
+const publicWas = ((await admin.from('ember_settings').select('value').eq('key', 'sales_public')).data || [])[0];
 
 try {
   for (const p of [me, them]) {
@@ -142,6 +145,7 @@ try {
 
   await step('someone is added by hand, and the same email again is the same person', async () => {
     await pg.click('#slAddBtn');
+    await pg.click('#slQaFull');
     await pg.waitForSelector('#slFirst');
     await pg.fill('#slFirst', 'Darragh');
     await pg.fill('#slLast', 'Byrne');
@@ -157,9 +161,8 @@ try {
     assert.match(await text(pg, '#slTl'), /Asked about the 12 weeks/);
     await act(pg, 'slHome');
     await pg.click('#slAddBtn');
-    await pg.fill('#slFirst', 'Darragh');
-    await pg.fill('#slEmail', 'Darragh.QA@example.test');
-    await pg.click('#slAddGo');
+    await pg.fill('#slQa', 'Darragh Darragh.QA@example.test');
+    await pg.click('#slQaGo');
     await pg.waitForSelector('#slOne', { timeout: 20000 });
     assert.equal((await leads()).filter(l => l.first === 'Darragh').length, 1);
   });
@@ -297,6 +300,8 @@ try {
   await step('the lead’s pages stay shut until Ember opens them and the coach opens theirs', async () => {
     const r = await admin.from('coach_pages').upsert({ coach_id: me.id, slug, name: 'Cillian McCahey' });
     if (r.error) throw r.error;
+    const shut = await publicSwitch(false);
+    if (shut.error) throw shut.error;
     let v = await visitor(`lead.html?b=${slug}`);
     assert.match(await text(v, '#lead'), /not taking bookings here just now/);
     await v.context().close();
@@ -583,7 +588,8 @@ try {
     await shot('list-390');
   });
 } finally {
-  await admin.from('ember_settings').upsert({ key: 'sales_public', value: false });
+  if (publicWas) await admin.from('ember_settings').upsert({ key: 'sales_public', value: publicWas.value });
+  else await admin.from('ember_settings').delete().eq('key', 'sales_public');
   for (const p of [me, them]) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
   await L.stop();
 }

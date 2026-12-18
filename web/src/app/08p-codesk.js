@@ -38,7 +38,7 @@ function coSidebar() {
               ? ''
               : 'vault'
         : 'library'
-      : ['groups', 'journeys', 'community'].includes(S.tab) && guided()
+      : S.tab === 'community' && guided()
         ? 'community'
         : [
               'feed',
@@ -66,33 +66,63 @@ function coSidebar() {
       `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''} ${more} ${on ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  if (guided())
-    return sbFrame(
-      '',
-      `${item('home', 'target', 'Coach Command')}
-    <div class="sb-g">Coaching</div>
-    ${item('clients', 'users', 'Clients', n)}
+  if (guided()) {
+    const cy = here === 'community' ? 'groups' : here,
+      one = (tab, icon, label, tour, cur) =>
+        `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="${tour}" ${cur ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
+      ck = coachingOn() || ckInbox().length ? due : 0,
+      groups = [
+        [
+          'clients',
+          'Clients',
+          ['clients', 'inbox', 'msgs', 'ccal', 'hbs'],
+          cdUnread() + ck + hbSlipCount(),
+          `${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
     ${item('ccal', 'cal', 'Calendar')}
-    ${tool('lbShelf', 'dumbbell', 'Programmes', 'nav.ltrain', 'data-s="progs"', here === 'ltrain')}
+    ${item('hbs', 'check', 'Habits', hbSlipCount(), true)}`,
+        ],
+        [
+          'library',
+          'Library',
+          ['ltrain', 'recipes', 'vault', 'forms'],
+          0,
+          `${tool('lbShelf', 'dumbbell', 'Programmes', 'nav.ltrain', 'data-s="progs"', here === 'ltrain')}
     ${tool('lbShelf', 'fork', 'Nutrition', 'nav.recipes', 'data-s="recipe"', here === 'recipes')}
     ${tool('lbShelf', 'book', 'Vault', 'nav.vault', 'data-s="pkgs"', here === 'vault')}
-    ${item('hbs', 'check', 'Habits', hbSlipCount(), true)}
-    ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
-    ${areaOn('community') ? `<button class="sb-i" data-act="tab" data-tab="groups" data-tour="nav.community" ${here === 'community' ? 'aria-current="page"' : ''}>${ic('users')}<span>Community</span></button>` : ''}
+    ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}`,
+        ],
+        [
+          'community',
+          'Community',
+          ['groups', 'journeys', 'casts'],
+          0,
+          `${areaOn('community') ? one('groups', 'users', 'Group chats', 'nav.community', cy === 'groups') + one('journeys', 'trophy', 'Challenges', 'nav.journeys', cy === 'journeys') : ''}
     ${coachingOn() ? item('casts', 'send', 'Broadcasts') : ''}
-    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
-    <div class="sb-g">Business</div>
-    ${item('biz', 'card', 'Sales', salesWaiting(), true)}
+    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}`,
+        ],
+        [
+          'business',
+          'Business',
+          ['biz', 'mkt', 'money', 'team'],
+          salesWaiting(),
+          `${item('biz', 'card', 'Sales', salesWaiting(), true)}
     ${areaOn('mkt') ? item('mkt', 'flag', 'Marketing') : ''}
     ${areaOn('money') ? item('money', 'chart', 'Money') : ''}
-    ${teamOn() ? item('team', 'users', 'Team') : ''}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}`,
+        ],
+      ];
+    return sbFrame(
+      '',
+      `${item('home', 'target', 'Coach Command')}
+    ${groups.map(([k, label, tabs, hot, body]) => sbGroup(k, label, body, hot, tabs.includes(cy))).join('')}
     <div class="sb-sep"></div>
     ${areaOn('ai') ? item('ai', 'spark', 'Ember AI') : ''}
     ${item('settings', 'sliders', 'Settings')}`,
       true,
     );
+  }
   return sbFrame(
     `<button class="btn ember sb-main sb-add" data-act="coAdd" data-tour="nav.coAdd">${ic('plus')} Add a client</button>`,
     `<div class="sb-g">Workspace</div>
@@ -135,6 +165,26 @@ function sbFrame(main, list, bare = false) {
   if (bare) return `<div class="sb-top bare">${modeSideHtml()}</div><div class="sb-list">${list}</div>`;
   return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}</div>`;
 }
+/* A group of the coach's side bar (or of More on a phone) folds by its heading. Folded or open is kept on
+   this device (ember:sbShut, a list of group keys), never sent. The group holding the open page is always
+   drawn open, and a folded group's heading carries the sum of its red counts, so nothing waiting is hidden. */
+const sbShut = () => /** @type {string[]} */ (LS.get('ember:sbShut') || []);
+/** @param {string} k @param {string} label @param {string} body @param {number} hot @param {boolean} here */
+function sbGroup(k, label, body, hot, here, cls = 'sb') {
+  if (!body.trim()) return '';
+  const shut = !here && sbShut().includes(k);
+  return `<div class="${cls}-grp${shut ? ' shut' : ''}" data-g="${k}"><button class="${cls === 'sb' ? 'sb-g ' : ''}${cls}-gb" data-act="sbFold" data-g="${k}" aria-expanded="${!shut}">${label}${hot ? `<b class="sb-gn">${hot}</b>` : ''}${ic('chev-d')}</button><div class="${cls}-gi">${body}</div></div>`;
+}
+A.sbFold = ({ g }, el) => {
+  const box = el.parentElement;
+  if (!box || !g) return;
+  const shut = !box.classList.contains('shut'),
+    list = sbShut().filter(x => x !== g);
+  if (shut) list.push(g);
+  LS.set('ember:sbShut', list);
+  box.classList.toggle('shut', shut);
+  el.setAttribute('aria-expanded', String(!shut));
+};
 const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;
 const cdSampleNote = cs =>
@@ -535,7 +585,7 @@ function cdCtlRest() {
 }
 function coClientsDesk() {
   const cs = clientList();
-  return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<div id="cdCtlAt">${cdControls()}</div>`)}
+  return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<span class="row ah-bar">${ahButtons('clients')}</span><div id="cdCtlAt">${cdControls()}</div>`)}${ahWelcome('clients')}
   <div id="cdBarAt">${cdViewsBar()}</div><div id="cdBulkAt">${bulkBar()}</div>
   <div id="cdMainAt">${cdMain()}</div>
   ${cdSampleNote(cs)}${fmrLink()}

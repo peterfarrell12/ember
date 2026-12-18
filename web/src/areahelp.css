@@ -1,0 +1,181 @@
+/* How this works and Set up, the same on every coach area (08vz-areahelp.js, areahelp.js) */
+.ah-set,
+.ah-how {
+  gap: 6px;
+}
+.ah-set .ah-ring {
+  width: 18px;
+  height: 18px;
+}
+.ah-set .ah-ring circle {
+  stroke-width: 7;
+}
+.ah-n {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* the header is short on a phone: the words step aside and the icons keep their names for a screen reader */
+@media (max-width: 479px) {
+  .sl-h .ah-w,
+  .sl-h .ah-n,
+  .ah-bar .ah-w,
+  .ah-bar .ah-n,
+  #dhList .ah-w,
+  #dhList .ah-n,
+  .dh-ha .ah-w,
+  .dh-ha .ah-n {
+    display: none;
+  }
+  .sl-h .btn.sm,
+  .ah-bar .btn.sm,
+  #dhList .ah-set,
+  #dhList .ah-how,
+  .dh-ha .ah-set,
+  .dh-ha .ah-how {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+.ah-bar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* the welcome card on a first visit */
+.ah-wel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s5, 20px);
+  align-items: center;
+  border-left: 4px solid var(--ember);
+  margin-bottom: var(--s4, 16px);
+  container-type: inline-size;
+}
+.ah-wel h2 {
+  margin: 0 0 4px;
+}
+.ah-wel p {
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+.ah-wel-a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+}
+.ah-got {
+  border-color: transparent;
+  color: var(--muted);
+}
+@media (max-width: 719px) {
+  .ah-wel {
+    grid-template-columns: 1fr;
+  }
+}
+.ah-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ah-flow li {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 11px;
+}
+.ah-flow li {
+  position: relative;
+}
+.ah-flow li + li {
+  margin-left: 16px;
+}
+.ah-flow li + li::before {
+  content: '→';
+  position: absolute;
+  left: -17px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* the Setup sheet */
+.ah-sum .cs-ring {
+  width: 36px;
+  height: 36px;
+}
+.ah-sum p {
+  margin: 0;
+}
+.ah-h {
+  margin: 8px 0 0;
+  font: 700 11.5px var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+.ah-items .cs-item:nth-child(2) {
+  border-top: 1px solid var(--line);
+}
+.ah-items {
+  display: flex;
+  flex-direction: column;
+}
+.ah-go {
+  color: var(--ember-ink);
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ah-row.done .ah-go {
+  color: var(--good-ink);
+}
+.ah-row.done b {
+  text-decoration: none;
+  color: var(--ink);
+}
+.ah-row:disabled {
+  opacity: 0.55;
+}
+.ah-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.ah-link {
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.ah-link b {
+  display: block;
+  font-size: 14px;
+}
+.ah-link small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ah-foot {
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sl-empty-set {
+  margin-top: 4px;
+}
+
+/* on Coach Command's phone header the two buttons sit side by side beside the greeting */
+@media (max-width: 520px) {
+  .dh-h .dh-ha {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}

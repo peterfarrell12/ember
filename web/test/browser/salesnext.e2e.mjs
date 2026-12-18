@@ -74,9 +74,9 @@ await step('someone new says how long they have waited, oldest first, and turns 
   );
   assert.equal(rows.length, 2);
   assert.match(rows[0][0], /Fionn/);
-  assert.match(rows[0][1], /New · waiting 3 h/);
+  assert.match(rows[0][1], /New · waiting 3\sh/);
   assert.match(rows[0][2], /late/);
-  assert.match(rows[1][1], /New · waiting 1[12] min/);
+  assert.match(rows[1][1], /New · waiting 1[12]\smin/);
   assert.doesNotMatch(rows[1][2], /late/);
   await shot(desk, 'today-waiting-1440');
 });

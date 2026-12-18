@@ -391,7 +391,7 @@ function cmClientsPhone() {
       .map(c => ({ c, l: light(c) }))
       .sort((a, b) => order[a.l] - order[b.l] || (a.c.name < b.c.name ? -1 : 1))
       .map(x => x.c);
-  return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px"><span class="muted small">${mine.length}</span><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>
+  return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px"><span class="muted small">${mine.length}</span>${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
   ${sorted.length ? `<section class="card" style="padding:4px 14px" id="cmList">${sorted.map(crow).join('')}</section>` : `<section class="card"><p class="empty">Nobody yet. Add a client to invite them, or to keep their record by hand.</p></section>`}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(crow).join('')}</section>` : ''}
   <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="coHeat">Everyone, day by day</button><button class="link" data-act="cdMany">Add several at once</button><button class="link" data-act="mvOpen">Moving from another app</button>${fmrLink()}</div>
@@ -404,21 +404,35 @@ function cmMore() {
   const on = coachingOn(),
     tile = (act, icon, label, data = '', n = 0) =>
       `<button class="dh-sc" data-act="${act}" ${data}>${ic(icon)}<span>${label}</span>${n ? `<b class="cm-tn">${n}</b>` : ''}</button>`,
-    grid = (name, tiles) => (tiles ? `<div class="grp">${name}</div><div class="dh-scs">${tiles}</div>` : '');
+    // the same groups as the side bar on a computer, each folding by its heading (sbGroup in 08p-codesk.js)
+    grid = (k, name, tiles, hot = 0) =>
+      sbGroup(k, name, tiles ? `<div class="dh-scs">${tiles}</div>` : '', hot, false, 'cm'),
+    due = on || ckInbox().length ? cdToAnswer() : 0;
   return `<div class="between"><h1 class="sec-h" style="font-size:22px">More</h1></div>
   <div id="dhShort" class="stack">${grid(
-    'Coaching',
-    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', cdToAnswer()) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${areaOn('community') ? tile('tab', 'users', 'Community', 'data-tab="groups" data-tour="nav.community"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
+    'clients',
+    'Clients',
+    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', due) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}`,
+    due + hbSlipCount(),
   )}${grid(
-    'Your Library',
-    `${tile('lbShelf', 'dumbbell', 'Programmes', 'data-s="progs" data-tour="nav.ltrain"')}${tile('lbShelf', 'fork', 'Nutrition', 'data-s="recipe" data-tour="nav.recipes"')}${tile('lbShelf', 'book', 'Vault', 'data-s="pkgs" data-tour="nav.vault"')}${tile('tab', 'search', 'Everything', 'data-tab="library" data-tour="nav.library"')}`,
+    'library',
+    'Library',
+    `${tile('lbShelf', 'dumbbell', 'Programmes', 'data-s="progs" data-tour="nav.ltrain"')}${tile('lbShelf', 'fork', 'Nutrition', 'data-s="recipe" data-tour="nav.recipes"')}${tile('lbShelf', 'book', 'Vault', 'data-s="pkgs" data-tour="nav.vault"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${tile('tab', 'search', 'Everything', 'data-tab="library" data-tour="nav.library"')}`,
   )}${grid(
+    'community',
+    'Community',
+    `${areaOn('community') ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.community"') + tile('tab', 'trophy', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
+  )}${grid(
+    'business',
     'Business',
     `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Money', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
+    salesWaiting(),
   )}${grid(
+    'adding',
     'Adding clients',
     `${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
   )}${grid(
+    'you',
     'You',
     `${areaOn('ai') ? tile('tab', 'spark', 'Ember AI', 'data-tab="ai" data-tour="nav.ai"') : ''}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange Command')}`,
   )}</div>${payKitTile()}`;

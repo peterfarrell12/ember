@@ -20,7 +20,18 @@ import {
   sampleMarketing,
   mktSourcesCsv,
   MKT_NOT_OPEN,
+  MKT_GROW,
+  mktChip,
+  mktPageState,
+  mktPath,
+  mktPathLine,
+  mktStart,
+  mktToday,
+  mktTip,
+  mktWays,
+  bookingFromText,
 } from '../src/app/marketing.js';
+import { pageDraftCheck, pageRewriteCheck } from '../src/app/pagedraft.js';
 
 const name = k =>
   ({ ig: 'Instagram', tt: 'TikTok', ref: 'A referral', page: 'Your page', qr: 'Your QR code' })[k] || '';
@@ -62,11 +73,21 @@ const RES = {
 test('the chips, and where an older choice lands', () => {
   assert.deepEqual(
     MKT_VIEWS.map(v => v[1]),
-    ['Overview', 'Your page', 'Links and sources', 'Content', 'Email'],
+    ['Home', 'Your page', 'Capture', 'Grow'],
+  );
+  assert.deepEqual(
+    MKT_GROW.map(v => v[0]),
+    ['content', 'mail'],
   );
   assert.equal(mktView('', true), 'home');
   assert.equal(mktView('page', true), 'page');
   assert.equal(mktView('mail', true), 'mail');
+  // older ways in still land: Links and sources is inside Capture, Grow opens the content plan
+  assert.equal(mktView('links', true), 'capture');
+  assert.equal(mktView('grow', true), 'content');
+  assert.equal(mktChip('mail'), 'grow');
+  assert.equal(mktChip('content'), 'grow');
+  assert.equal(mktChip('links'), 'capture');
   assert.equal(mktView('mail', false), 'home');
   assert.equal(mktView('anything', true), 'home');
 });
@@ -546,4 +567,126 @@ test('the content plan: a piece, the weeks, what Copy copies, and what Ember AI 
   const kept = contentFromIdea(got.ideas[0]);
   assert.equal(kept.st, 'idea');
   assert.equal(kept.pf, 'ig');
+});
+
+test('the page says where it is, and a link to share exists only once it is live', () => {
+  assert.equal(mktPageState({ page: 'none' }).w, 'Not built yet');
+  assert.equal(mktPageState({ page: 'draft' }).w, 'Draft');
+  assert.equal(mktPageState({ page: 'waiting' }).w, 'Published, not open yet');
+  assert.equal(mktPageState({ page: 'live' }).w, 'Live');
+  for (const k of ['none', 'draft', 'waiting']) assert.equal(mktPageState({ page: k }).share, false, k);
+  assert.equal(mktPageState({ page: 'live' }).share, true);
+  assert.equal(mktPageState(null).k, 'none');
+});
+
+test('the path from a visit to a client: a step Ember cannot count is no figure, never nought', () => {
+  const p = mktPath({ total: { leads: 8, booked: 3, showed: 2, won: 1 } });
+  assert.deepEqual(
+    p.map(s => [s.k, s.n]),
+    [
+      ['visits', null],
+      ['leads', 8],
+      ['booked', 3],
+      ['won', 1],
+    ],
+  );
+  assert.equal(mktPathLine(p), '8 enquired, 3 booked a call, 1 became a client.');
+  assert.equal(mktPathLine(mktPath(null)), '');
+  assert.equal(mktPathLine(mktPath({ total: { visits: 0, leads: 0, booked: 0, won: 0 } })), '');
+});
+
+test('three steps to start, done as they are', () => {
+  assert.deepEqual(
+    mktStart({ page: 'none' }).map(s => s.done),
+    [false, false, false],
+  );
+  const s = mktStart({ page: 'waiting', form: 'waiting', booking: 'live' }, { shared: true });
+  assert.deepEqual(
+    s.map(x => x.done),
+    [true, true, true],
+  );
+  assert.equal(mktStart({ page: 'draft' })[0].done, false);
+});
+
+test("today's jobs: the most pressing first, four at most, none when nothing waits", () => {
+  assert.deepEqual(mktToday({}), []);
+  const t = mktToday({
+    waiting: 2,
+    posts: 1,
+    page: 'draft',
+    mags: [
+      { title: 'A', n: 0 },
+      { title: 'B', n: 0 },
+    ],
+  });
+  assert.deepEqual(
+    t.map(x => x.k),
+    ['reply', 'post', 'publish', 'mag'],
+  );
+  assert.match(t[0].t, /2 people are waiting/);
+});
+
+test('a tip is made by counting, and names the place', () => {
+  const nm = r => r.label || r.src;
+  assert.equal(mktTip([], nm), null);
+  const q = mktTip([{ kind: 'link', label: 'Instagram bio', visits: 40, leads: 0, booked: 0 }], nm);
+  assert.equal(q.k, 'quiet');
+  assert.match(q.line, /Instagram bio brought 40 visits and no enquiries/);
+  const st = mktTip([{ kind: 'hand', src: 'dm', leads: 6, booked: 0 }], nm);
+  assert.equal(st.k, 'stuck');
+});
+
+test('every way in: a count only where Ember counts it exactly, and a way not built is not listed', () => {
+  const w = mktWays({ live: { form: 'waiting', booking: 'none' }, rows: RES.rows, links: 2, mags: 0 });
+  assert.deepEqual(
+    w.map(x => x.k),
+    ['form', 'booking', 'freebie', 'links', 'hand'],
+  );
+  assert.equal(w.find(x => x.k === 'form').n, null);
+  assert.equal(w.find(x => x.k === 'form').st.w, 'On, not open yet');
+  assert.equal(w.find(x => x.k === 'booking').st.on, false);
+  assert.equal(w.find(x => x.k === 'hand').n, 2);
+  assert.ok(mktWays({ refer: true }).some(x => x.k === 'refer'));
+  assert.ok(!w.some(x => /quiz|keyword/i.test(x.t)));
+});
+
+test('an outside booking page: its name and length, and nothing it does not say', () => {
+  const g = bookingFromText(
+    'Free intro call | Calendly',
+    'Free intro call\n20 min\nA short chat to see whether coaching with me suits you.',
+  );
+  assert.equal(g.name, 'Free intro call');
+  assert.equal(g.mins, 20);
+  assert.match(g.desc, /short chat/);
+  assert.deepEqual(bookingFromText('', 'Nothing here'), { name: '', mins: 0, desc: '' });
+  assert.equal(bookingFromText('x', 'a 500 minutes thing').mins, 0);
+});
+
+test("Ember AI's draft of a page: no price, no claim, each part says where it came from", () => {
+  const ok = pageDraftCheck({
+    page: {
+      headline: 'Strength coaching for busy parents',
+      about: 'I coach parents. You will lose 10 kg in 8 weeks. I keep it simple.',
+      offers: 'Twelve weeks of coaching for €120 a month.',
+      plans: [{ n: 'Online coaching', l: 'Two check-ins per week', pts: ['A plan', 'Messages'], from: '€99' }],
+      faqs: [{ q: 'Do I need a gym?', a: 'No.' }],
+    },
+    from: { headline: 'bio', about: 'post', offers: 'made-up', plans: 'words' },
+    missed: ['your prices'],
+  });
+  assert.equal(ok.page.headline, 'Strength coaching for busy parents');
+  assert.doesNotMatch(ok.page.about, /kg/);
+  assert.match(ok.page.about, /I keep it simple/);
+  assert.equal(ok.page.offers || '', '');
+  assert.equal(ok.page.plans[0].from, '');
+  assert.equal(ok.page.plans[0].l, 'Two check-ins per week');
+  assert.equal(ok.from.headline, 'bio');
+  assert.equal(ok.from.about, 'post');
+  assert.ok(ok.dropped.includes('a price'));
+  assert.deepEqual(ok.missed, ['your prices']);
+  assert.equal(pageDraftCheck('not json'), null);
+  assert.equal(pageDraftCheck({ page: {} }), null);
+  const rw = pageRewriteCheck('{"text":"Shorter words. Guaranteed results in 30 days."}', 200);
+  assert.equal(rw.text, 'Shorter words.');
+  assert.equal(pageRewriteCheck({}), null);
 });
