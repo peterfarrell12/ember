@@ -327,7 +327,7 @@ export default [
       await b.waitForSelector('#brkStrip', { timeout: 20000 });
       ctx.strip = await text(b, '#brkStrip');
       assert.match(ctx.strip, /On a break until/);
-      assert.ok(!/ill|flu|illness/i.test(await b.innerText('#main')), 'no reason on the client side');
+      assert.ok(!/\b(ill|illness|flu)\b/i.test(await b.innerText('#main')), 'no reason on the client side');
       assert.equal(await b.locator(DUE).count(), 0, 'the check-in is not asked during the break');
       await shoot(
         ctx,
