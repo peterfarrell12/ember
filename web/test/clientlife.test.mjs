@@ -1,0 +1,80 @@
+// Where a client is in their time with the coach (clientlife.js): one state each, worked out by rules, in the
+// order the tabs show them, with the words a coach reads.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  lifeOf,
+  lifeCounts,
+  breakNow,
+  lifeDay,
+  LIFE_KEYS,
+  LIFE_NAME,
+  LIFE_ABOUT,
+  JOINING_DAYS,
+} from '../src/app/clientlife.js';
+
+const T = '2026-12-18';
+
+test('the coach as their own client has no state', () => {
+  assert.equal(lifeOf({ kind: 'me' }, T), null);
+});
+
+test('an invitation says how long it has waited', () => {
+  assert.equal(lifeOf({ kind: 'invite', sent: '2026-12-18T09:00:00Z' }, T).words, 'Invited today');
+  assert.equal(lifeOf({ kind: 'invite', sent: '2026-12-17T09:00:00Z' }, T).words, 'Invited yesterday');
+  const l = lifeOf({ kind: 'invite', sent: '2026-12-11' }, T);
+  assert.equal(l.k, 'invited');
+  assert.equal(l.words, 'Invited 7 days ago');
+  assert.equal(l.n, 7);
+});
+
+test('the first fortnight after accepting is Joining, counted by day', () => {
+  const l = lifeOf({ kind: 'live', since: T }, T);
+  assert.equal(l.k, 'joining');
+  assert.equal(l.words, 'Joining, day 1 of ' + JOINING_DAYS);
+  assert.equal(lifeOf({ kind: 'live', since: '2026-12-05' }, T).words, 'Joining, day 14 of 14');
+  assert.equal(lifeOf({ kind: 'live', since: '2026-12-04' }, T).k, 'active');
+  // a start day in the future (a record typed ahead) is not Joining yet
+  assert.equal(lifeOf({ kind: 'manual', since: '2026-12-20' }, T).k, 'active');
+  assert.equal(lifeOf({ kind: 'manual' }, T).k, 'active');
+});
+
+test('archived wins over everything, then stopped sharing, then a break', () => {
+  const brk = { from: '2026-12-15', to: '2027-01-03' };
+  assert.equal(lifeOf({ kind: 'live', archived: true, stopped: true, brk, since: T }, T).k, 'archived');
+  assert.equal(lifeOf({ kind: 'live', stopped: true, brk }, T).k, 'stopped');
+  const b = lifeOf({ kind: 'live', brk, since: T }, T);
+  assert.equal(b.k, 'break');
+  assert.equal(b.words, 'On a break until Sun 3 Jan');
+  assert.equal(b.until, '2027-01-03');
+});
+
+test('a break set for later leaves them as they are, and says when it starts', () => {
+  const l = lifeOf({ kind: 'live', brk: { from: '2026-12-24', to: '2026-12-31' } }, T);
+  assert.equal(l.k, 'active');
+  assert.equal(l.words, 'Active, a break from Thu 24 Dec');
+  assert.equal(lifeOf({ kind: 'live', brk: { from: '2026-12-01', to: '2026-12-10' } }, T).words, 'Active');
+  assert.equal(breakNow({ from: '2026-12-18', to: '2026-12-18' }, T), 'on');
+  assert.equal(breakNow({ from: '2026-12-20', to: '2026-12-10' }, T), '');
+  assert.equal(breakNow(null, T), '');
+});
+
+test('the counts for the tabs, Everyone leaving out the archived and invitations', () => {
+  const n = lifeCounts([
+    lifeOf({ kind: 'live', since: T }, T),
+    lifeOf({ kind: 'live' }, T),
+    lifeOf({ kind: 'live', archived: true }, T),
+    lifeOf({ kind: 'invite', sent: T }, T),
+    lifeOf({ kind: 'live', stopped: true }, T),
+    null,
+  ]);
+  assert.deepEqual(n, { all: 3, joining: 1, active: 1, break: 0, stopped: 1, invited: 1, archived: 1 });
+});
+
+test('every state has a name and a line', () => {
+  for (const k of LIFE_KEYS) {
+    assert.ok(LIFE_NAME[k], k);
+    assert.ok(LIFE_ABOUT[k], k);
+  }
+  assert.equal(lifeDay('2027-01-03'), 'Sun 3 Jan');
+});

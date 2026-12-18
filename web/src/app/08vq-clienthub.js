@@ -287,7 +287,7 @@ function chTabs(c) {
 }
 /* why this client needs the coach, by the one rule: the same words as their card on Coach Command */
 function chAttn(c) {
-  if (c.kind === 'me' || c.paused || coArchived(c)) return '';
+  if (c.kind === 'me' || c.paused || coArchived(c) || (guided() && lifeQuiet(c))) return '';
   const a = attnOf(c);
   if (a.level === 'ok') return '';
   return `<div class="at-line" id="chAttn" data-attn="${a.level}"><b>${ATTN_NAME[a.level]}</b>${a.level === 'unknown' ? '' : attnWhyHtml(a, 3)}</div>`;
@@ -297,7 +297,7 @@ function chHead(c) {
     line = chWhere(c);
   return `<div class="ch-hd wide" id="chHd" data-tour="client.head"><span class="av lg ch-av">${esc(initials(c.name))}</span>
     <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>${chAttn(c)}
-      <div class="row ch-pills">${kindPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}<span class="tl-ph">${tlBtns(c)}</span></div></div>
+      <div class="row ch-pills">${kindPill(c)}${guided() ? lifePill(lifeFor(c)) : c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) && !guided() ? '<span class="pill">Archived</span>' : ''}<span class="tl-ph">${tlBtns(c)}</span></div></div>
     <div class="ch-acts cv-qa">${tlBtns(c)}<span id="chRecord">${rvwRecBtn(c)}</span><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${typeof fdStrip === 'function' ? fdStrip(c) : ''}${chPkgStrip(c)}${chTabs(c)}`;
 }
 
