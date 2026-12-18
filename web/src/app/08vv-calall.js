@@ -80,6 +80,27 @@ function cclSlots(k) {
   }
   return out;
 }
+/* the sales calls on one day: a lead's booking (from their page or by the team) is the coach's call too. Only the
+   signed-in person's own, as the fortnight ahead lists them (slAgendaRows); a row opens the lead in Sales. */
+function cclSales(k) {
+  if (typeof slAgendaRows !== 'function') return [];
+  return slAgendaRows(k, k)
+    .filter(r => r.k === 'call')
+    .map(r => ({
+      c: { id: '', name: r.n || 'A lead', kind: 'lead' },
+      lead: r.lead,
+      it: {
+        kind: 'ev',
+        icon: 'video',
+        done: 1,
+        label: 'Sales call',
+        sub: r.tm + (r.mins ? ', ' + r.mins + ' min' : ''),
+        tm: r.tm,
+      },
+    }));
+}
+const cclSalesAny = () =>
+  typeof slAgendaRows === 'function' && slAgendaRows('0000-01-01', '9999-12-31').some(r => r.k === 'call');
 /* everything on one day, for every client, as { c, it, g } in the order a coach reads it */
 function cclDay(k, f = CCL.f) {
   const out = [];
@@ -88,7 +109,7 @@ function cclDay(k, f = CCL.f) {
       const g = cclGroup(it);
       if (g && (f === 'all' || f === g)) out.push({ c, it, g });
     }
-  if (f === 'all' || f === 'call') for (const x of cclSlots(k)) out.push({ ...x, g: 'call' });
+  if (f === 'all' || f === 'call') for (const x of [...cclSlots(k), ...cclSales(k)]) out.push({ ...x, g: 'call' });
   const order = { call: 0, ck: 1, train: 2, set: 3 };
   return out.sort(
     (a, b) =>
@@ -140,8 +161,11 @@ function cclSum(list) {
 }
 /* a row of the chosen day: the client, what it is, and a way to their own calendar on that day */
 function cclRow(x, k, compact) {
-  const { c, it } = x;
-  return `<button class="cal-it ccl-it ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc([it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
+  const { c, it } = x,
+    to = x.lead
+      ? `data-act="slOpen" data-lead="${esc(x.lead)}"`
+      : `data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"`;
+  return `<button class="cal-it ccl-it ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" ${to}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc([it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
 }
 /* the chosen day in full, grouped as the filters are */
 function cclDayFull(k) {
@@ -204,7 +228,7 @@ function cclPage() {
   if (!/^\d{4}-\d\d-\d\d$/.test(CCL.sel)) CCL.sel = tk;
   if (!/^\d{4}-\d\d$/.test(CCL.mon)) CCL.mon = CCL.sel.slice(0, 7);
   const prep = cclPrep();
-  if (!prep.length)
+  if (!prep.length && !cclSalesAny())
     return `<div class="pg-ccal stack">${cclHead('Calendar', false, 'cclNav')}<section class="card stack"><p class="empty">Your clients' days show here once you have clients: their training days, check-ins due, calls and what you put on their calendar.</p><button class="btn sm" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section></div>`;
   return coDesk() ? cclDesk(prep) : cclPhone(prep);
 }
