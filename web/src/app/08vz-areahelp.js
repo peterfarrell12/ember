@@ -39,6 +39,7 @@ function ahClientFacts() {
     snips: (CO.snips || []).length,
     progs: lbProgs().length,
     habits: (CO.hlib || []).length,
+    attn: !!CO.attn,
   };
 }
 function ahCmdFacts() {
