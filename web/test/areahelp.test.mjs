@@ -220,7 +220,20 @@ test('Money ticks from terms and payments typed in; card payments are a row only
 
 test('Ember AI ticks from how you write and what it knows; a word to leave out is to make it yours', () => {
   const by = f => Object.fromEntries(aiSetup(f).map(r => [r.k, r.done]));
-  assert.deepEqual(by({ tone: 'Short and warm', facts: 2 }), { tone: true, facts: true, avoid: false });
+  assert.deepEqual(by({ tone: 'Short and warm', facts: 2 }), {
+    tone: true,
+    facts: true,
+    avoid: false,
+    targets: false,
+    plan: false,
+  });
+  assert.deepEqual(by({ targets: 3, plan: true }).targets && by({ plan: true }).plan, true, 'targets and a month plan');
+  assert.ok(
+    aiSetup({})
+      .filter(r => r.k === 'targets' || r.k === 'plan')
+      .every(r => r.part === 'yours'),
+    'targets and a plan make it yours; they are not needed for it to work',
+  );
   assert.ok(setupCount(aiSetup({ tone: 'x', facts: 1 })).all);
   assert.ok(!aiSetup({}).some(r => /client|lead/i.test(r.t)), 'nothing about a person is asked for');
 });
