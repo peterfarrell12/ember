@@ -198,7 +198,8 @@ await step(
   },
 );
 await step('a coach who still has clients cannot be made only a closer', async () => {
-  await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).locator('[data-act="tmRoleAsk"]').click();
+  await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).locator('[data-act="tmMan"]').click();
+  await desk.click('#tmManB [data-k="tmRoleAsk"]');
   await desk.click('#tmRoleF [data-k="coach"]');
   await desk.click('#tmRoleF [data-k="closer"]');
   await desk.click('[data-act="tmRoleGo"]');
@@ -247,7 +248,8 @@ await step('a client who agreed is moved to another coach: asked, waiting for th
   await act(desk, 'tmTab', { t: 'people' });
 });
 await step('removing a coach says what it does, and their clients leave the list', async () => {
-  await desk.locator('#tmCoaches .tm-m', { hasText: 'Liam' }).locator('[data-act="tmRemoveAsk"]').click();
+  await desk.locator('#tmCoaches .tm-m', { hasText: 'Liam' }).locator('[data-act="tmMan"]').click();
+  await desk.click('#tmManB [data-k="tmRemoveAsk"]');
   assert.match(await desk.innerText('.sheet'), /Liam keeps every client/);
   await desk.click('[data-act="tmRemove"]');
   await desk.waitForFunction(() => !document.querySelector('.sheet'));
@@ -256,9 +258,117 @@ await step('removing a coach says what it does, and their clients leave the list
   assert.equal(await desk.locator('.tm-tab tbody tr').count(), 2);
   assert.doesNotMatch(await desk.innerText('#tmList'), /Ciara Walsh/);
 });
+/* running the team (08vw-teamrun.js): room, away and cover, the hand-over, spot checks, activity, Command */
+const manage = async (pg, name, k) => {
+  await act(pg, 'tmTab', { t: 'people' });
+  await pg.locator('#tmCoaches .tm-m', { hasText: name }).locator('[data-act="tmMan"]').click();
+  await pg.click(`#tmManB [data-k="${k}"]`);
+};
+await step('room is set for a coach, and a full coach is one state and a row in Needs you', async () => {
+  await manage(desk, 'Johnny', 'tmRoom');
+  await desk.fill('#tmRoomN', '0');
+  await desk.click('#tmRoomB ~ .sheet-f [data-act="tmRoomGo"]:not([data-clear])');
+  await desk.waitForFunction(() => /from 1 to/.test(document.body.innerText));
+  await desk.fill('#tmRoomN', '5');
+  await desk.click('[data-act="tmRoomGo"]:not([data-clear])');
+  await desk.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(desk);
+  const row = await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).innerText();
+  assert.match(row, /Full[\s\S]*Room for 5 · full/);
+  assert.match(await desk.innerText('#tmNeeds'), /Johnny is full: 5 of 5 clients/);
+});
+await step('a coach marked away: one state, Needs you says whom you cover, and it opens them', async () => {
+  await manage(desk, 'Johnny', 'tmAway');
+  assert.match(await desk.innerText('#tmAwayB'), /You look after Johnny’s clients who agreed to the team \(2 of 5\)/);
+  assert.equal(await desk.locator('#tmAwTell').count(), 0, 'only the coach tells their own clients');
+  await desk.click('[data-act="tmAwayGo"]:not([data-clear])');
+  await desk.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(desk);
+  assert.match(await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).innerText(), /Away until/);
+  const need = desk.locator('#tmNeeds .tm-need', { hasText: 'Johnny is away until' });
+  assert.match(await need.innerText(), /You cover 2 clients who agreed/);
+  await need.click();
+  await desk.waitForSelector('#tmList');
+  assert.match(await desk.innerText('[data-act="tmCoach"][aria-pressed="true"]'), /Johnny · away/);
+  await shot(desk, 'team-cover-1440');
+});
+await step('Coach Command carries the team rows in Needs you, and one opens the Team page', async () => {
+  await act(desk, 'tab', { tab: 'home' });
+  await desk.waitForFunction(() => /Johnny is away until/.test(document.body.innerText), null, { timeout: 8000 });
+  await shot(desk, 'team-command-1440');
+  await act(desk, 'tab', { tab: 'team' });
+  await settle(desk);
+});
+await step('handing over: the agreed clients spread by room, the rest asked of the coach', async () => {
+  await manage(desk, 'Johnny', 'tmHand');
+  const t = await desk.innerText('#tmHandB');
+  assert.match(t, /Aoife Byrne[\s\S]*Brian Kelly/);
+  assert.match(t, /3 clients have not agreed to the team/);
+  await desk.click('[data-act="tmHandAsk"]');
+  await desk.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(desk);
+  assert.match(await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).innerText(), /Handing over/);
+  await manage(desk, 'Johnny', 'tmHand');
+  assert.match(await desk.innerText('#tmHandB'), /You asked/);
+  await desk.click('[data-act="tmHandGo"]');
+  await desk.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(desk);
+  const mv = await desk.innerText('#tmMoves');
+  assert.match(mv, /Aoife Byrne[\s\S]*Brian Kelly/);
+  assert.match(mv, /Someone is leaving|leaving/i);
+});
+await step('spot checks: a reply read beside its answers, Worth a word needs a note, and it is kept', async () => {
+  await act(desk, 'tmTab', { t: 'spots' });
+  await desk.waitForSelector('#tmSpots .tm-spk');
+  const t = await desk.innerText('#tmSpots');
+  assert.match(t, /0 of 5 this week[\s\S]*Aoife Byrne[\s\S]*More protein at breakfast[\s\S]*Johnny’s reply/);
+  await desk.click('#tmSpots [data-act="tmSpotWord"]');
+  await desk.click('#tmSpots [data-act="tmSpotGo"]');
+  await desk.waitForFunction(() => /the coach reads it/.test(document.body.innerText));
+  await desk.fill('#tmSpN', 'Ask how breakfast is going next week.');
+  await desk.click('#tmSpots [data-act="tmSpotGo"]');
+  await desk.waitForFunction(() => /1 of 5 this week/.test(document.querySelector('#tmSpotLine').innerText));
+  assert.match(await desk.innerText('#tmSpots'), /Worth a word[\s\S]*Ask how breakfast is going/);
+  await shot(desk, 'team-spots-1440');
+});
+await step('activity says what happened, in words, and names no client', async () => {
+  await act(desk, 'tmTab', { t: 'activity' });
+  await desk.waitForSelector('#tmAct .tm-acts li');
+  const t = await desk.innerText('#tmAct');
+  assert.match(t, /You set Johnny’s room to 5 clients/);
+  assert.match(t, /looked at one of Johnny’s check-in replies: worth a word/);
+  assert.doesNotMatch(t, /Aoife|Brian/);
+  await shot(desk, 'team-activity-1440');
+  await act(desk, 'tmTab', { t: 'people' });
+});
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
 const coach = await coachPage(br, s.url, { width: 1280, init: stand });
+await step('with no team a sample team can be looked round, refuses changes, and is put away', async () => {
+  await act(coach, 'tab', { tab: 'team' });
+  await coach.waitForSelector('#tmSampleCard');
+  await coach.click('[data-act="tmSample"]');
+  await coach.waitForSelector('#tmSample');
+  const t = await coach.innerText('#tmCoaches');
+  assert.match(t, /Niamh[\s\S]*Nearly full[\s\S]*Room for 20 · 2 places left/);
+  assert.match(t, /Dara[\s\S]*Away until/);
+  assert.match(t, /Ruth[\s\S]*Full/);
+  const needs = await coach.innerText('#tmNeeds');
+  for (const re of [/Ruth is full: 12 of 12/, /Dara is away until/, /Spot checks: 2 of 5/]) assert.match(needs, re);
+  await shot(coach, 'team-sample-1280');
+  await coach.locator('#tmCoaches .tm-m', { hasText: 'Ruth' }).locator('[data-act="tmMan"]').click();
+  await coach.click('#tmManB [data-k="tmRoom"]');
+  await coach.fill('#tmRoomN', '14');
+  await coach.click('[data-act="tmRoomGo"]:not([data-clear])');
+  await coach.waitForFunction(() => /This is the sample team/.test(document.body.innerText));
+  await act(coach, 'close');
+  await act(coach, 'tmTab', { t: 'spots' });
+  await coach.waitForSelector('#tmSpots .tm-spk');
+  await act(coach, 'tmTab', { t: 'activity' });
+  await coach.waitForSelector('#tmAct .tm-acts li');
+  await coach.click('[data-act="tmSampleOff"]');
+  await coach.waitForSelector('#tmMake');
+});
 await step('a coach joins with a code, reads what it means first, and can leave', async () => {
   await act(coach, 'tab', { tab: 'team' });
   await coach.waitForSelector('#tmJoinCard');
@@ -284,6 +394,22 @@ await step('a coach joins with a code, reads what it means first, and can leave'
   // a coach in a team has no list of anyone else's clients
   assert.equal(await coach.locator('#tmList, .tm-tab, #tmCoaches').count(), 0);
   await shot(coach, 'team-coach-1280');
+  // away, with their own note to their clients, and the owner's ask to hand over
+  await coach.click('#tmAwayMine [data-act="tmAway"]');
+  await coach.click('#tmAwTell');
+  await coach.fill('#tmAwN', '');
+  await coach.click('[data-act="tmAwayGo"]:not([data-clear])');
+  await coach.waitForFunction(() => /Write the note your clients will read/.test(document.body.innerText));
+  await coach.fill('#tmAwN', 'Away for Christmas, back on the 29th.');
+  await coach.click('[data-act="tmAwayGo"]:not([data-clear])');
+  await coach.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(coach);
+  assert.match(await coach.innerText('#tmAwayMine'), /Your clients get your note on the first day/);
+  await coach.evaluate(() => (window.__teamStand.state.team.hand_asked_at = new Date().toISOString()));
+  await again(coach);
+  assert.match(await coach.innerText('#tmHandMine'), /Cillian asked you to hand your clients over/);
+  await coach.click('[data-act="tmHandDone"]');
+  await coach.waitForFunction(() => !document.querySelector('#tmHandMine'));
   await coach.click('[data-act="tmLeaveAsk"]');
   assert.match(await coach.innerText('.sheet'), /Cillian stops seeing your clients at once/);
   await coach.click('[data-act="tmLeave"]');

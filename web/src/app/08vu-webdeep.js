@@ -186,7 +186,7 @@ A.wpResOpen = d => {
     ${
       r
         ? `<p class="small">Asked of <b>${esc(r.client || '')}</b>. Changing the words asks them again, and it is off your page until they agree.</p>`
-        : `<label class="f">Which client<select class="inp" id="wrL">${people.map(l => `<option value="${l.id}">${esc(l.client_name || 'Client')}</option>`).join('')}</select></label>`
+        : `<label class="f">Which client<select class="inp" id="wrL">${people.map(l => `<option value="${l.id}"${d && d.link === l.id ? ' selected' : ''}>${esc(l.client_name || 'Client')}</option>`).join('')}</select></label>${d && d.what ? `<p class="tiny muted" id="wrFrom">From their win: ${esc(d.what)}. Write it as they would say it.</p>` : ''}`
     }
     <label class="f">The result, as it will read<textarea class="inp" id="wrW" rows="3" maxlength="200" placeholder="Down two dress sizes and running 5 km without stopping, after starting with no exercise at all.">${esc(r ? r.words : '')}</textarea><small class="muted">In plain words, and true. No link.</small></label>
     <label class="f">Shown as<input class="inp" id="wrWho" maxlength="40" value="${esc(r ? r.who : '')}" placeholder="Aoife, Galway"><small class="muted">Their name as they would like it shown. They see this before they agree.</small></label>

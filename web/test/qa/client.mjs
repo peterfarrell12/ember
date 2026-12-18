@@ -34,8 +34,11 @@ const ALL = [
   'media',
   'refer',
   'sharing',
+  // after sharing: an ended break changes what the client's page draws, and sharing compares its cards before and after
+  'life',
   'deeper',
   'addclient',
+  'winask',
 ];
 const wanted = arg('flows', ALL.join(',')).split(',').filter(Boolean);
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });

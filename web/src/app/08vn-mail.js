@@ -401,8 +401,49 @@ A.newsFlip = async () => {
     toast(mailWhy(''));
   }
 };
+/* Emails about their own coaching (a check-in ready, a reply, a message waiting): the client's own switch, under
+   Settings, Your coach. Drawn only once Ember sends them at all (ember_settings client_mail, the owner's switch,
+   off until he turns it on); on by default from then, since each is about the person's own coaching and says
+   nothing of what is in it (supabase/migrations/20270223100000_client_mail.sql). */
+const CLM = { s: undefined, busy: false };
+function clientMailRow() {
+  if (!guided() || !hasCoach() || cgOwn(CG.coach)) return '';
+  if (CLM.s === undefined) {
+    CLM.s = null;
+    mailRpc('coach_client_mail_get', {})
+      .then(r => {
+        CLM.s = r || null;
+        if (CLM.s && CLM.s.on && S.tab === 'settings') render();
+      })
+      .catch(() => {});
+  }
+  if (!CLM.s || !CLM.s.on) return '';
+  const t = 'Email me about my check-ins and messages';
+  return stRowHtml(
+    esc(t),
+    esc(
+      `When a check-in is ready, ${CG.coach.coach_name || 'your coach'} replies, or a message waits unread. The email never says what is in them.`,
+    ),
+    stSwitch('cmFlip', !!CLM.s.mine, t),
+    'stCMail',
+  );
+}
+A.cmFlip = async () => {
+  if (CLM.busy || !CLM.s) return;
+  CLM.busy = true;
+  const want = !CLM.s.mine;
+  try {
+    await mailRpc('coach_client_mail_set', { p_on: want });
+    CLM.s.mine = want;
+    stOk('stCMail');
+  } catch (e) {
+    toast(mailWhy(''));
+  }
+  CLM.busy = false;
+};
 /* signing out forgets what was read */
 function mailForget() {
+  CLM.s = undefined;
   Object.assign(ML, {
     s: null,
     loading: false,

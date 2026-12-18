@@ -413,3 +413,27 @@ export function teamJoinWords(w) {
   );
   return out;
 }
+
+// Running a team (room, away and cover, the hand-over, spot checks, activity, the sample team) is in its own
+// module, and reaches the numbered files through this one so the list of modules stays as it is.
+export {
+  tmDay,
+  ROOM_MAX,
+  roomOf,
+  roomWords,
+  roomClean,
+  awayOf,
+  awayCheck,
+  awayStarter,
+  memberState,
+  roomOrder,
+  handSpread,
+  runNeeds,
+  SPOT_GOAL,
+  SPOT_VERDICTS,
+  spotCheck,
+  spotLine,
+  activityWords,
+  ACTIVITY_DAYS,
+  sampleTeam,
+} from './teamrun.js';

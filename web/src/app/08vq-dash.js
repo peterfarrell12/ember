@@ -31,14 +31,14 @@ const dhShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()
 const dhClients = () => dhShown().filter(c => c.kind !== 'me' && !coArchived(c));
 const dhFirst = c => c.name.split(' ')[0];
 function dhStateOf(c, al) {
-  const e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null,
-    l = c.link ? (CG.clients || []).find(x => x.id === c.link) : null,
-    since = l && l.accepted_at ? dkey(new Date(l.accepted_at)) : coMeta(c.id).since || '';
+  // with an account the one rule decides (08va-attention.js); the device-only tests keep the older reading
+  if (guided()) return attnStateOf(c);
+  const e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null;
   return clientState({
     paused: !!c.paused,
     alerts: al || alertsFor(c.st),
     slipping: !!(e && (e.state === 'Slipping' || e.state === 'Behind')),
-    since,
+    since: attnSince(c),
     today: today(),
   });
 }
@@ -576,7 +576,11 @@ function dhBizCard() {
       : ''
   }${paying != null ? row('data-act="payHome"', 'Paying by subscription', paying) : ''}</section>`;
 }
-A.dhInvites = () => openSheet(`${sh('Invitations')}<div class="sheet-b">${cgInvitesCard()}</div>`, true);
+A.dhInvites = () =>
+  openSheet(
+    `${sh('Invitations')}<div class="sheet-b">${typeof fdInvitesHtml === 'function' && guided() ? fdInvitesHtml() : cgInvitesCard()}</div>`,
+    true,
+  );
 
 /* ---------- recent activity, shorter ---------- */
 function dhActCard() {
@@ -646,6 +650,8 @@ function dhCards(rows, cs, phone) {
     wins: () => dhWinsCard(phone ? 3 : 5),
     week: () => dhWeekCard(cs, 8),
     today: dhTodayCard,
+    newc: () => (typeof fdCard === 'function' ? fdCard() : ''),
+    svc: () => (typeof svcCard === 'function' ? svcCard() : ''),
     biz: dhBizCard,
     phases: coPhasesCard,
     act: dhActCard,
@@ -698,5 +704,5 @@ function dhPhone() {
     mine.length
       ? cmNumsPhone(infos, day)
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
-  }${put(['todo'])}${mine.length ? cmBoard(infos, day) + cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
+  }${put(['todo', 'newc'])}${mine.length ? cmBoard(infos, day) + cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
 }

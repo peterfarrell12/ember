@@ -480,6 +480,8 @@ function coBox() {
   const head = navNew() ? '' : coachTodayCard(),
     parts = [
       // the coach's first words to a new client lead the box until they are answered or put aside
+      // a new client's short list for their first fortnight (08va-started.js)
+      gsCard(),
       fromCoachCard(),
       planUpdRow(),
       // a Like from the coach, said once; without the five tabs it is a line of the coach's card (head)
@@ -489,6 +491,7 @@ function coBox() {
       cgAskCards(),
       agreeCard(),
       tmMoveCard(),
+      tmAwayLine(),
       tmAskCard(),
       typeof wrAskCard === 'function' ? wrAskCard() : '',
       holdStrip(),

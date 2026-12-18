@@ -169,3 +169,42 @@ export function formHolders(clients, recs, form) {
     );
   });
 }
+
+/* ---------- sections in a form, and its answers as a file ---------- */
+/** The longest a section heading may be. */
+export const SEC_MAX = 60;
+
+/**
+ * A question with its section heading tidied: a heading starts a section before that question, and a blank one
+ * is no heading. A form with no headings reads exactly as before.
+ * @template {{ sec?: string }} Q
+ * @param {Q} q
+ * @returns {Q}
+ */
+export function secClean(q) {
+  const s = typeof q.sec === 'string' ? q.sec.replace(/\s+/g, ' ').trim().slice(0, SEC_MAX) : '';
+  const out = { ...q };
+  if (s) out.sec = s;
+  else delete out.sec;
+  return out;
+}
+
+/** A cell a spreadsheet would run as a formula is kept as text, and one with a comma or quote is quoted. */
+const csvCell = v => {
+  const s = String(v == null ? '' : v);
+  const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  return /[",\n\r]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+};
+
+/**
+ * Every answer to one form as a CSV: a row an answer, a column a question (under the wording it was answered
+ * with), the client's name and the date first. Only what the coach already sees; nothing is worked out.
+ * @param {{ id: string, answers: { q: string, a: string }[] }[]} list
+ * @param {(k: any) => [string, string]} meta the client's name and the date of one answer
+ */
+export function ckAnswersCsv(list, meta) {
+  const qs = ckQuestions(list);
+  return [['Client', 'Date', ...qs.map(q => q.q)], ...list.map(k => [...meta(k), ...qs.map(q => q.by[k.id] || '')])]
+    .map(r => r.map(csvCell).join(','))
+    .join('\r\n');
+}

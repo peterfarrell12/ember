@@ -150,11 +150,18 @@ test("check-in tomorrow: the day before it is ready, and only when one is due", 
 
 test("check-in late stands down for a check-in that sends itself and reminds by itself", () => {
   const mon = { ...ck.checkin, wd: 0 };
-  const both = { checkin: { ...mon, auto: { on: true }, late: { on: true, n: 2 } } };
+  const both = {
+    checkin: { ...mon, auto: { on: true }, late: { on: true, n: 2 } },
+  };
   assert.equal(occasion({ kind: "late" }, ctx({ assign: both })), "");
   // sent by the server but with no reminder of its own: the rule still applies
-  const noLate = { checkin: { ...mon, auto: { on: true }, late: { on: false } } };
-  assert.equal(occasion({ kind: "late" }, ctx({ assign: noLate })), "w2026-12-07");
+  const noLate = {
+    checkin: { ...mon, auto: { on: true }, late: { on: false } },
+  };
+  assert.equal(
+    occasion({ kind: "late" }, ctx({ assign: noLate })),
+    "w2026-12-07",
+  );
 });
 
 test("the hour where a client is: Dublin until their app has saved a time zone", () => {
@@ -572,31 +579,85 @@ test("one that fails is marked failed and the rest still go", async () => {
 
 test("a birthday: from the consultation's date of birth, on the day, once a year; 29 February on the 28th", () => {
   assert.equal(occasion({ kind: "birthday" }, ctx()), "");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-09" }), "b2026");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-10" }), "");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2027-02-28" }), dob: "1992-02-29" }), "b2027");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2028-02-28" }), dob: "1992-02-29" }), "");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2028-02-29" }), dob: "1992-02-29" }), "b2028");
-  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "not a date" }), "");
+  assert.equal(
+    occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-09" }),
+    "b2026",
+  );
+  assert.equal(
+    occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-10" }),
+    "",
+  );
+  assert.equal(
+    occasion(
+      { kind: "birthday" },
+      { ...ctx({ today: "2027-02-28" }), dob: "1992-02-29" },
+    ),
+    "b2027",
+  );
+  assert.equal(
+    occasion(
+      { kind: "birthday" },
+      { ...ctx({ today: "2028-02-28" }), dob: "1992-02-29" },
+    ),
+    "",
+  );
+  assert.equal(
+    occasion(
+      { kind: "birthday" },
+      { ...ctx({ today: "2028-02-29" }), dob: "1992-02-29" },
+    ),
+    "b2028",
+  );
+  assert.equal(
+    occasion({ kind: "birthday" }, { ...ctx(), dob: "not a date" }),
+    "",
+  );
 });
 
 test("first meal logged: once, in their first fortnight, only where they share food", () => {
   const fresh = { link: { accepted_at: "2026-12-07T10:00:00Z" } };
-  assert.equal(occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 1 } })), "m1");
-  assert.equal(occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 0 } })), "");
-  assert.equal(occasion({ kind: "firstmeal" }, ctx({ st: { logged7: 5 } })), ""); // a client of five weeks
   assert.equal(
-    occasion({ kind: "firstmeal" }, ctx({ link: { ...fresh.link, share: { training: true } }, st: { logged7: 1 } })),
+    occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 1 } })),
+    "m1",
+  );
+  assert.equal(
+    occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 0 } })),
+    "",
+  );
+  assert.equal(
+    occasion({ kind: "firstmeal" }, ctx({ st: { logged7: 5 } })),
+    "",
+  ); // a client of five weeks
+  assert.equal(
+    occasion(
+      { kind: "firstmeal" },
+      ctx({
+        link: { ...fresh.link, share: { training: true } },
+        st: { logged7: 1 },
+      }),
+    ),
     "",
   );
 });
 
 test("a personal best: within two days of the session, once for each day, only where they share training", () => {
-  assert.equal(occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-08", prN: 2 } })), "r2026-12-08");
-  assert.equal(occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-01", prN: 1 } })), "");
+  assert.equal(
+    occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-08", prN: 2 } })),
+    "r2026-12-08",
+  );
+  assert.equal(
+    occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-01", prN: 1 } })),
+    "",
+  );
   assert.equal(occasion({ kind: "pb" }, ctx({ st: {} })), "");
   assert.equal(
-    occasion({ kind: "pb" }, ctx({ link: { share: { food: true } }, st: { prD: "2026-12-08", prN: 1 } })),
+    occasion(
+      { kind: "pb" },
+      ctx({
+        link: { share: { food: true } },
+        st: { prD: "2026-12-08", prN: 1 },
+      }),
+    ),
     "",
   );
 });
@@ -604,13 +665,57 @@ test("a personal best: within two days of the session, once for each day, only w
 test("Remind me: the coach's own note, always waiting for them, and never Ember AI's", () => {
   assert.equal(ACTS.coach.alwaysAsk, true);
   const rows = plan({
-    rules: [{ id: "R", kind: "joined", n: 0, act: "coach", body: "Call {name}.", enabled: true, ask: false }],
-    clients: [{ ...ctx({ link: { accepted_at: TODAY + "T09:00:00Z" } }), name: "Aoife Byrne" }],
+    rules: [
+      {
+        id: "R",
+        kind: "joined",
+        n: 0,
+        act: "coach",
+        body: "Call {name}.",
+        enabled: true,
+        ask: false,
+      },
+    ],
+    clients: [
+      {
+        ...ctx({ link: { accepted_at: TODAY + "T09:00:00Z" } }),
+        name: "Aoife Byrne",
+      },
+    ],
     done: new Set(),
   });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].state, "pending");
   assert.equal(rows[0].body, "Call Aoife.");
-  for (const r of SETS.moments.rules) assert.ok(KINDS[r.kind] && ACTS[r.act], r.kind + " " + r.act);
+  for (const r of SETS.moments.rules)
+    assert.ok(KINDS[r.kind] && ACTS[r.act], r.kind + " " + r.act);
   for (const k of ["birthday", "firstmeal", "pb"]) assert.ok(START_TEXT[k]);
+});
+
+test("a client on a break the coach set: no rule acts on them, the coach's own reminder still comes", () => {
+  const brk = { from: "2026-12-07", to: "2026-12-20" };
+  const quiet = ctx({ st: { upd: "2026-12-01" }, assign: { brk } });
+  assert.equal(occasion({ kind: "quiet", n: 3, act: "msg" }, quiet), "");
+  const after = ctx({
+    st: { upd: "2026-12-01" },
+    assign: { brk: { from: "2026-12-01", to: "2026-12-05" } },
+  });
+  assert.notEqual(occasion({ kind: "quiet", n: 3, act: "msg" }, after), "");
+  // a break taken back is sent as empty dates
+  const gone = ctx({
+    st: { upd: "2026-12-01" },
+    assign: { brk: { from: "", to: "" } },
+  });
+  assert.notEqual(occasion({ kind: "quiet", n: 3, act: "msg" }, gone), "");
+  const birthday = ctx({ assign: { brk } });
+  assert.equal(
+    occasion(
+      { kind: "joined", n: 0, act: "coach" },
+      {
+        ...birthday,
+        link: { ...birthday.link, accepted_at: "2026-12-09T08:00:00Z" },
+      },
+    ),
+    "j0",
+  );
 });

@@ -12,6 +12,8 @@
 /** @typedef {{ id: string, n: string, mins: number, before: number, after: number, notice: number, ahead: number, where: string, link: string, pub: boolean, on: boolean, qs: string[], about?: string }} CallType */
 /** @typedef {{ id?: string, at: string, mins: number, before?: number, after?: number, cancelledAt?: string | null }} Taken */
 
+import { FORM_LINKS, LEAD_LINKS } from './formlink.js';
+
 export const CALL_TYPE_MAX = 8;
 export const QUAL_MAX = 12;
 const int = (v, d, lo, hi) => {
@@ -402,6 +404,23 @@ export const nextCall = (calls, lead, now = Date.now()) =>
     .filter(c => c.lead === lead && !c.cancelledAt && !c.outcome && new Date(c.at).getTime() + c.mins * 6e4 > now)
     .sort((a, b) => String(a.at).localeCompare(String(b.at)))[0] || null;
 
+/**
+ * Calls a lead booked themselves lately that are still to come: what the team must hear about even when the
+ * lead was already in the pipeline (an earlier enquiry, a client, someone won) and so moved no stage.
+ * Newest booking first.
+ */
+export const freshBookings = (calls, now = Date.now(), days = 7) =>
+  (calls || [])
+    .filter(
+      c =>
+        c.by === 'lead' &&
+        !c.cancelledAt &&
+        !c.outcome &&
+        new Date(c.at).getTime() > now &&
+        now - new Date(c.bookedAt).getTime() < days * 864e5,
+    )
+    .sort((a, b) => String(b.bookedAt).localeCompare(String(a.bookedAt)));
+
 /* ---------- the links a lead is given ---------- */
 export const bookLink = (base, slug, type, tag) =>
   `${base}lead.html?b=${encodeURIComponent(slug)}${type ? '&t=' + encodeURIComponent(type) : ''}${tag ? '&from=' + encodeURIComponent(tag) : ''}`;
@@ -462,6 +481,16 @@ export function qClean(q) {
     k,
   };
   if (q.r === true) out.r = true;
+  // linked to a part of the client's profile: asked with Ember's own choices, so the answer reads back exactly
+  if (LEAD_LINKS.includes(q.f)) {
+    out.f = q.f;
+    const o = FORM_LINKS[q.f].o;
+    if (o) {
+      out.k = 'pick';
+      out.o = o.slice(0, 8);
+      return out;
+    }
+  }
   if (k === 'pick') {
     out.o = (Array.isArray(q.o) ? q.o : [])
       .map(o => String(o).trim().slice(0, 60))

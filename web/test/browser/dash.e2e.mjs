@@ -214,7 +214,7 @@ try {
         await niamh.locator('.cm-pct').getAttribute('title'),
         /^Compliance: .*Counted from what Niamh shares\.$/,
       );
-      assert.match(await niamh.locator('.cm-flag').innerText(), /Missed their last check-in/);
+      assert.match(await niamh.locator('.cm-flag').innerText(), /A check-in missed|No check-in for \d+ in a row/);
       assert.match(await niamh.innerText(), /Sample/);
       // the tabs are the days a check-in falls on; the Sample clients' is Sunday
       assert.deepEqual(
@@ -433,7 +433,11 @@ try {
   });
 
   await step('the coach arranges the page: hide a card, move one, put it back', async () => {
-    const order = () => pg.locator('.dash.dh > .stack:last-child > section').evaluateAll(els => els.map(e => e.id));
+    // New this fortnight (fdCard) shows only while someone is new, so the order is read without it
+    const order = () =>
+      pg
+        .locator('.dash.dh > .stack:last-child > section')
+        .evaluateAll(els => els.map(e => e.id).filter(id => id !== 'fdCard'));
     assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz']);
     assert.deepEqual(
       await pg.locator('.dash.dh > .stack:first-child > section').evaluateAll(els => els.map(e => e.id)),
@@ -476,6 +480,32 @@ try {
       }
     },
   );
+
+  await step("who needs the coach is one rule: its three figures change, and go back to Ember's own", async () => {
+    await pg.evaluate(() =>
+      document.body.insertAdjacentHTML('beforeend', '<button id="__attn" data-act="attnOpen">Who</button>'),
+    );
+    await pg.click('#__attn');
+    await pg.waitForSelector('#attnSet');
+    assert.equal(await pg.innerText('#attn-quiet'), '4');
+    assert.equal(await pg.locator('[data-act="attnReset"]').count(), 0, 'nothing to put back yet');
+    await pg.click('[data-act="attnStep"][data-k="quiet"][data-d="1"]');
+    await pg.click('[data-act="attnStep"][data-k="sess"][data-d="-10"]');
+    assert.equal(await pg.innerText('#attn-quiet'), '5');
+    assert.equal(await pg.innerText('#attn-sess'), '40%');
+    // a figure stops at its end of the range
+    for (let i = 0; i < 5; i++) await pg.click('[data-act="attnStep"][data-k="missed"][data-d="1"]').catch(() => {});
+    assert.equal(await pg.innerText('#attn-missed'), '4');
+    assert.notEqual(await pg.getAttribute('[data-act="attnStep"][data-k="missed"][data-d="1"]', 'disabled'), null);
+    await pg.click('[data-act="attnReset"]');
+    assert.deepEqual(
+      [await pg.innerText('#attn-quiet'), await pg.innerText('#attn-missed'), await pg.innerText('#attn-sess')],
+      ['4', '1', '50%'],
+    );
+    assert.equal(await pg.locator('[data-act="attnReset"]').count(), 0);
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => document.querySelector('#__attn').remove());
+  });
 
   await step('at 1280 wide and in the dark it still fits', async () => {
     const dk = await coach(1280, 1700, 'dark');

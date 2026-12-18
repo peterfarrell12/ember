@@ -11,6 +11,9 @@ import {
   qWaitTone,
   qRemindText,
   Q_FLAGS,
+  excWeeks,
+  excLast,
+  EXC_KEEP,
 } from '../src/app/ckqueue.js';
 
 const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
@@ -126,4 +129,24 @@ test("the reminder is the coach's own words with the first name in", () => {
     'Hi Niamh, your check-in is not in.',
   );
   assert.equal(qRemindText('Hi {NAME}', ''), 'Hi there');
+});
+
+test('an excused week: Mondays only, no repeats, the newest thirteen, and the last up to a week', () => {
+  const rows = [
+    { p: '2027-01-04', why: 'Away' },
+    '2027-01-11',
+    { p: '2027-01-04' },
+    { p: '2027-01-06' },
+    { p: 'x' },
+    null,
+  ];
+  assert.deepEqual(excWeeks(rows), ['2027-01-04', '2027-01-11']);
+  assert.deepEqual(excWeeks('nope'), []);
+  const many = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2027, 0, 4 + 7 * i)).toISOString().slice(0, 10));
+  const kept = excWeeks(many);
+  assert.equal(kept.length, EXC_KEEP);
+  assert.equal(kept[kept.length - 1], many[19]);
+  assert.equal(excLast(rows, '2027-01-10'), '2027-01-04');
+  assert.equal(excLast(rows, '2027-01-11'), '2027-01-11');
+  assert.equal(excLast(rows, '2027-01-03'), '');
 });

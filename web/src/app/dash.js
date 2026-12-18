@@ -21,10 +21,14 @@ const KIND_OF = {
   rule: 'msg', // a message one of the coach's rules has prepared
   pkm: 'msg', // a package's message step, waiting to be sent or skipped
   flag: 'look', // slipping, with the reason
+  hand: 'look', // joined from sales: the hand-over note to read
+  newc: 'look', // a new client who has stalled in their first fortnight
   intake: 'look', // very low intake or fast loss
   hbm: 'look', // a habit that has slipped
   pkg: 'look', // behind on a package
   prog: 'plan', // a programme in its last week
+  lined: 'plan', // a meal plan or package ending with nothing after it
+  brk: 'plan', // a break the coach set, ending soon or just over
   phase: 'plan', // a phase about to end
   hbn: 'plan', // a habit that has run its course
   no: 'plan', // an offer they turned down
@@ -32,6 +36,7 @@ const KIND_OF = {
   pay: 'biz', // a payment that did not go through
   lead: 'biz', // a lead to get back to
   sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
+  tm: 'look', // Team: a coach full or away, a move or hand-over waiting, spot checks
 };
 /**
  * Which filter a queue item belongs under.
@@ -191,6 +196,8 @@ export const DASH_CARDS = /** @type {const} */ ([
   ['week', 'This week, everyone', 0],
   ['today', 'Today and the fortnight', 1],
   ['wins', 'Wins', 1],
+  ['newc', 'New this fortnight', 1],
+  ['svc', 'Your service', 1],
   ['biz', 'Your business', 1],
   ['phases', 'Phases', 1],
   ['act', 'Recent activity', 1],

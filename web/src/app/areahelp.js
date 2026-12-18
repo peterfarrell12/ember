@@ -32,7 +32,7 @@ export const AREA_HELP = {
   clients: {
     n: 'Clients',
     tab: 'clients',
-    s: 'Everyone you coach. You invite them, they choose what to share, and you check in, reply and adjust their plan from their page.',
+    s: 'Everyone you coach. You invite them, they choose what to share, and you check in, reply and adjust their plan from their page. Each client is in one state at a time (invited, joining for their first fortnight, active, on a break you set, stopped sharing or archived), the tabs over the list sort them by it, and the ready views show who is waiting on you. A quick look from any row shows where they stand without leaving the list.',
     flow: ['Invite', 'They share', 'Weekly check-in', 'You adjust'],
     ch: 'co-list',
     ready: true,
@@ -313,7 +313,7 @@ export const marketingLinks = () => [
 
 /**
  * What Clients needs: what each new client gets, and the first one.
- * @param {{ starter?: any, people?: number, moving?: boolean, forms?: number, snips?: number, progs?: number, habits?: number }} f
+ * @param {{ starter?: any, people?: number, moving?: boolean, forms?: number, snips?: number, progs?: number, habits?: number, attn?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function clientsSetup(f) {
@@ -405,6 +405,15 @@ export function clientsSetup(f) {
       go: 'Habits',
       act: 'tab',
       data: { tab: 'hbs' },
+    },
+    {
+      k: 'attn',
+      part: 'yours',
+      t: 'Who needs you',
+      s: 'How many days quiet, check-ins missed and sessions done before Ember says a client needs a look.',
+      done: !!f.attn,
+      go: 'Set it',
+      act: 'attnOpen',
     },
     {
       k: 'snips',

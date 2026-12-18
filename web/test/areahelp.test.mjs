@@ -163,6 +163,7 @@ test('Clients ticks from what each new client gets and the first person invited'
     snips: 2,
     progs: 1,
     habits: 3,
+    attn: true,
   });
   assert.ok(Object.values(all).every(Boolean));
   assert.equal(clientsSetup({ moving: true }).find(r => r.k === 'first').act, 'csBring');

@@ -256,10 +256,13 @@ function slPage() {
                   slWorkCard(g) +
                   slnShowCard() +
                   slnDayCard() +
+                  slcBookedCard() +
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +
-                  ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
+                  ((slcBookedCard() || slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length)
+                    ? ''
+                    : slToday(g))
     }${slFoot()}`,
   );
 }
@@ -492,6 +495,9 @@ function slFlag(l) {
   if (f.late) return `<span class="sl-flag due">${esc(l.next.what)}: was ${esc(inDate(l.next.due))}</span>`;
   if (f.due)
     return `<span class="sl-flag due">${esc(l.next.what)}: today${l.next.tm ? ' ' + esc(l.next.tm) : ''}</span>`;
+  // a call to come says so on the card, whatever stage they are in: a lead already won who books shows here
+  const call = nextCall(SLS.calls, l.id);
+  if (call) return `<span class="sl-flag call">${ic('video')} Call ${esc(callWhen(call.at, slcMyTz()))}</span>`;
   if (f.fresh) {
     // working time only: the clock stands still outside the owner's replying hours
     const w = waitFacts(l.at, Date.now(), replySet(SLS.settings));
@@ -1170,8 +1176,23 @@ function slAgendaRows(from, to) {
 const slAppWaits = l => !!l.app && coachingOn() && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new');
 function slBellRows() {
   if (!slOn() || SLS.sample) return [];
-  const g = todayGroups(SLS.leads, { me: slMe(), mine: true, quietDays: slQuietDays() });
+  if (SLS.home === undefined) slLoad();
+  const g = todayGroups(SLS.leads, { me: slMe(), mine: true, quietDays: slQuietDays() }),
+    me = slMe();
   return [
+    // a call a lead booked themselves, whatever stage they were in
+    ...freshBookings(SLS.calls)
+      .filter(c => !c.closer || c.closer === me || c.setter === me || slOwner())
+      .map(c => ({
+        key: 'sl:bk:' + c.id,
+        at: c.bookedAt,
+        hot: true,
+        icon: 'video',
+        who: c.name || 'Someone',
+        s: `Booked a call: ${c.n || 'Call'}, ${callWhen(c.at, slcMyTz())}`,
+        go: 'sales',
+        lead: c.lead,
+      })),
     ...g.fresh
       .filter(l => !slAppWaits(l))
       .map(l => ({

@@ -5,6 +5,8 @@ import {
   ckNum,
   ckShape,
   ckQuestions,
+  secClean,
+  ckAnswersCsv,
   ckChanges,
   ckLateDays,
   ckOnTime,
@@ -131,4 +133,30 @@ test('who holds a form: by its id, or by kind and title for one set before forms
     ['u:1', 'u:2'],
   );
   assert.deepEqual(formHolders(cs, recs, { ...f, kind: 'blank' }), []);
+});
+
+test('a section heading is tidied, and a blank one is no heading', () => {
+  assert.deepEqual(secClean({ t: 'Sleep?', sec: '  Your   week ' }), { t: 'Sleep?', sec: 'Your week' });
+  assert.deepEqual(secClean({ t: 'Sleep?', sec: '  ' }), { t: 'Sleep?' });
+  assert.deepEqual(secClean({ t: 'Sleep?' }), { t: 'Sleep?' });
+  assert.equal(secClean({ t: 'a', sec: 'x'.repeat(90) }).sec.length, 60);
+});
+
+test("a form's answers as a CSV: a row an answer, a formula kept as text", () => {
+  const list = [
+    {
+      id: 'a',
+      answers: [
+        { q: 'Energy, 1 to 5', a: '4' },
+        { q: 'Notes', a: '=SUM(A1)' },
+      ],
+    },
+    { id: 'b', answers: [{ q: 'Energy, 1 to 5', a: '2' }] },
+  ];
+  const csv = ckAnswersCsv(list, k => [k.id === 'a' ? 'Aoife' : 'Brian', '2026-12-14']);
+  assert.deepEqual(csv.split('\r\n'), [
+    'Client,Date,"Energy, 1 to 5",Notes',
+    "Aoife,2026-12-14,4,'=SUM(A1)",
+    'Brian,2026-12-14,2,',
+  ]);
 });
