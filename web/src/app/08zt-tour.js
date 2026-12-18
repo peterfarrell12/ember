@@ -210,6 +210,11 @@ const TOUR_GO = {
     if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
     if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'page') A.mkV({ v: 'page' });
   },
+  'co.mktCapture': () => {
+    closeAll();
+    if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+    if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'capture') A.mkV({ v: 'capture' });
+  },
   'co.money': () => {
     closeAll();
     if (S.tab !== 'money') A.tab({ tab: 'money' });
