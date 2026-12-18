@@ -402,6 +402,23 @@ export const nextCall = (calls, lead, now = Date.now()) =>
     .filter(c => c.lead === lead && !c.cancelledAt && !c.outcome && new Date(c.at).getTime() + c.mins * 6e4 > now)
     .sort((a, b) => String(a.at).localeCompare(String(b.at)))[0] || null;
 
+/**
+ * Calls a lead booked themselves lately that are still to come: what the team must hear about even when the
+ * lead was already in the pipeline (an earlier enquiry, a client, someone won) and so moved no stage.
+ * Newest booking first.
+ */
+export const freshBookings = (calls, now = Date.now(), days = 7) =>
+  (calls || [])
+    .filter(
+      c =>
+        c.by === 'lead' &&
+        !c.cancelledAt &&
+        !c.outcome &&
+        new Date(c.at).getTime() > now &&
+        now - new Date(c.bookedAt).getTime() < days * 864e5,
+    )
+    .sort((a, b) => String(b.bookedAt).localeCompare(String(a.bookedAt)));
+
 /* ---------- the links a lead is given ---------- */
 export const bookLink = (base, slug, type, tag) =>
   `${base}lead.html?b=${encodeURIComponent(slug)}${type ? '&t=' + encodeURIComponent(type) : ''}${tag ? '&from=' + encodeURIComponent(tag) : ''}`;

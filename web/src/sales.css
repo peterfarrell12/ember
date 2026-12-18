@@ -304,6 +304,16 @@
 .sl-flag.quiet {
   color: var(--gold-ink);
 }
+.sl-flag.call {
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sl-flag.call svg {
+  width: 13px;
+  height: 13px;
+}
 
 /* the pipeline on a computer: a column a stage, scrolling sideways when there are many */
 .sl-board {
