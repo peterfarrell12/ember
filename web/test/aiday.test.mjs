@@ -12,6 +12,7 @@ import {
   jobsLine,
   figRows,
   readNums,
+  allNought,
   figsLine,
   movedMost,
   monthPlanClean,
@@ -158,6 +159,14 @@ test('the week as figures, the numbers a read may use, and what moved', () => {
   );
   assert.equal(got.reasons.length, 1);
   assert.equal(got.left, 1);
+});
+
+test('a week of noughts, targets or not, has nothing for Ember AI to read', () => {
+  assert.equal(allNought(model()), false);
+  const z = { leads: { v: 0 }, show: { v: 0, n: 0, of: 0 }, calls: { v: 0 } };
+  assert.equal(allNought(model({ v: z, was: z })), true, 'a brand-new coach: every figure nought, a target set');
+  assert.equal(allNought(model({ v: z, was: { leads: { v: 2 } } })), false, 'last time counted something');
+  assert.equal(allNought(model({ v: {}, was: {} })), true);
 });
 
 test('a month plan keeps three changes, and its open steps join the day for that month and the next', () => {

@@ -562,6 +562,7 @@ declare global {
   const READS_MAX: typeof m42.READS_MAX;
   const figRows: typeof m42.figRows;
   const readNums: typeof m42.readNums;
+  const allNought: typeof m42.allNought;
   const figsLine: typeof m42.figsLine;
   const movedMost: typeof m42.movedMost;
   const monthPlanClean: typeof m42.monthPlanClean;

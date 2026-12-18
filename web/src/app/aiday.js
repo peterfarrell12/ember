@@ -216,6 +216,10 @@ export function figRows(m) {
  * @param {{ figs: any[], v: any, was: any, tgt: any }} m
  * @returns {number[]}
  */
+/** True when nothing has been counted but noughts, now or before: there is nothing for Ember AI to read. */
+export const allNought = m =>
+  m.figs.every(f => [m.v[f.k], m.was && m.was[f.k]].every(val => !val || (!numOf(f, val) && !val.n && !val.of)));
+
 export function readNums(m) {
   const out = [];
   for (const f of m.figs) {

@@ -95,6 +95,10 @@ export default {
       'src:export function monthPlanLast',
       'test:its open steps join the day',
     ]),
+    f('B Your numbers', 'A week of noughts offers no read and no month review', [
+      'src:export const allNought',
+      'test:a week of noughts, targets or not, has nothing for Ember AI to read',
+    ]),
     f('B Your numbers', 'A read or a month of the sample business is never kept', ['test:a sample read is not kept']),
     // ---- Round C ----
     f('C Posts from a call', 'A transcript with the recording tick, names, emails and numbers out on the device', [
@@ -106,7 +110,11 @@ export default {
       'fn:callContentCheck',
       'test:an idea that names someone is dropped',
     ]),
-    f('C Client side', 'Your coach sheet says how the coach uses Ember AI', ['src:clientLine', 'src:cgAiLine']),
+    f('C Client side', 'Your coach sheet says how the coach uses Ember AI', [
+      'src:clientLine',
+      'src:cgAiLine',
+      'test:every sentence a client reads about it says the coach sends every word',
+    ]),
     f('C Set up', 'Set up asks for targets and a month plan, as ways to make it yours', [
       "src:k: 'targets'",
       "src:k: 'plan'",
@@ -116,6 +124,7 @@ export default {
       "src:at: 'ai.day'",
       "src:at: 'ai.numbers'",
       "src:at: 'ai.call'",
+      'test:lights each step in turn and ends on what comes next',
     ]),
   ],
 };

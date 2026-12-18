@@ -129,6 +129,7 @@ export {
   READS_MAX,
   figRows,
   readNums,
+  allNought,
   figsLine,
   movedMost,
   monthPlanClean,

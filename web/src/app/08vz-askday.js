@@ -343,7 +343,8 @@ function adNumsHtml() {
     rec = adRec(),
     plan = monthPlanClean(rec.plan),
     rd = ADY.read,
-    can = adAiReady();
+    can = adAiReady(),
+    quiet = !rows.length || allNought(m);
   return `<section class="card stack" id="aiNums" data-tour="ai.numbers"><div class="between"><h2>Your numbers</h2><span class="tiny muted">${esc(m.r.label || 'Last week')}${m.sample ? ' · <span class="pill">Sample</span>' : ''}</span></div>${
     rows.length
       ? `<div class="ad-figs">${rows
@@ -356,7 +357,11 @@ function adNumsHtml() {
             ? `<div class="stack" style="gap:4px" id="adMoved"><b class="small">What moved most</b>${moved.map(x => `<span class="small">${ic(x.up ? 'chev-u' : 'chev-d')} ${esc(x.words)}</span>`).join('')}</div>`
             : ''
         }`
-      : `<p class="small muted">Nothing is counted for last week yet. Your figures fill in from Sales, Money and your clients as you use them. <button class="link" data-act="cmHalf" data-h="b">Open Business on Coach Command</button></p>`
+      : ''
+  }${
+    quiet
+      ? `<p class="small muted" id="adQuiet">${rows.length ? 'Every figure for last week is nought so far, so there is nothing for Ember AI to read yet.' : 'Nothing is counted for last week yet.'} Your figures fill in from Sales, Money and your clients as you use them. <button class="link" data-act="cmHalf" data-h="b">Open Business on Coach Command</button></p>`
+      : ''
   }${
     rd
       ? `<div class="ad-read" id="adRead"><b class="small">Ember AI’s read</b><ul>${rd.reasons.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>${rd.ask ? `<p class="small"><b>A question for you:</b> ${esc(rd.ask)}</p>` : ''}<p class="tiny muted">${esc(AIDAY_WORDS.readGuess)}${rd.left ? ` ${rd.left === 1 ? 'One line was' : rd.left + ' lines were'} taken out for a number Ember did not count or a promise.` : ''}${rd.sample ? ' ' + esc(AIDAY_WORDS.sample) : ''}</p></div>`
@@ -366,10 +371,10 @@ function adNumsHtml() {
       ? `<div class="ad-plan" id="adPlanCard"><div class="between"><b class="small">Your plan for ${esc(adMonthName(plan.month))}</b><button class="link" data-act="adPlan">Open</button></div>${plan.items.map((x, i) => `<label class="row small ad-st"><input type="checkbox" data-act="adStepDone" data-i="${i}" ${x.done ? 'checked' : ''}> <span>${esc(x.step || x.change)}</span></label>`).join('')}</div>`
       : ''
   }<div class="row" style="gap:var(--s2);flex-wrap:wrap">${
-    rows.length && can
+    !quiet && can
       ? `<button class="btn sm ember" data-act="adRead" id="adReadBtn" ${ADY.rbusy ? 'disabled' : ''}>${ic('spark')} ${ADY.rbusy ? 'Reading' : rd ? 'Read it again' : 'Read my week'}</button>`
       : ''
-  }${can ? `<button class="btn sm ghost" data-act="adMonth" id="adMonthBtn">${ic('target')} Review the month</button>` : ''}${
+  }${can && !quiet ? `<button class="btn sm ghost" data-act="adMonth" id="adMonthBtn">${ic('target')} Review the month</button>` : ''}${
     rec.reads.length
       ? `<button class="btn sm ghost" data-act="adReads">Earlier reads (${rec.reads.length})</button>`
       : ''
@@ -458,7 +463,7 @@ A.adMonth = async () => {
   const rows = figRows(m);
   ADY.mon = { busy: true, label: m.r.label || 'Last month', sample: !!m.sample, said: '', items: [], left: 0 };
   adMonthSheet();
-  if (!rows.length) {
+  if (!rows.length || allNought(m)) {
     ADY.mon.busy = false;
     ADY.mon.none = true;
     return adMonthDraw();
