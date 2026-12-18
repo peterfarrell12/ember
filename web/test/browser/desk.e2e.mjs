@@ -131,6 +131,14 @@ try {
     assert.match(await pg.inputValue('#ckqRemT'), /^Hi Niamh, /);
     await pg.click('[data-act="ckqRemindGo"]');
     await pg.waitForSelector('#ckqRemT', { state: 'detached' });
+    // a late check-in can be excused for the week, with a reason only the coach sees, and taken back (B2)
+    await pg.click('.ckq-list .ckq-row:has-text("Niamh Kilroy") [data-act="ckExcuse"]');
+    await pg.fill('#excWhy', 'Away at a wedding');
+    await pg.click('[data-act="ckExcuseGo"]');
+    await pg.waitForSelector('#excWhy', { state: 'detached' });
+    await pg.waitForFunction(() => !/Niamh Kilroy/.test(document.querySelector('.ckq-list')?.innerText || ''));
+    await pg.click('#toasts [data-act="ckExcuseUndo"]');
+    await pg.waitForFunction(() => /Niamh Kilroy/.test(document.querySelector('.ckq-list')?.innerText || ''));
     // Schedules lists every client's check-in
     await pg.click('[data-act="ckqSched"]');
     assert.match(
@@ -164,7 +172,10 @@ try {
         await text(pg, '#rvwWeek'),
         /Week at a glance \| [\s\S]*Sample[\s\S]*Session \|[\s\S]*Calories \| [\d,]+[\s\S]*Protein \| \d+[\s\S]*Steps \| [\d,]+[\s\S]*Sleep \| \dh\d\d[\s\S]*Shaded where a day was off/,
       );
-      assert.equal(await pg.locator('#rvwWeek .rvg-c').count(), 35, 'five rows of seven days');
+      // with a daily check-in, its answers follow as a row a question for the same seven days (B1)
+      const dq = await pg.locator('#rvwWeek .rvg-q').count();
+      assert.equal(await pg.locator('#rvwWeek .rvg-c').count(), 35 + 7 * dq, 'five rows of seven days, and the daily');
+      if (dq) assert.match(await text(pg, '#rvwWeek'), /Daily check-in/);
       assert.match(
         await text(pg, '#rvwSum'),
         /What stands out \| Sample \| On target \d of \d days logged\.[\s\S]*planned sessions done\.[\s\S]*Counted by Ember from what Aoife shares\. \| Ask Ember AI to read it/,

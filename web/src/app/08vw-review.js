@@ -214,8 +214,35 @@ function rvwWeek(c, D, days) {
     'Sleep',
     W.shares.recovery,
     W.days.map(d => num('sl', d.sl, 0, '', v => sleepTxt(v).replace(' ', ''))),
-  )}</div>
+  )}${rvwDailyRows(c, W, cell)}</div>
   <p class="tiny muted">Shaded where a day was off: calories more than 10% from target, protein or steps under it, a planned session missed, six and a half hours' sleep or less.</p></section>`;
+}
+
+/* ---------- the week's daily check-in answers, a row a question (Clients, B1) ----------
+   Only for a client who has a daily check-in: what they answered each day of the review's week, a score as its
+   number and words cut short with the whole answer on hover. Read from what the app already holds (ckqDailies:
+   CG.daily, a fortnight, or a sample's); nothing here goes to Ember AI. A day not answered is a dot. */
+function rvwDailyRows(c, W, cell) {
+  const f = typeof ckqDailyForm === 'function' ? ckqDailyForm(c) : null;
+  if (!f || !f.qs || !f.qs.length) return '';
+  const by = new Map(ckqDailies(c).map(k => [k.week, k.answers || []])),
+    qs = f.qs.slice(0, DAILY_MAX);
+  return (
+    `<div class="rvg-r rvg-sub" role="row"><span class="rvg-l" role="rowheader">${esc(f.title || 'Daily check-in')}</span></div>` +
+    qs
+      .map(q => {
+        const t = String(q.t || q.q || ''),
+          cells = W.days.map(d => {
+            const a = (by.get(d.d) || []).find(x => x && x.q === t),
+              v = a && a.a != null ? String(a.a).trim() : '';
+            if (!v) return cell('none', '<i aria-hidden="true">·</i>', by.has(d.d) ? 'Not answered' : 'Nothing in');
+            const short = /^\d{1,2}$/.test(v) ? v : v.length > 7 ? v.slice(0, 6) + '…' : v;
+            return cell('ans', esc(short), t + ': ' + v);
+          });
+        return `<div class="rvg-r" role="row"><span class="rvg-l rvg-q" role="rowheader" title="${esc(t)}">${esc(qShort(t))}</span>${cells.join('')}</div>`;
+      })
+      .join('')
+  );
 }
 
 /* ---------- weight over eight weeks, as a 7-day average ---------- */

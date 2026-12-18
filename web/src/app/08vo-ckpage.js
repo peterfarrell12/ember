@@ -173,10 +173,19 @@ function ckpTimeline(c, list) {
         rounds
           .filter(r => !r.answered_at && !list.some(k => k.kind === 'checkin' && k.week === r.week))
           .map(r => ({ w: r.week, r })),
+      )
+      // a week the coach excused, where nothing came in (B2): the reason is the coach's own
+      .concat(
+        ((CO.clients[c.id] || {}).exc || [])
+          .filter(x => excWeeks([x]).length && !list.some(k => k.kind === 'checkin' && k.week === x.p))
+          .map(x => ({ w: x.p, x })),
       );
   if (!rows.length) return '';
   rows.sort((x, y) => (x.w < y.w ? 1 : x.w > y.w ? -1 : 0));
-  const line = ({ k, r }) => {
+  const line = ({ k, r, x }) => {
+    if (x)
+      return `<div class="entry" style="cursor:default"><span class="n">${esc((form && form.title) || 'Check-in')}, week of ${wkDate(x.p)}</span><span class="k"><span class="pill">Excused</span></span><span class="s" style="white-space:normal">${x.why ? esc(x.why) + ' · ' : ''}not asked, no reminder</span></div>`;
+    if (r && excWeeks((CO.clients[c.id] || {}).exc).includes(r.week)) return '';
     if (r)
       return `<div class="entry" style="cursor:default"><span class="n">${esc((form && form.title) || 'Check-in')}, week of ${wkDate(r.week)}</span><span class="k"><span class="pill bad">Not in</span></span><span class="s" style="white-space:normal">${[r.sent_at ? 'Sent ' + at(r.sent_at) : '', r.opened_at ? 'opened ' + at(r.opened_at) : 'not opened', r.reminded_at ? 'reminded ' + at(r.reminded_at) : ''].filter(Boolean).join(' · ')}</span></div>`;
     const rd = k.kind === 'checkin' && rounds.find(x => x.week === k.week),

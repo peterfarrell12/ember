@@ -1,0 +1,551 @@
+/* The Clients area: who needs the coach and why (attention.js), a client's first fortnight (firstdays.js),
+   the hand-over from sales, and Getting started on the client's side. */
+
+/* ---------- why a client needs the coach ---------- */
+.at-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  margin-top: var(--s1);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.at-line b {
+  font-weight: 650;
+}
+.at-line[data-attn='act'] b,
+.at-cell[data-attn='act'] {
+  color: var(--bad);
+}
+.at-line[data-attn='watch'] b,
+.at-cell[data-attn='watch'],
+.at-cell[data-attn='unknown'] {
+  color: var(--gold-ink);
+}
+.at-line[data-attn='unknown'] b {
+  color: var(--muted);
+}
+.at-why {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s2);
+  color: var(--muted);
+}
+.at-why span + span::before {
+  content: '·';
+  margin-right: var(--s2);
+}
+.at-set {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.at-set .grow {
+  min-width: 0;
+}
+.at-step {
+  flex: none;
+}
+.at-step .tn {
+  min-width: 44px;
+  text-align: center;
+}
+.at-u {
+  width: 58px;
+  flex: none;
+}
+
+/* ---------- the first fortnight ---------- */
+.fd-strip {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card, transparent);
+  margin-bottom: var(--s3);
+}
+.fd-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.fd-h .fd-x {
+  margin-left: auto;
+}
+.fd-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+}
+.fd-m {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fd-m svg {
+  width: 13px;
+  height: 13px;
+}
+.fd-m.on {
+  color: var(--good-ink);
+  border-color: transparent;
+  background: var(--good-soft);
+}
+.fd-stall {
+  color: var(--bad);
+}
+p.fd-stall {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  margin: 0;
+}
+p.fd-stall svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+}
+.fd-card .fd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.fd-card .between + .fd-row {
+  border-top: 0;
+}
+.fd-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.fd-bar i {
+  flex: 1;
+  max-width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fd-bar i.on {
+  background: var(--good);
+}
+.fd-n {
+  flex: none;
+  color: var(--muted);
+}
+.fd-invrow svg {
+  width: 16px;
+  height: 16px;
+}
+.fd-inv {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.fd-inv .grow {
+  flex: 1 1 160px;
+}
+
+/* ---------- from sales ---------- */
+.ho-ticks {
+  display: grid;
+  gap: var(--s2);
+}
+.ho-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* ---------- getting started, for the client ---------- */
+.gs-box {
+  display: grid;
+  gap: var(--s2);
+}
+.gs-next {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.gs-next .gs-i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.gs-next .gs-i svg {
+  width: 16px;
+  height: 16px;
+}
+.gs-rest {
+  display: grid;
+  gap: 2px;
+}
+.gs-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.gs-r.done {
+  color: var(--muted);
+  cursor: default;
+}
+.gs-r svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* Your service on Coach Command (B3) */
+.svc-seg {
+  width: auto;
+  flex: 0 0 auto;
+}
+.svc-seg button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.svc-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.svc-r b {
+  font-size: 17px;
+}
+@media (max-width: 400px) {
+  .svc-card .between {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* B4: a section heading in a form, as the client fills it and as the coach previews it */
+.fq-sec {
+  font-size: 15px;
+  font-weight: 700;
+  margin: var(--s4, 16px) 0 var(--s1, 4px);
+  padding-top: var(--s3, 12px);
+  border-top: 1px solid var(--line);
+}
+.fq-sec:first-child,
+.fq-st > .fq-sec {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.fe-sec .inp {
+  font-weight: 600;
+}
+
+/* C3: a client's page on a phone is the whole screen, with a way back at the top left, not a sheet over the list */
+.scrim.cc-ph {
+  align-items: stretch;
+}
+.scrim.cc-ph .sheet.full {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  animation: cc-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.scrim.cc-ph .sheet-h {
+  padding-left: 6px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+@keyframes cc-in {
+  from {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrim.cc-ph .sheet.full {
+    animation: none;
+  }
+}
+
+/* ---------- where each client is (clientlife.js, 08va-life.js) ---------- */
+.lf-tabs {
+  display: flex;
+  gap: var(--s1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--s2);
+}
+.lf-tabs::-webkit-scrollbar {
+  display: none;
+}
+.lf-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.lf-t .tn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.lf-t[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--primary);
+}
+.lf-t[aria-selected='true'] .tn {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+.lf-t:hover {
+  color: var(--ink);
+}
+.lf-about {
+  margin: 0 0 var(--s2);
+}
+.pill.lf-p {
+  white-space: nowrap;
+}
+table.ctab tr.lf-grp td {
+  background: var(--surface-2);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.ctab-w > table > tbody > tr.lf-grp > td {
+  position: static;
+}
+.lf-av {
+  color: var(--ink);
+}
+.lf-av svg {
+  width: 16px;
+  height: 16px;
+}
+.lf-acts {
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.lf-prow {
+  align-items: flex-start;
+  cursor: default;
+}
+.lf-prow .lf-acts {
+  margin-top: var(--s2);
+}
+.cm-lab {
+  white-space: nowrap;
+}
+.lf-t[hidden] {
+  display: none;
+}
+@media (max-width: 360px) {
+  /* the phone's list on the narrowest screens: the heading's buttons go under it, and a row's figures fold to
+     two short lines so the name keeps its room */
+  #dhList {
+    flex-wrap: wrap;
+    row-gap: var(--s2);
+  }
+  .crow .cr {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  .crow .cr .cm-lab {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .crow .grow > .row {
+    flex-wrap: wrap;
+  }
+  .crow .grow > .row > b.ell {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+}
+
+/* ---------- a break the coach sets (08va-break.js) ---------- */
+#cbrWhy .chip-b[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.brk-what {
+  background: var(--surface-2);
+}
+
+/* ---------- ready views and a quick look from a row (08va-peek.js) ---------- */
+.rv-h {
+  align-self: center;
+  margin-right: 2px;
+}
+.chip-b.rv-c .tn {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chip-b.rv-c[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.chip-b.rv-c[aria-pressed='true'] .tn {
+  color: inherit;
+}
+.rv-w {
+  display: block;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rv-w[data-k='you'] {
+  color: var(--gold-ink);
+}
+.ctab .pv-btn {
+  flex: none;
+}
+table.ctab tr.pv-on > td {
+  background: var(--surface-2);
+}
+.pv {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  bottom: 16px;
+  width: min(380px, calc(100vw - 32px));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ink) 18%, transparent);
+  overflow: hidden;
+}
+.pv-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.pv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: var(--s3);
+  gap: var(--s3);
+}
+.pv-s {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pv-m {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pv-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pv-f {
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.pv-k {
+  padding: 0 var(--s3) var(--s3);
+  margin: 0;
+}
+/* the name cell: the words take what is left, the two buttons stand one above the other */
+.ctab .cd-who {
+  flex: 1;
+  min-width: 0;
+}
+.ctab .cd-btns {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ctab .cd-btns:empty {
+  display: none;
+}
+/* the break's two dates side by side, never wider than the sheet; one above the other on a narrow phone */
+.brk-dates {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.brk-dates .inp {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 360px) {
+  .brk-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

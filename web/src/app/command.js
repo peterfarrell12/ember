@@ -71,7 +71,7 @@ export function compliance(p) {
 /**
  * Where one client's check-in stands this week, in one word for the board and the numbers.
  * @param {{ set: boolean, k: string, since: number, every: number }} c
- *   set: a check-in form is set for them. k: ckStatus's kind (wait, late, sent, done, due, none, off).
+ *   set: a check-in form is set for them. k: ckStatus's kind (wait, late, sent, done, due, none, off, exc).
  *   since: whole weeks since the last one came in (999 for none yet). every: how many weeks between check-ins.
  * @returns {'' | 'in' | 'done' | 'over' | 'missed' | 'due'}
  *   in: it has come in and waits for the coach. done: in and answered this week. over: overdue. missed: a whole
@@ -79,7 +79,7 @@ export function compliance(p) {
  */
 export function ckStand(c) {
   if (c.k === 'wait') return 'in';
-  if (!c.set || c.k === 'off' || c.k === 'none') return '';
+  if (!c.set || c.k === 'off' || c.k === 'none' || c.k === 'exc') return '';
   if (c.k === 'late') return c.since > c.every && c.since < 999 ? 'missed' : 'over';
   if (c.k === 'done' && c.since === 0) return 'done';
   return 'due';

@@ -463,9 +463,31 @@ function fmAns(f) {
             )}</span></button>`,
         )
         .join('')}</section>`;
-  return `${fmDirtyNote()}${sample ? `<div class="banner">${ic('users')}<span>Answers marked Sample are invented, from your sample clients.</span></div>` : ''}${body}
+  // the answers as a file for a spreadsheet: on the web only, as other exports are
+  const dl = isNative()
+    ? ''
+    : `<div class="row" style="justify-content:flex-end"><button class="btn ghost sm" style="width:auto" data-act="fmAnsCsv" data-id="${esc(f.id)}" id="fmAnsCsv">${ic('out')} Download as CSV</button></div>`;
+  return `${fmDirtyNote()}${sample ? `<div class="banner">${ic('users')}<span>Answers marked Sample are invented, from your sample clients.</span></div>` : ''}${dl}${body}
     <p class="tiny muted">${fmPlural(rows.length, 'answer')} from what Ember holds: the last weeks of each client, and older ones once you have opened that client. A question you changed shows under its new wording from then on.</p>`;
 }
+A.fmAnsCsv = ({ id }) => {
+  const f = (FORMS || []).find(x => x.id === id);
+  if (!f || isNative()) return;
+  const rows = fmAnswersOf(f);
+  if (!rows.length) return toast('Nobody has answered this form yet.');
+  const meta = k => {
+    const c = ckClient(k.link_id);
+    return [
+      (c ? c.name : 'A former client') + (ckSample(k) ? ' (Sample)' : ''),
+      k.kind === 'checkin' && k.week ? k.week : dkey(new Date(k.created_at)),
+    ];
+  };
+  saveFile(
+    'ember-' + (f.title || 'form').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-answers.csv',
+    ckAnswersCsv(rows, meta),
+    'text/csv',
+  );
+};
 A.fmAnsOpen = async ({ id, link }) => {
   const c = ckClient(link);
   if (!c) return toast('That client is no longer with you.');

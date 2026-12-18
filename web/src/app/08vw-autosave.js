@@ -242,7 +242,7 @@ function feClean(f) {
     qs: f.qs
       .map(qNorm)
       .filter(q => q.t.trim())
-      .map(({ ai, ...q }) => q)
+      .map(({ ai, ...q }) => secClean(q))
       .map(q => (q.f && f.kind === 'consult' && FORM_LINKS[q.f] ? { ...q, ...linkQuestion(q.f, q) } : q))
       .map(q => {
         if (f.kind !== 'consult' || !FORM_LINKS[q.f]) delete q.f;

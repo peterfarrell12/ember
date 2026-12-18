@@ -12,6 +12,8 @@
 /** @typedef {{ id: string, n: string, mins: number, before: number, after: number, notice: number, ahead: number, where: string, link: string, pub: boolean, on: boolean, qs: string[], about?: string }} CallType */
 /** @typedef {{ id?: string, at: string, mins: number, before?: number, after?: number, cancelledAt?: string | null }} Taken */
 
+import { FORM_LINKS, LEAD_LINKS } from './formlink.js';
+
 export const CALL_TYPE_MAX = 8;
 export const QUAL_MAX = 12;
 const int = (v, d, lo, hi) => {
@@ -479,6 +481,16 @@ export function qClean(q) {
     k,
   };
   if (q.r === true) out.r = true;
+  // linked to a part of the client's profile: asked with Ember's own choices, so the answer reads back exactly
+  if (LEAD_LINKS.includes(q.f)) {
+    out.f = q.f;
+    const o = FORM_LINKS[q.f].o;
+    if (o) {
+      out.k = 'pick';
+      out.o = o.slice(0, 8);
+      return out;
+    }
+  }
   if (k === 'pick') {
     out.o = (Array.isArray(q.o) ? q.o : [])
       .map(o => String(o).trim().slice(0, 60))

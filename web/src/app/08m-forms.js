@@ -131,8 +131,10 @@ function formFields(qs, pre, step = false) {
         at >= 0
           ? `<div class="fq-if" data-if="${pre + at}" data-v="${esc(String(q.if.v))}" hidden>${html}</div>`
           : html;
+      // a section heading the coach put before this question (q.sec); a form with none reads as before
+      const sec = typeof q.sec === 'string' && q.sec.trim() ? `<h3 class="fq-sec">${esc(q.sec.trim())}</h3>` : '';
       // one question a screen (on a phone): each is a step of its own, shown one at a time by fmStep
-      return step ? `<div class="fq-st" data-st="${i}"${i ? ' hidden' : ''}>${one}</div>` : one;
+      return step ? `<div class="fq-st" data-st="${i}"${i ? ' hidden' : ''}>${sec}${one}</div>` : sec + one;
     })
     .join('');
 }
@@ -297,6 +299,9 @@ function feKeep() {
       if (!q.u) q.u = w.value === 'sl' ? 'hours' : 'steps';
     } else delete q.w;
     q.r = $('#feR' + i).getAttribute('aria-pressed') === 'true' ? 1 : 0;
+    // a section heading before this question: kept as typed while the editor is open, tidied on saving
+    const sc = $('#feS' + i);
+    if (sc) q.sec = sc.value.slice(0, SEC_MAX);
     // linked to a part of the client's profile: asked with the link's own kind and choices, in the coach's words
     const l = $('#feL' + i);
     if (l && l.value && FORM_LINKS[l.value]) Object.assign(q, linkQuestion(l.value, q));
@@ -415,6 +420,7 @@ function feHtml() {
       .map((q, i) => {
         q = qNorm(q);
         return `<div class="card stack" style="gap:8px"><div class="between"><b class="small">Question ${i + 1}${q.ai ? ' <span class="pill" data-changed>Changed</span>' : ''}</b><span class="row" style="gap:2px"><button class="icon-btn" data-act="feMove" data-i="${i}" data-by="-1" aria-label="Move question ${i + 1} up" ${i ? '' : 'disabled'} style="transform:rotate(90deg)">${ic('chev-l')}</button><button class="icon-btn" data-act="feMove" data-i="${i}" data-by="1" aria-label="Move question ${i + 1} down" ${i < FE.qs.length - 1 ? '' : 'disabled'} style="transform:rotate(90deg)">${ic('chev-r')}</button><button class="icon-btn" data-act="feDel" data-i="${i}" aria-label="Remove question ${i + 1}">${ic('x')}</button></span></div>
+        ${typeof q.sec === 'string' ? `<div class="row fe-sec" style="gap:6px"><input class="inp" id="feS${i}" maxlength="${SEC_MAX}" value="${esc(q.sec)}" placeholder="Section heading, for example Your training" aria-label="Section heading before question ${i + 1}"><button class="icon-btn" data-act="feSec" data-i="${i}" data-off="1" aria-label="Remove this section heading">${ic('x')}</button></div>` : ''}
         <input class="inp" id="feQ${i}" maxlength="160" value="${esc(q.t)}" placeholder="What do you want to ask?" aria-label="Question ${i + 1}">
         ${feLinkHtml(q, i)}<div class="two"><select class="inp" id="feK${i}" data-on="feKind" aria-label="Kind of answer" ${q.f ? 'disabled' : ''}>${Object.entries(
           Q_KINDS,
@@ -423,7 +429,7 @@ function feHtml() {
           .join(
             '',
           )}</select><button class="chk" id="feR${i}" data-act="cgPageOpen" aria-pressed="${q.r ? 'true' : 'false'}"><span class="tb"></span><span>Needed</span></button></div>
-        ${q.f && q.o ? `<p class="tiny muted">Choices: ${esc(q.o.join(', '))}. They match the profile, so the answer can be copied.</p>` : ''}${!q.f && (q.k === 'one' || q.k === 'many') ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit"><label class="f tiny">Also show in Wellness<select class="inp" id="feW${i}" aria-label="Show the answers in Wellness"><option value="">No</option><option value="sl" ${q.w === 'sl' ? 'selected' : ''}>As sleep, hours a night</option><option value="st" ${q.w === 'st' ? 'selected' : ''}>As steps a day</option></select></label>` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
+        ${q.f && q.o ? `<p class="tiny muted">Choices: ${esc(q.o.join(', '))}. They match the profile, so the answer can be copied.</p>` : ''}${!q.f && (q.k === 'one' || q.k === 'many') ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit"><label class="f tiny">Also show in Wellness<select class="inp" id="feW${i}" aria-label="Show the answers in Wellness"><option value="">No</option><option value="sl" ${q.w === 'sl' ? 'selected' : ''}>As sleep, hours a night</option><option value="st" ${q.w === 'st' ? 'selected' : ''}>As steps a day</option></select></label>` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}${typeof q.sec === 'string' ? '' : `<button class="link tiny" data-act="feSec" data-i="${i}" style="align-self:flex-start">${ic('plus')} Start a section here</button>`}</div>`;
       })
       .join('')}
     <div class="row fe-add" style="gap:8px;flex-wrap:wrap"><button class="addline" data-act="feAdd">${ic('plus')} Add a question</button><button class="addline" data-act="fbOpen" id="fbOpen" data-tour="forms.bank">${ic('book')} From the question bank</button></div>`;
@@ -447,6 +453,16 @@ A.feDel = ({ i }) => {
   feKeep();
   FE.qs.splice(+i, 1);
   feDraw();
+};
+/* a section heading before a question, or taken away */
+A.feSec = ({ i, off }) => {
+  feKeep();
+  if (!FE.qs[+i]) return;
+  const q = (FE.qs[+i] = qNorm(FE.qs[+i]));
+  if (off) delete q.sec;
+  else q.sec = '';
+  feDraw();
+  if (!off) setTimeout(() => $('#feS' + i) && $('#feS' + i).focus(), 0);
 };
 A.feMove = ({ i, by }) => {
   feKeep();
@@ -480,7 +496,7 @@ A.cfSave = () => {
   FE.qs = FE.qs
     .map(qNorm)
     .filter(q => q.t.trim())
-    .map(({ ai, ...q }) => q)
+    .map(({ ai, ...q }) => secClean(q))
     .map(q => (q.f && FE.kind === 'consult' && FORM_LINKS[q.f] ? { ...q, ...linkQuestion(q.f, q) } : q))
     .map(q => {
       if (FE.kind !== 'consult' || !FORM_LINKS[q.f]) delete q.f;
@@ -634,6 +650,8 @@ const CO_PARTS = [
   'trv',
   'load',
   'like',
+  // a break the coach set: its first and last day only, never the reason (08va-break.js)
+  'brk',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;
@@ -648,6 +666,8 @@ function cgApplyMore(a, seen) {
       ...(a.checkin.mo ? { mo: 1, md: clamp(r0(num(a.checkin.md)), 0, 28) } : {}),
       tm: CK_TM.test(a.checkin.tm || '') ? a.checkin.tm : '',
       late: a.checkin.late && a.checkin.late.on ? clamp(r0(num(a.checkin.late.n)), 1, 3) : 0,
+      // weeks the coach excused: nothing is asked those weeks
+      exc: excWeeks(a.checkin.exc),
     };
     seen.checkin = a.checkin.v;
     changed = true;
@@ -751,7 +771,12 @@ function formsDue() {
       note: 'Your coach asks this before you train with them. It is not a medical assessment: if anything worries you, see your GP first.',
     });
   const f = P.ckForm;
-  if (f && f.qs.length && (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f)))
+  if (
+    f &&
+    f.qs.length &&
+    !(f.exc || []).includes(ckWeek()) &&
+    (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f))
+  )
     out.push({ kind: 'checkin', form: f, note: 'Your figures for the week are filled in for you.' });
   if (dailyDue())
     out.push({ kind: 'daily', form: co.daily.form, note: 'A minute a day. Your coach sees your answers.' });
@@ -1206,7 +1231,9 @@ const ckSchedOf = r =>
     : { wd: (r && r.wd) || 0, every: (r && r.every) || 1, ...(r && r.mo ? { mo: 1, md: r.md || 0 } : {}) };
 async function ckSetFor(c, fk, form, fid, sched, send) {
   if (fk === 'daily') form = { ...form, qs: form.qs.slice(0, DAILY_MAX) };
-  if (!(await pushAssign(c.uid, fk, { form, ...sched, ...send }))) return false;
+  // the weeks the coach excused travel with the check-in, never the reasons (Clients, B2)
+  const exc = fk === 'checkin' ? excWeeks(recOf(c.id).exc) : [];
+  if (!(await pushAssign(c.uid, fk, { form, ...sched, ...send, ...(exc.length ? { exc } : {}) }))) return false;
   const rec = recOf(c.id),
     kind = FORM_REC[fk];
   if (form.qs.length) rec[kind] = { ...form, fid, ...sched, ...send };

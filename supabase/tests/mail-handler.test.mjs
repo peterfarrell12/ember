@@ -107,7 +107,7 @@ test("the layouts: an account kind is fixed words; a coach kind always ends in t
   assert.equal(render("nobody_wrote_this", "coach", {}, ctx), null);
   assert.equal(render("constructor", "coach", {}, ctx), null);
   assert.equal(bodyHtml("a\nb\n\n\nc"), bodyHtml("a\nb\n\nc"));
-  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["call_booked", "call_cancelled", "call_moved", "call_reminder", "campaign", "coach_news", "enquiry", "magnet", "news_confirm", "reply_confirm", "sender_test", "sequence"]);
+  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["call_booked", "call_cancelled", "call_moved", "call_reminder", "campaign", "checkin_ready", "coach_news", "coach_replied", "enquiry", "magnet", "msg_waiting", "news_confirm", "reply_confirm", "sender_test", "sequence"]);
 });
 
 test("Sales emails: a lead's booking in fixed words, with the one link that moves or cancels it", () => {
@@ -136,6 +136,18 @@ test("Sales emails: a lead's booking in fixed words, with the one link that move
   assert.equal(e.subject, "Dara Coaching has your message");
   assert.ok(e.text.includes("https://embertrain.com/dara"));
   assert.ok(!render("enquiry", "account", { link: "https://evil.test/x" }, ctx).text.includes("evil.test"));
+});
+
+test("a client's emails say two names and a way in, never what is in a message or a check-in", () => {
+  const ctx = { appUrl: "https://app.embertrain.test", sender: SENDER };
+  for (const k of ["checkin_ready", "coach_replied", "msg_waiting"]) {
+    const m = render(k, "account", { first: "Aoife Byrne", coach: "Niamh", body: "How was the weekend?", weight: "82 kg" }, ctx);
+    assert.match(m.text, /^Hi Aoife,/);
+    assert.match(m.subject, /Niamh/);
+    assert.match(m.text, /https:\/\/app\.embertrain\.test\//);
+    assert.match(m.text, /Settings, Your coach/, "it says how to stop them");
+    assert.ok(!/weekend|82 kg|Unsubscribe/.test(m.text + m.html), "nothing but the names it takes");
+  }
 });
 
 test("every kind a migration adds has a layout, and every layout a kind", () => {

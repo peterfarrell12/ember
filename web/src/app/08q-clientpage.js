@@ -796,7 +796,7 @@ function cvSum(c, D) {
   return `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}${cgClientEngage(c)}`;
 }
 function cvRoad(c, D) {
-  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}${slxHandCard(c, D)}`;
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}${slxHandCard(c, D)}${guided() ? hoRoadCopy(c, D) : ''}`;
 }
 /* the body of the section that is open */
 function cvBody(c, t) {
@@ -829,7 +829,7 @@ function cvBody(c, t) {
                         ? cvRoad(c, D)
                         : t === 'sum'
                           ? cvSum(c, D)
-                          : cvOverview(c, D);
+                          : (guided() ? hoFirst(c, D) : '') + cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {

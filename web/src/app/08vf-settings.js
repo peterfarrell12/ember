@@ -276,6 +276,8 @@ function coSetSecs() {
         line: clientList().some(c => c.kind === 'sample') ? 'Sample clients shown' : 'Sample clients hidden',
         find: [
           'Sample clients',
+          'Who needs you',
+          'Days quiet, check-ins missed, sessions done',
           'Columns in the table',
           'Move clients from another app',
           'Be your own client',
@@ -648,6 +650,15 @@ function coSetClients() {
         stSwitch(samples ? 'coDropSamples' : 'coDemoOn', !!samples, 'Sample clients'),
         'stSamples',
       ),
+      guided() &&
+        stLink(
+          'attnOpen',
+          'Who needs you',
+          (s =>
+            `Quiet after ${s.quiet} days · ${s.missed} check-in${s.missed === 1 ? '' : 's'} missed · under ${s.sess}% of sessions`)(
+            attnCfg(),
+          ),
+        ),
       coDesk() && stLink('setCols', 'Columns in the clients table', 'Choose what each row shows'),
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
       // a coach as their own client (cgOwn in 08l-coaching.js): here too, since Add a client is shut with a full plan

@@ -285,9 +285,17 @@ function ckStatus(c) {
     when = k => inDate(dkey(new Date(k.created_at)));
   if (wait) return { k: 'wait', label: 'To answer', tone: 'gold', sort: 0, sub: 'Sent ' + when(wait), id: wait.id };
   if (!set) return { k: 'none', label: 'Not set', tone: '', sort: 4, sub: last ? 'Last ' + when(last) : '' };
+  // a week the coach excused counts as one that came in, so it is never late or missed (Clients, B2)
+  const exc = (CO.clients[c.id] || {}).exc,
+    wk = ckWeek(),
+    xl = excLast(exc, wk);
+  if (xl === wk && !(last && last.week >= wk)) {
+    const why = ((exc || []).find(x => x && x.p === wk) || {}).why;
+    return { k: 'exc', label: 'Excused', tone: '', sort: 3, sub: why ? 'This week: ' + why : 'This week' };
+  }
   const every = form.every || 1,
     wd = form.wd || 0,
-    since = weeksSince(last && last.week),
+    since = weeksSince(xl && !(last && last.week >= xl) ? xl : last && last.week),
     // late: a whole period with nothing in it, or this period's day has passed with nothing in
     late = since > every || (since === every && wdOf(today()) > wd + 1);
   // the round the server opened on schedule, if this check-in sends itself and it is not answered yet

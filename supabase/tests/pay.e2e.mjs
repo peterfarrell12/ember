@@ -521,7 +521,7 @@ try {
     assert.equal(await a.getAttribute("#cdHead th >> nth=1", "aria-sort"), "descending");
     assert.notEqual(await firstName(), az);
     await a.click('#cdHead [data-k="look"]');
-    assert.match(await text(a, "#cdBody tr >> nth=0"), /Food logged on|Pain at|No activity|Behind on sessions/, "the ones who need a look come first");
+    assert.match(await text(a, "#cdBody tr >> nth=0"), /Food logged on|Pain at|No activity|Behind on sessions|No session for|check-in|Check-in late|Low recovery/i, "the ones who need a look come first");
     await shot(a, "desk-clients", true);
     // ticking clients brings up what can be done to several at once
     await a.click('#cdBody input[data-act="cdPick"] >> nth=0');

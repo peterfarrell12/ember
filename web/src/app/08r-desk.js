@@ -194,18 +194,24 @@ function coQueue(opts = {}) {
         fixed: true,
       });
     }
-    // 4. slipping, with the reason in words
+    // 4. needs the coach, by the one rule, with the reasons in words (a check-in has its own row above)
     const al = alertsFor(c.st),
-      e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null;
-    if (al.length || (e && (e.state === 'Slipping' || e.state === 'Behind')))
+      e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null,
+      at = guided() ? attnOf(c) : null,
+      why = at ? at.why.filter(r => r.k !== 'ck_missed' && r.k !== 'ck_late').map(r => r.words) : null;
+    if (
+      why ? why.length || at.level === 'unknown' : al.length || (e && (e.state === 'Slipping' || e.state === 'Behind'))
+    )
       add({
         id: 'flag:' + c.id,
         pri: 40 + al.length * 3 + (e && e.state === 'Behind' ? 6 : 0),
         c,
         tone: 'bad',
-        what: al[0] || 'Engagement is ' + e.state.toLowerCase(),
-        why:
-          al.slice(1).join(' · ') || (e && e.score != null && al.length ? 'Engagement ' + e.score + ' out of 100' : ''),
+        what: why ? why[0] || ATTN_NAME.unknown : al[0] || 'Engagement is ' + e.state.toLowerCase(),
+        why: why
+          ? why.slice(1).join(' · ')
+          : al.slice(1).join(' · ') ||
+            (e && e.score != null && al.length ? 'Engagement ' + e.score + ' out of 100' : ''),
         go: 'Open',
         act: `data-act="coClient" data-id="${c.id}"`,
         alt: `<button class="btn sm ghost opt" data-act="cqNudge" data-id="${c.id}" data-k="flag">Message</button>`,
@@ -254,6 +260,10 @@ function coQueue(opts = {}) {
       });
     // a package they have fallen behind on
     for (const q of pkgQueue(c)) add(q);
+    // a meal plan or package ending with nothing lined up after it (08va-lineup.js)
+    if (typeof lineupQueueRows === 'function') for (const q of lineupQueueRows(c)) add(q);
+    // a break the coach set, ending soon or just over (08va-break.js)
+    if (typeof brkQueueRows === 'function') for (const q of brkQueueRows(c)) add(q);
     // 5. a programme or a phase about to end
     const st = c.st || {};
     if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)
@@ -296,6 +306,9 @@ function coQueue(opts = {}) {
   }
   // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
   if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
+  // Clients: an invitation gone quiet, and someone who joined from sales (08va-firstdays.js, 08va-handover.js)
+  if (typeof fdQueueRows === 'function') for (const q of fdQueueRows()) add(q);
+  if (typeof hoQueueRows === 'function') for (const q of hoQueueRows()) add(q);
   // Team: a coach full or away, a move or hand-over waiting, this week's spot checks (08vw-teamrun.js)
   if (typeof tmQueueRows === 'function') for (const q of tmQueueRows()) add(q);
   for (const l of leadsDue())

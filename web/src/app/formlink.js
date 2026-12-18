@@ -76,6 +76,28 @@ export const FORM_LINKS = /** @type {Record<string, FormLink>} */ ({
   dob: { l: 'Date of birth', k: 'date', to: 'note', t: 'Your date of birth' },
 });
 
+/** The parts a Sales qualifying question can be linked to: what a lead says before they join. Never a date of
+ *  birth, areas to work around or foods, which are for the consultation. */
+export const LEAD_LINKS = Object.freeze(['goal', 'days', 'len', 'kit', 'lvl']);
+/**
+ * What a won lead's qualifying answers say for each linked part of the profile (sales_handover's qs and qual).
+ * @param {any} h
+ * @returns {{ f: string, q: string, a: string, v: any }[]}
+ */
+export function handLinks(h) {
+  const out = [],
+    seen = new Set();
+  for (const q of Array.isArray(h && h.qs) ? h.qs : []) {
+    if (!q || !LEAD_LINKS.includes(q.f) || seen.has(q.f)) continue;
+    const a = h.qual && h.qual[q.id];
+    const v = linkValue(q.f, Array.isArray(a) ? a.join(', ') : a);
+    if (v == null) continue;
+    seen.add(q.f);
+    out.push({ f: q.f, q: String(q.q || ''), a: String(a), v });
+  }
+  return out;
+}
+
 const low = s =>
   String(s == null ? '' : s)
     .trim()

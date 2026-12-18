@@ -6855,6 +6855,8 @@ table.mini.keys td {
   table.ctab th.pick,
   table.ctab td.pick {
     width: 36px;
+    min-width: 36px;
+    box-sizing: border-box;
     padding-right: 0;
   }
   table.ctab td.pick input,
@@ -7948,7 +7950,7 @@ img.av.ph {
   background: var(--surface);
 }
 .ctab-w {
-  --pick-w: 52px; /* the box column: 36 px and its 16 px of padding on the left */
+  --pick-w: 36px; /* the box column: 36 px wide, its padding inside it (border-box), so the name beside it stays put */
 }
 .ctab-w > table > * > tr > .pick + * {
   left: var(--pick-w);

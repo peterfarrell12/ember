@@ -191,6 +191,8 @@ function chWhere(c) {
     wk = chWeeksWith(c);
   return [
     c.kind === 'live' && !c.link ? 'Invited, not joined yet' : '',
+    // a break the coach set leads the line while it runs (08va-break.js)
+    guided() && brkOnFor(c) ? lifeFor(c).words : '',
     trmWhere(c),
     idle == null
       ? ''
@@ -230,6 +232,11 @@ A.chSetUp = (_, el) => {
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       linked && it('cgCkForm', 'edit', 'Daily check-in', { kind: 'daily' }),
+      ckExcCan(c) &&
+        (ckExcused(c)
+          ? it('ckExcuseUndo', 'edit', "Ask for this week's check-in after all", { id: c.id })
+          : it('ckExcuse', 'edit', "Excuse this week's check-in", { id: c.id })),
+      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
@@ -244,6 +251,7 @@ function chDots(c) {
   const s = ckStatus(c),
     al = alertsFor(c.st).join(' | ');
   return {
+    over: guided() && hoUnread(c) ? 'Joined from sales: a note for you' : '',
     ck:
       s && (s.k === 'wait' || s.k === 'late')
         ? s.k === 'wait'
@@ -280,13 +288,20 @@ function chTabs(c) {
       : ''
   }`;
 }
+/* why this client needs the coach, by the one rule: the same words as their card on Coach Command */
+function chAttn(c) {
+  if (c.kind === 'me' || c.paused || coArchived(c) || (guided() && lifeQuiet(c))) return '';
+  const a = attnOf(c);
+  if (a.level === 'ok') return '';
+  return `<div class="at-line" id="chAttn" data-attn="${a.level}"><b>${ATTN_NAME[a.level]}</b>${a.level === 'unknown' ? '' : attnWhyHtml(a, 3)}</div>`;
+}
 function chHead(c) {
   const un = unreadFrom(c),
     line = chWhere(c);
   return `<div class="ch-hd wide" id="chHd" data-tour="client.head"><span class="av lg ch-av">${esc(initials(c.name))}</span>
-    <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>
-      <div class="row ch-pills">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}<span class="tl-ph">${tlBtns(c)}</span></div></div>
-    <div class="ch-acts cv-qa">${tlBtns(c)}<span id="chRecord">${rvwRecBtn(c)}</span><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chPkgStrip(c)}${chTabs(c)}`;
+    <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>${chAttn(c)}
+      <div class="row ch-pills">${kindPill(c)}${guided() ? lifePill(lifeFor(c)) : c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) && !guided() ? '<span class="pill">Archived</span>' : ''}<span class="tl-ph">${tlBtns(c)}</span></div></div>
+    <div class="ch-acts cv-qa">${tlBtns(c)}<span id="chRecord">${rvwRecBtn(c)}</span><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${typeof fdStrip === 'function' ? fdStrip(c) : ''}${chPkgStrip(c)}${chTabs(c)}`;
 }
 
 /* ---------- since the coach last looked ---------- */
@@ -691,13 +706,18 @@ function chWinsFor(c) {
     );
   return out.slice(0, 4);
 }
+/* a win may be offered as a result for the coach's page (Clients C2, behind FEATURES.winAsk): only for a client
+   with an account, never a sample or the coach themselves, and it opens the results ask as it is */
+const chWinAskable = c =>
+  FEATURES.winAsk === true && guided() && c && c.kind === 'live' && !!c.link && !c.self && !c.sample;
 function chWins(c) {
   const wins = chWinsFor(c);
   if (!wins.length) return '';
+  const ask = chWinAskable(c);
   return `<section class="card stack" id="chWins"><div class="between"><h2>Wins</h2><span class="muted small">Worth a word</span></div><div>${wins
     .map(
       w =>
-        `<div class="ov-n"><span class="av sm">${ic('trophy')}</span><span class="grow small" style="min-width:0">${esc(w.what)}</span><button class="btn sm ghost" data-act="chCheer" data-id="${esc(w.id)}" data-say="${esc(w.say)}">Say well done</button><button class="icon-btn" data-act="chWinOff" data-id="${esc(w.id)}" aria-label="Put this one aside">${ic('x')}</button></div>`,
+        `<div class="ov-n"><span class="av sm">${ic('trophy')}</span><span class="grow small" style="min-width:0">${esc(w.what)}</span><button class="btn sm ghost" data-act="chCheer" data-id="${esc(w.id)}" data-say="${esc(w.say)}">Say well done</button>${ask ? `<button class="btn sm ghost" data-act="chWinShare" data-link="${esc(c.link)}" data-what="${esc(w.what)}">Ask to share this</button>` : ''}<button class="icon-btn" data-act="chWinOff" data-id="${esc(w.id)}" aria-label="Put this one aside">${ic('x')}</button></div>`,
     )
     .join(
       '',
@@ -707,6 +727,10 @@ A.chCheer = ({ id, say }) => {
   queueHide(id, 14);
   chatWith(CC, say);
   renderClient();
+};
+A.chWinShare = ({ link, what }) => {
+  if (FEATURES.winAsk !== true) return;
+  A.wpResOpen({ link, what });
 };
 A.chWinOff = ({ id }) => {
   queueHide(id, 14);

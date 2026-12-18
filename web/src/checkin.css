@@ -1280,3 +1280,21 @@
     display: none;
   }
 }
+
+/* the week's daily check-in answers under the figures (Clients, B1) */
+.rvg-sub {
+  margin-top: 6px;
+}
+.rvg-sub .rvg-l {
+  grid-column: 1 / -1;
+  color: var(--ink);
+}
+.rvg-q {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rvg-c.ans {
+  color: var(--ink);
+  font-weight: 600;
+}

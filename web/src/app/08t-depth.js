@@ -493,8 +493,9 @@ function cvCourses(c) {
 }
 
 /* ---------- a programme on hold: paused by the coach, picked up where it was left ---------- */
-const progHeld = () => coached() && !!(P.co && P.co.hold && P.co.hold.on);
+const progHeld = () => coached() && (!!(P.co && P.co.hold && P.co.hold.on) || myBreakOn());
 function holdStrip() {
+  if (myBreakOn() && !(P.co.hold && P.co.hold.on)) return myBreakStrip();
   return progHeld()
     ? `<div class="banner" id="holdStrip">${ic('clock')}<span>Your programme is paused by ${esc(CG.coach.coach_name)}${P.co.hold.why ? ': ' + esc(P.co.hold.why) : ''}. Nothing is planned or counted as missed, and it starts again where you left off.</span></div>`
     : '';
