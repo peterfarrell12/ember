@@ -276,7 +276,8 @@ try {
     // the first line is the tour: it opens the list of chapters (the tour itself is walked in tour.e2e.mjs)
     await pg.click('#csSetup [data-act="tuOpen"]');
     await pg.waitForSelector('#tuList');
-    assert.equal(await pg.locator('#tuList .tu-chr').count(), TOURS.coach.length);
+    // every chapter but Team's, which is offered only to a coach whose Team page is drawn (no team stand-in here)
+    assert.equal(await pg.locator('#tuList .tu-chr').count(), TOURS.coach.filter(c => c.area !== 'team').length);
     await pg.keyboard.press('Escape');
     await pg.click('[data-act="csAsk"]');
     await pg.fill('#csQ', 'How do I invite someone?');

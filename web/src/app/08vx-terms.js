@@ -469,6 +469,23 @@ A.trmPayAny = () => {
       .join('')}</div></div>`,
   );
 };
+/* from Money's Set up: whose fee, then the term sheet */
+A.trmEditAny = () => {
+  const cs = clientsShown().filter(c => trmCan(c) && !coArchived(c));
+  if (!cs.length) return toast('Add a client first.');
+  openSheet(
+    `${sh('A fee and a term')}<div class="sheet-b"><p class="small muted">For whom?</p><div class="stack" style="gap:var(--s1)">${cs
+      .map(
+        c =>
+          `<button class="crow" data-act="trmEditWho" data-c="${esc(c.id)}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${(t => (t ? `<span class="small muted" style="display:block">${esc(t.fee ? feeWords(t) : 'A term is set')}</span>` : ''))(termOf(c))}</span>${kindPill(c)}</button>`,
+      )
+      .join('')}</div></div>`,
+  );
+};
+A.trmEditWho = ({ c }) => {
+  closeSheet();
+  A.trmEdit({ c });
+};
 A.trmPayWho = ({ c }) => {
   closeSheet();
   A.trmPay({ c });
@@ -680,5 +697,5 @@ function trmMoneyCard() {
             '',
           )}</div><div class="grp">Latest</div><div class="trm-pays">${rows}</div>${pays.length > 8 ? `<p class="tiny muted">And ${pays.length - 8} more.</p>` : ''}`
       : '<p class="small muted">Nothing logged yet. A payment logged on a client\'s Billing, or with a sale in Sales, shows here.</p>';
-  return `<section class="card stack" id="mnTyped"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
+  return `<section class="card stack" id="mnTyped" data-tour="money.typed"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
 }

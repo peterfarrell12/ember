@@ -14,6 +14,12 @@ import {
   clientsLinks,
   commandSetup,
   commandLinks,
+  moneySetup,
+  moneyLinks,
+  aiSetup,
+  aiLinks,
+  teamSetup,
+  teamLinks,
   setupCount,
   setupLine,
 } from '../src/app/areahelp.js';
@@ -98,9 +104,20 @@ test('every action a Sales row opens is one the app has', () => {
     ...clientsSetup({}),
     ...clientsSetup({ moving: true }),
     ...commandSetup({ canPush: true, biz: true, canFeed: true, tour: { all: false, done: 0, n: 11 } }),
+    ...moneySetup({ connect: true }),
+    ...aiSetup({}),
+    ...teamSetup({}),
+    ...teamSetup({ team: true }),
   ])
     assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
-  for (const l of [...marketingLinks(), ...clientsLinks(), ...commandLinks({ money: true })])
+  for (const l of [
+    ...marketingLinks(),
+    ...clientsLinks(),
+    ...commandLinks({ money: true }),
+    ...moneyLinks(),
+    ...aiLinks(),
+    ...teamLinks(),
+  ])
     assert.ok(Object.values(AREA_HELP).some(h => h.tab === l.tab) || ['forms', 'library'].includes(l.tab), l.tab);
 });
 
@@ -172,4 +189,47 @@ test('Command asks for notifications and targets only where they exist', () => {
   const rows = commandSetup({ app: true, canPush: true, push: true, biz: true, targets: 2 });
   assert.ok(setupCount(rows).all);
   assert.ok(!commandLinks({}).some(l => l.k === 'money'));
+});
+
+test('round 3: Money, Ember AI and Team have Set up; Community is left to its own work', () => {
+  for (const a of ['money', 'ai', 'team']) assert.equal(AREA_HELP[a].ready, true, a);
+  assert.notEqual(AREA_HELP.community.ready, true);
+  for (const rows of [moneySetup({ connect: true }), aiSetup({}), teamSetup({})]) {
+    assert.ok(rows.every(r => !r.done && r.t && r.s && r.go));
+    assert.ok(setupCount(rows).n >= 1 && setupCount(rows).n <= 4);
+    assert.ok(!rows.some(r => /Claude|Anthropic/.test(r.t + r.s)));
+  }
+});
+
+test('Money ticks from terms and payments typed in; card payments are a row only where they can be switched on', () => {
+  assert.deepEqual(
+    moneySetup({}).map(r => r.k),
+    ['terms', 'pays'],
+  );
+  const by = f => Object.fromEntries(moneySetup(f).map(r => [r.k, r.done]));
+  assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1 }), {
+    terms: true,
+    pays: true,
+    cards: true,
+    offers: true,
+  });
+  assert.ok(setupCount(moneySetup({ terms: 1, pays: 1, connect: true })).all, 'card payments are to make it yours');
+  // no amount is ever in a row's words
+  assert.ok(!moneySetup({ connect: true }).some(r => /€|\d/.test(r.t + r.s)));
+});
+
+test('Ember AI ticks from how you write and what it knows; a word to leave out is to make it yours', () => {
+  const by = f => Object.fromEntries(aiSetup(f).map(r => [r.k, r.done]));
+  assert.deepEqual(by({ tone: 'Short and warm', facts: 2 }), { tone: true, facts: true, avoid: false });
+  assert.ok(setupCount(aiSetup({ tone: 'x', facts: 1 })).all);
+  assert.ok(!aiSetup({}).some(r => /client|lead/i.test(r.t)), 'nothing about a person is asked for');
+});
+
+test('Team: start one, then invite; before there is a team every row goes to the Team page', () => {
+  assert.ok(teamSetup({}).every(r => r.act === 'tab' && r.data && r.data.tab === 'team'));
+  const on = teamSetup({ team: true, coaches: 1 });
+  assert.equal(on.find(r => r.k === 'coach').act, 'tmInvite');
+  assert.ok(!('data' in on.find(r => r.k === 'coach')));
+  assert.ok(setupCount(on).all);
+  assert.equal(Object.fromEntries(on.map(r => [r.k, r.done])).sales, false);
 });

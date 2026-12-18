@@ -309,6 +309,8 @@ function coQueue(opts = {}) {
   // Clients: an invitation gone quiet, and someone who joined from sales (08va-firstdays.js, 08va-handover.js)
   if (typeof fdQueueRows === 'function') for (const q of fdQueueRows()) add(q);
   if (typeof hoQueueRows === 'function') for (const q of hoQueueRows()) add(q);
+  // Team: a coach full or away, a move or hand-over waiting, this week's spot checks (08vw-teamrun.js)
+  if (typeof tmQueueRows === 'function') for (const q of tmQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,

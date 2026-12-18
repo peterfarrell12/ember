@@ -38,7 +38,17 @@ function tuSave(side, st) {
   }
 }
 /* a chapter for people with a coach is offered only to them */
-const tuWho = side => ({ coached: side === 'me' && coached() });
+// the areas whose page this coach has, so a chapter about one is offered only where it is drawn
+const tuAreas = () =>
+  /** @type {string[]} */ (
+    [
+      areaOn('mkt') && 'mkt',
+      areaOn('money') && 'money',
+      areaOn('ai') && 'ai',
+      typeof teamOn === 'function' && teamOn() && 'team',
+    ].filter(Boolean)
+  );
+const tuWho = side => (side === 'me' ? { coached: coached() } : { areas: tuAreas() });
 const tuDesk = () => (TU.side === 'coach' ? coDesk() : meDesk());
 
 /* ---------- finding what a step points at ---------- */
@@ -189,6 +199,39 @@ const TOUR_GO = {
         l = open.find(x => x.next) || open[0] || SLS.leads[0];
       if (l) A.slLeadOpen({ id: l.id });
     }),
+  /* the areas of the business, each by its own page */
+  'co.mkt': () => {
+    closeAll();
+    if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+    if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'home') A.mkV({ v: 'home' });
+  },
+  'co.mktPage': () => {
+    closeAll();
+    if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+    if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'page') A.mkV({ v: 'page' });
+  },
+  'co.mktCapture': () => {
+    closeAll();
+    if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+    if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'capture') A.mkV({ v: 'capture' });
+  },
+  'co.money': () => {
+    closeAll();
+    if (S.tab !== 'money') A.tab({ tab: 'money' });
+  },
+  // a Sample client's Billing, where their term and fee are
+  'co.term': () => {
+    if (!($('#chHd') && CC)) TOUR_GO['co.client']();
+    A.ccTab({ t: 'bill' });
+  },
+  'co.ai': () => {
+    closeAll();
+    if (S.tab !== 'ai') A.tab({ tab: 'ai' });
+  },
+  'co.team': () => {
+    closeAll();
+    if (S.tab !== 'team') A.tab({ tab: 'team' });
+  },
   'co.add': () => {
     tuHome();
     A.coAdd();
