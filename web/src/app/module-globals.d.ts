@@ -1550,6 +1550,12 @@ declare global {
   const clientsLinks: typeof m101.clientsLinks;
   const commandSetup: typeof m101.commandSetup;
   const commandLinks: typeof m101.commandLinks;
+  const moneySetup: typeof m101.moneySetup;
+  const moneyLinks: typeof m101.moneyLinks;
+  const aiSetup: typeof m101.aiSetup;
+  const aiLinks: typeof m101.aiLinks;
+  const teamSetup: typeof m101.teamSetup;
+  const teamLinks: typeof m101.teamLinks;
   const setupCount: typeof m101.setupCount;
   const setupLine: typeof m101.setupLine;
   const SL_KINDS: typeof m102.SL_KINDS;

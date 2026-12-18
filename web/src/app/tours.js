@@ -22,8 +22,8 @@
    the new one once. */
 
 /** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone' }} TourStep */
-/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples' | 'pipeline', who?: 'coached', steps: TourStep[] }} TourChapter */
-/** @typedef {{ coached?: boolean }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach */
+/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples' | 'pipeline', who?: 'coached', area?: string, steps: TourStep[] }} TourChapter */
+/** @typedef {{ coached?: boolean, areas?: string[] }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach, and one marked with an `area` only where that area's page is drawn for them */
 /** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number, xp?: number }} TourState */
 
 /** @type {Record<string, TourChapter[]>} */
@@ -585,6 +585,160 @@ export const TOURS = {
         },
       ],
     },
+    /* one chapter an area of the business, each ending on How this works and Set up (plan "How-to and Setup for
+       every coach area", approved 17 December 2026); a chapter with an area is offered only where its page is drawn */
+    {
+      id: 'co-mkt',
+      v: 1,
+      t: 'Marketing',
+      s: 'Your page, where people find you, and what you post.',
+      mins: 2,
+      needs: 'samples',
+      area: 'mkt',
+      steps: [
+        {
+          at: 'mkt.live',
+          go: 'co.mkt',
+          t: 'What is live',
+          s: 'Your page, its form, booking and email, each in a word: not set up, a draft, closed or live. It is worked out from the same switches a visitor meets.',
+        },
+        {
+          at: 'mkt.tabs',
+          go: 'co.mkt',
+          t: 'Four parts',
+          s: 'Home, your page, every way people find you, and Grow, where your content plan and email are. Ember posts nothing for you: you copy, post and mark it done.',
+        },
+        {
+          at: 'biz.web',
+          go: 'co.mktPage',
+          t: 'Your page',
+          s: 'One clear state, from not built yet to live, and one step to publish. Someone who asks about coaching there lands in Sales by themselves.',
+        },
+        {
+          at: 'mkt.sources',
+          go: 'co.mktCapture',
+          t: 'Where people come from',
+          s: 'Every link you put out, with the visits, enquiries, calls and yeses it brought. Counted from Sales, never guessed.',
+        },
+        {
+          at: 'area.how',
+          go: 'co.mkt',
+          t: 'How this works and Set up',
+          s: 'How this works brings this back at any time. Set up beside it lists what gets Marketing working, each ticked once it is saved.',
+        },
+      ],
+    },
+    {
+      id: 'co-money',
+      v: 1,
+      t: 'Money',
+      s: 'What each client pays, what came in, and who renews soon.',
+      mins: 2,
+      needs: 'samples',
+      area: 'money',
+      steps: [
+        {
+          at: 'money.typed',
+          go: 'co.money',
+          t: 'Payments you logged',
+          s: 'Fees, packs and sales you typed in, by the month. Ember holds no money: these are your own figures, marked Typed in.',
+        },
+        {
+          at: 'biz.money',
+          go: 'co.money',
+          t: 'Payments from clients',
+          s: 'Once you connect a payment account of your own, clients can pay you directly and it shows here. Nothing is sold inside the phone apps.',
+        },
+        {
+          at: 'client.term',
+          go: 'co.term',
+          t: 'A term and fee for each client',
+          s: 'On a client’s Billing: when they started, for how long and what they pay. This is a Sample client, so nothing here is saved anywhere but this device.',
+        },
+        {
+          at: 'area.how',
+          go: 'co.money',
+          t: 'How this works and Set up',
+          s: 'How this works brings this back at any time. Set up beside it adds a fee for each client and a payment, and ticks each once it is saved.',
+        },
+      ],
+    },
+    {
+      id: 'co-ai',
+      v: 1,
+      t: 'Ember AI',
+      s: 'Ask it about your coaching; it prepares and you send.',
+      mins: 2,
+      needs: 'samples',
+      area: 'ai',
+      steps: [
+        {
+          at: 'ai.ask',
+          go: 'co.ai',
+          t: 'Ask anything',
+          s: 'About a client, your list, the pipeline or how Ember works. Each answer says what it was worked from, and nothing is sent or saved until you press.',
+        },
+        {
+          at: 'ai.meter',
+          go: 'co.ai',
+          t: 'Today’s allowance',
+          s: 'How many requests are left today for your clients and for your own diary. Searching and logging by hand are never counted.',
+        },
+        {
+          at: 'ai.where',
+          go: 'co.ai',
+          t: 'Where it works',
+          s: 'Brief me on a client, replies in Messages, drafts in the Library and Marketing. Each is a button you press: it never writes to anyone by itself.',
+        },
+        {
+          at: 'ai.knows',
+          go: 'co.ai',
+          t: 'What it knows about you',
+          s: 'How you write and a few facts about your business, which you can see, change and wipe. Never anything about a client or a lead.',
+        },
+        {
+          at: 'area.how',
+          go: 'co.ai',
+          t: 'How this works and Set up',
+          s: 'How this works brings this back at any time. Set up beside it asks how you write and what your business is, so drafts sound like you.',
+        },
+      ],
+    },
+    {
+      id: 'co-team',
+      v: 1,
+      t: 'Team',
+      s: 'More than one coach, or someone working your leads.',
+      mins: 2,
+      needs: 'samples',
+      area: 'team',
+      steps: [
+        {
+          at: 'team.start',
+          go: 'co.team',
+          t: 'Start a team',
+          s: 'A name, and yours as your coaches and clients will read it. Each coach keeps their own clients, and you invite them with a code.',
+        },
+        {
+          at: 'team.tabs',
+          go: 'co.team',
+          t: 'People, clients, figures and moves',
+          s: 'Who is in the team and what each does, the clients who chose to share with you, each coach’s figures, and clients moving between coaches.',
+        },
+        {
+          at: 'team.coaches',
+          go: 'co.team',
+          t: 'Roles',
+          s: 'A coach holds clients. A setter or closer works your leads in Sales and sees no client of yours.',
+        },
+        {
+          at: 'area.how',
+          go: 'co.team',
+          t: 'How this works and Set up',
+          s: 'How this works brings this back at any time. Set up beside it starts the team and invites your first coach, ticking each once it is done.',
+        },
+      ],
+    },
     {
       id: 'co-first',
       v: 2,
@@ -759,15 +913,12 @@ export const TOUR_LEFT_OUT = {
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
-    'nav.team':
-      "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
+    'nav.team': 'The Team chapter opens the page by its own move, and the page names itself',
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
     'nav.journeys':
       'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
-    'nav.money':
-      'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
-    'nav.ai':
-      'Getting around already has eight steps; its Search step says where to ask, and the page names its own parts',
+    'nav.money': 'The Money chapter opens the page by its own move; never inside the phone apps',
+    'nav.ai': 'The Ember AI chapter opens the page by its own move and lights each of its parts',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
@@ -850,6 +1001,7 @@ export function tourList(side, state, who = {}) {
   const st = tourClean(state);
   return (TOURS[side] || [])
     .filter(ch => ch.who !== 'coached' || !!who.coached)
+    .filter(ch => !ch.area || (who.areas || []).includes(ch.area))
     .map(ch => {
       const v = (st.done || {})[ch.id] || 0;
       return {

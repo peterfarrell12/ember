@@ -1046,7 +1046,7 @@ const csSetupState = () => {
     nutOnly: nutritionOnly((CO.about && CO.about.desc) || ''),
     recipes: (LIB.items || []).filter(x => x.kind === 'recipe' || x.kind === 'menu').length,
     app: isNative() || !!CO.appSeen,
-    tour: tourProgress('coach', CO.tour),
+    tour: tourProgress('coach', CO.tour, tuWho('coach')),
   };
 };
 /* Get set up has something left on it, whether or not the coach hid it: Arrange, Settings and the command bar
