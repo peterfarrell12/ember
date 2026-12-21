@@ -91,7 +91,7 @@ try {
   await step('Set up holds a programme, weigh-ins and photos, beside the rest', async () => {
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Programme \| Day to day \| Habits[\s\S]*Weigh-ins and photos[\s\S]*Tags/i);
+    assert.match(menu, /Programme \| Race day \| Day to day \| Habits[\s\S]*Weigh-ins and photos[\s\S]*Tags/i);
     await pg.click('.menu [data-act="pgmOpen"]');
     await pg.waitForSelector('#pgmBody');
   });
