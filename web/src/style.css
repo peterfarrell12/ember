@@ -10665,11 +10665,19 @@ video.vid {
 /* a package's own page */
 .pk-view-g {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .pk-tbl td {
   vertical-align: middle;
   padding-right: 10px;
+}
+/* on a phone the Where column already says how many are done */
+@media (max-width: 479px) {
+  .pk-tbl th:nth-child(3),
+  .pk-tbl td:nth-child(3) {
+    display: none;
+  }
 }
 .pk-fun {
   display: grid;
