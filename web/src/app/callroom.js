@@ -1,7 +1,7 @@
 // @ts-check
 // Ember Call: the rules, so they can be tested on their own. The engine and the screen are in callui.js, the
 // app's buttons and the end of a call in 08vz-callroom.js, the page a lead opens in src/call-page.js, the
-// database's side in supabase/migrations/20270410100000_ember_calls.sql and the server function in
+// database's side in supabase/migrations/20270420100000_ember_calls.sql and the server function in
 // supabase/functions/call. docs/EMBER_CALL.md says why it is built this way.
 //
 // The rules that must hold: the picture and sound go straight between the two browsers and are never kept;

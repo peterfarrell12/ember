@@ -1,7 +1,7 @@
 /* Ember Call in the app: the buttons that start or join a call, the layer the call is held in, and the end of
    a call for the coach (the words written down, Ember AI's notes on a press, and Keep). The rules are in
    callroom.js, the engine and the call's own screen in callui.js, the lead's page in src/call-page.js, the
-   database in supabase/migrations/20270410100000_ember_calls.sql and the server function in
+   database in supabase/migrations/20270420100000_ember_calls.sql and the server function in
    supabase/functions/call. docs/EMBER_CALL.md says why.
 
    The rules this file keeps: a call is always a Sales call or a time a client booked, never one of its own; the
