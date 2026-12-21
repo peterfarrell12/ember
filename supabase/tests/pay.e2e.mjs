@@ -507,6 +507,14 @@ try {
     await shot(a, "desk-home", true);
     await a.click('nav.tabs .sb-i[data-tab="clients"]');
     await a.waitForSelector("table.ctab");
+    // the coach's own list holds their own clients; the Sample clients come when asked for, from Settings
+    assert.equal(await a.locator('#cdBody tr[data-act]:not([data-id^="u:"])').count(), 0, "no sample until asked for");
+    await a.click('nav.tabs .sb-i[data-tab="settings"]');
+    await a.click('#main [data-act="stGo"][data-sec="cl"]');
+    await a.click('[data-act="coDemoOn"]:visible');
+    await a.click('nav.tabs .sb-i[data-tab="clients"]');
+    await a.waitForSelector("table.ctab");
+    await a.waitForSelector("#smpOn");
     assert.match(await text(a, "table.ctab"), /Client[\s\S]*Programme[\s\S]*Sessions, 7 days[\s\S]*Food logged[\s\S]*Weight[\s\S]*Status[\s\S]*Aoife/i);
     await a.fill("#cdQ", "zzz");
     await a.waitForFunction(() => /No client matches that/.test(document.querySelector("#cdBody").innerText));

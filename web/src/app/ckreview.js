@@ -39,14 +39,17 @@ const avg = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((a, b) => a +
 
 /**
  * What stands out in a week, said in words by counting. Each day is { wd, k, p, st, sl, planned, done, past }
- * with null for a figure not logged or not shared.
- * @param {{ wd: number, k?: number | null, p?: number | null, st?: number | null, sl?: number | null, planned?: boolean, done?: number, past?: boolean }[]} days
+ * with null for a figure not logged or not shared. A day from before they joined (`before`) is not counted, so a
+ * new client is never told of a week they were not here for.
+ * @param {{ wd: number, k?: number | null, p?: number | null, st?: number | null, sl?: number | null, planned?: boolean, done?: number, past?: boolean, before?: boolean }[]} all
  * @param {{ k?: number, p?: number, st?: number }} t the targets: calories, protein, steps
  * @param {{ food?: boolean, training?: boolean, recovery?: boolean }} shares
  * @returns {string[]}
  */
-export function weekSays(days, t, shares) {
-  const out = [];
+export function weekSays(all, t, shares) {
+  const out = [],
+    days = all.filter(d => !d.before);
+  if (all.length && !days.length) return out;
   if (shares.food) {
     const logged = days.filter(d => d.k);
     if (!logged.length) out.push('No food logged this week.');
@@ -59,7 +62,8 @@ export function weekSays(days, t, shares) {
             (on < logged.length && worst ? ` ${WDL[worst.wd]} was ${num(worst.k || 0)} kcal.` : ''),
         );
       }
-      if (logged.length <= 4) out.push(`Food logged on ${logged.length} of 7 days.`);
+      if (logged.length <= 4 && (days.length === all.length || logged.length < days.length))
+        out.push(`Food logged on ${logged.length} of ${days.length < all.length ? days.length : 7} days.`);
       if (t.p) {
         const low = logged.filter(d => rvCell('p', d.p, t.p) === 'off').length;
         if (low >= 2) out.push(`Protein under ${t.p} g on ${low} days.`);
@@ -69,9 +73,9 @@ export function weekSays(days, t, shares) {
   if (shares.training) {
     const plan = days.filter(d => d.planned && d.past !== false).length,
       hit = days.filter(d => d.planned && d.done).length,
-      all = days.reduce((n, d) => n + (d.done || 0), 0);
+      trained = days.reduce((n, d) => n + (d.done || 0), 0);
     if (plan) out.push(`${hit} of ${plan} planned session${plan === 1 ? '' : 's'} done.`);
-    else if (all) out.push(`${all} session${all === 1 ? '' : 's'} trained.`);
+    else if (trained) out.push(`${trained} session${trained === 1 ? '' : 's'} trained.`);
   }
   if (shares.recovery) {
     const st = days.map(d => d.st || 0).filter(Boolean);

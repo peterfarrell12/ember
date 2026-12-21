@@ -55,6 +55,21 @@ test('what stands out is counted, and only from what is shared', () => {
   assert.deepEqual(weekSays(days, t, { training: true }), ['2 of 3 planned sessions done.']);
   assert.deepEqual(weekSays(days, t, {}), []);
   assert.deepEqual(weekSays([{ wd: 0 }], t, { food: true }), ['No food logged this week.']);
+  // the days before a client joined are not counted against them
+  assert.deepEqual(
+    weekSays(
+      [
+        { wd: 0, before: true },
+        { wd: 1, before: true },
+      ],
+      t,
+      { food: true },
+    ),
+    [],
+  );
+  assert.deepEqual(weekSays([{ wd: 0, before: true }, { wd: 1, k: 2000 }, { wd: 2 }], {}, { food: true }), [
+    'Food logged on 1 of 2 days.',
+  ]);
 });
 
 test('the weight line is the mean of the seven days ending on each day', () => {

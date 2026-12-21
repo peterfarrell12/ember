@@ -331,9 +331,9 @@ try {
       code = (await a.innerText("#ciOut .sq-code")).trim();
       assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
       await closeSheets(a);
-      // the dashboard counts the invitations that wait; the row opens them, each with its code
-      assert.match(await text(a, "#dhBiz"), /Invitations waiting \| Sent, not accepted yet \| 1/);
-      await a.click('#dhBiz [data-act="dhInvites"]');
+      // with nobody accepted yet, the first page has one line for the invitations that wait; it opens them, each with its code
+      assert.match(await text(a, "#fdCard"), /1 invitation waiting \| Sent, not accepted yet/);
+      await a.click('#fdCard [data-act="dhInvites"]');
       assert.match(await text(a, ".sheet >> nth=-1"), /Invitations waiting[\s\S]*Bee[\s\S]*Code /);
       await closeSheets(a);
       await toClients(a);
@@ -662,7 +662,9 @@ try {
       assert.match(got, /Bee does not share weight with you\./, "weight is not shared, and the page says so");
       // the week beside it is the seven days before the check-in came in, and says what is not shared
       assert.match(got, /Week at a glance[\s\S]*Steps \| Not shared \| Sleep \| Not shared/);
-      assert.match(got, /Food logged on 1 of the last 7 days\./);
+      // Bee joined today: the days before that are not held against them
+      assert.doesNotMatch(got, /Food logged on \d of the last 7 days|No food logged this week/);
+      assert.match(got, /What stands out \| Nothing to count yet for these seven days\./);
       assert.match(got, /Your reply/);
       await a.fill("#ckReply", "Strong week. Same again.");
       await a.fill("#ckRec", "not a link");
