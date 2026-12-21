@@ -26,6 +26,7 @@ const ALL = [
   'start',
   'forms',
   'training',
+  'race',
   'habits',
   'library',
   'nutrition',
