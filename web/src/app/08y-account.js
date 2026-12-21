@@ -184,7 +184,7 @@ function signInGate() {
     pick = (r, icon, title, sub) =>
       `<button class="gate-role" data-act="gateRole" data-role="${r}">${ic(icon)}<span><b>${title}</b><small>${sub}</small></span>${ic('chev-r')}</button>`;
   SI.scenes = GATE_SCENES[back ? 'self' : role || (choose ? 'all' : 'self')];
-  $('#main').innerHTML = `<div class="gate-wrap si${back ? ' is-back' : ''}">
+  $('#main').innerHTML = `<div class="gate-wrap si${back || SI.coach ? ' is-back' : ''}">
     <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember Train</span></div>
       <h1 id="gateHead">${SI.coach ? esc(siFromHead()) : back ? 'Welcome back.' : SI.scenes[0].h}</h1>
       <div class="gate-show"><div class="gd" id="gateDemo" aria-hidden="true"></div>
@@ -234,7 +234,7 @@ const siFromWho = () =>
   SI.coach && SI.from && SI.from.name
     ? SI.from.name.length <= 18
       ? SI.from.name
-      : SI.from.name.split(/\s+/)[0]
+      : coachCalled(SI.from.name)
     : 'your coach';
 const siFromHead = () =>
   SI.from && SI.from.name ? `Join ${SI.from.name} on Ember Train.` : 'Join your coach on Ember Train.';
@@ -528,6 +528,7 @@ A.signOut = async () => {
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
+  LS.del('ember:wkLast'); // nor the session last finished, kept so it can be opened again
   LS.del('ember:ckrDraft'); // nor a coach's reply to a check-in kept part-way (08vw-review.js)
   try {
     await pushDropHere(); // this device stops taking the person's notifications

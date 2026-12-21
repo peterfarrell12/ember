@@ -69,7 +69,7 @@ function nvWeekCard(tk, p) {
   const ws = weekStart(tk),
     wk = TR.sess.filter(s => s.d >= ws),
     tr = wk.filter(s => s.kind === 'train');
-  if (!TR.sess.length && !p) return '';
+  if (!TR.sess.length) return '';
   const st = (v, l) => `<div><b class="tn">${v}</b><span>${l}</span></div>`;
   const mg = {};
   tr.forEach(s => Object.entries(s.mg || {}).forEach(([g, n]) => (mg[g] = (mg[g] || 0) + n)));
@@ -77,10 +77,14 @@ function nvWeekCard(tk, p) {
     mx = Math.max(12, ...mgs.map(x => x[1])),
     up = readyToGoUp(p);
   return `<section class="nv-card" id="nvWeek"><div class="nv-hd"><h2>This week</h2><button class="link" data-act="trainStats">Trends</button></div>
-    <div class="nv-s4">${st(tr.length + (p ? ' of ' + p.days.length : ''), tr.length === 1 && !p ? 'Session' : 'Sessions')}${st(fmt(wk.reduce((s, x) => s + (x.sets || 0), 0)), 'Sets')}${st(nvTonnes(wk.reduce((s, x) => s + (x.vol || 0), 0)), 'Lifted')}${st(
-      wk.reduce((s, x) => s + (x.prs || 0), 0),
-      'Records',
-    )}</div>
+    ${
+      !wk.length
+        ? ''
+        : `<div class="nv-s4">${st(tr.length + (p ? ' of ' + p.days.length : ''), tr.length === 1 && !p ? 'Session' : 'Sessions')}${st(fmt(wk.reduce((s, x) => s + (x.sets || 0), 0)), 'Sets')}${st(nvTonnes(wk.reduce((s, x) => s + (x.vol || 0), 0)), 'Lifted')}${st(
+            wk.reduce((s, x) => s + (x.prs || 0), 0),
+            'Records',
+          )}</div>`
+    }
     ${mgs.some(x => x[1]) ? `<div class="nv-g">Sets by muscle group</div><div class="nv-mg">${mgs.map(([g, n]) => `<div><span>${GROUPS[g]}</span><i><u class="${n >= 10 ? '' : 'lo'}" style="width:${(n / mx) * 100}%"></u></i><em class="tn">${n}</em></div>`).join('')}</div>` : ''}
     ${up.length ? `<div class="nv-g">Ready to go up</div>${up.map(u => `<button class="nv-r plain" data-act="exInfo" data-id="${esc(u.ex)}"><span class="grow"><b>${esc(exn(u.ex))}</b><small>${esc(u.why)}</small></span><span class="v tn">${u.was} kg <b class="nv-up">to ${u.to} kg</b></span></button>`).join('')}` : ''}
     ${!wk.length ? `<p class="small muted" style="padding:4px 0 6px">Nothing trained yet this week.</p>` : ''}</section>`;
@@ -426,30 +430,30 @@ function nvFoodWeek() {
     bud = h => P.t.k + (P.exAdd && h ? h.ex || 0 : 0),
     mx = Math.max(P.t.k * 1.25, ...hs.map(h => (h && h.k) || 0)),
     st = (v, l) => `<div><b class="tn">${v}</b><span>${l}</span></div>`;
+  // no bars and averages of nothing (P16): the card is drawn from the week's first day with food
+  if (!use.length) return '';
   const cls = h => (h.k > bud(h) * 1.08 ? 'o' : h.k >= bud(h) * 0.9 ? '' : 'u'),
     zone = full.filter(h => cls(h) === '').length,
     over = keys.filter((k, i) => done[i] && k < tk && cls(done[i]) === 'o').map(k => WDL[wdOf(k)]),
     gap = r0(P.t.p - avg('p'));
-  const say = !use.length
-    ? 'Nothing logged this week yet. Each day you log shows as a bar against your target.'
-    : !full.length
-      ? 'Today is the first day logged this week. A day is measured against your target once it is over.'
-      : [
-          over.length
-            ? (over.length > 2
-                ? over.length + ' days were'
-                : over.join(' and ') + (over.length === 1 ? ' was' : ' were')) + ' over.'
-            : full.length
-              ? 'No day over so far.'
-              : '',
-          gap > 5
-            ? `Protein is ${gap} g a day short of target.`
-            : gap < -5
-              ? `Protein is ${-gap} g a day above target.`
-              : 'Protein is on target.',
-        ]
-          .filter(Boolean)
-          .join(' ');
+  const say = !full.length
+    ? 'Today is the first day logged this week. A day is measured against your target once it is over.'
+    : [
+        over.length
+          ? (over.length > 2
+              ? over.length + ' days were'
+              : over.join(' and ') + (over.length === 1 ? ' was' : ' were')) + ' over.'
+          : full.length
+            ? 'No day over so far.'
+            : '',
+        gap > 5
+          ? `Protein is ${gap} g a day short of target.`
+          : gap < -5
+            ? `Protein is ${-gap} g a day above target.`
+            : 'Protein is on target.',
+      ]
+        .filter(Boolean)
+        .join(' ');
   return `<section class="nv-card" id="nvFoodWeek"><div class="nv-hd"><h2>This week</h2><button class="link" data-act="nvFoodTrends">All food trends</button></div>
     <div class="nv-wb" style="--t:${(P.t.k / mx).toFixed(3)}">${keys
       .map((k, i) => {

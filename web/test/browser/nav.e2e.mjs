@@ -189,24 +189,29 @@ try {
     },
   );
 
-  await step('with a programme: its days as rows with the next one marked, and this week in figures', async () => {
-    await pg.click('.thero [data-act="progs"]');
-    await pg.click('.sheet [data-act="tplView"][data-id="t-ul4"]');
-    await pg.click('.sheet [data-act="progUse"]');
-    // starting a programme asks which days it is trained on, with a spread already picked
-    await pg.waitForSelector('#fdBody');
-    assert.match(await text(pg, '#fdSay'), /Monday, Tuesday, Thursday and Friday/);
-    // Not now here, so Overview's Coming up still has the days to ask for (saving them is in workout.e2e.mjs)
-    await pg.click('.sheet:has(#fdBody) .sheet-f [data-act="close"]');
-    await pg.waitForSelector('#fdBody', { state: 'detached' });
-    await pg.waitForSelector('#nvProg');
-    const prog = await text(pg, '#nvProg');
-    assert.match(prog, /Your programme/);
-    assert.match(prog, /Next/);
-    assert.equal(await pg.locator('#nvProg .nv-r').count(), 4);
-    assert.match(prog, /Whole programme.*Training days.*Change/);
-    assert.match(await text(pg, '#nvWeek'), /0 of 4.*Sessions/);
-  });
+  await step(
+    'with a programme: its days as rows with the next one marked, and no card of noughts before a first session',
+    async () => {
+      await pg.click('.thero [data-act="progs"]');
+      await pg.click('.sheet [data-act="tplView"][data-id="t-ul4"]');
+      await pg.click('.sheet [data-act="progUse"]');
+      // starting a programme asks which days it is trained on, with a spread already picked
+      await pg.waitForSelector('#fdBody');
+      assert.match(await text(pg, '#fdSay'), /Monday, Tuesday, Thursday and Friday/);
+      // Not now here, so Overview's Coming up still has the days to ask for (saving them is in workout.e2e.mjs)
+      await pg.click('.sheet:has(#fdBody) .sheet-f [data-act="close"]');
+      await pg.waitForSelector('#fdBody', { state: 'detached' });
+      await pg.waitForSelector('#nvProg');
+      const prog = await text(pg, '#nvProg');
+      assert.match(prog, /Your programme/);
+      assert.match(prog, /Next/);
+      assert.equal(await pg.locator('#nvProg .nv-r').count(), 4);
+      assert.match(prog, /Whole programme.*Training days.*Change/);
+      // how the week stands is said once, in the line under the days; This week comes with the first session
+      assert.match(await text(pg, '.tweek-w'), /0 of 4 strength sessions this week/);
+      assert.equal(await pg.locator('#nvWeek').count(), 0);
+    },
+  );
 
   await step('Coming up on Overview: training days first, then the week ahead, each opening its day', async () => {
     await award(pg);

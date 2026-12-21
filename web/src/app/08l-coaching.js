@@ -506,8 +506,9 @@ function cgOfferCard() {
   if (!hasCoach() || !P.offer) return '';
   const who = esc(CG.coach.coach_name),
     out = [];
+  // a programme can be read before it is answered
   const card = (k, title, detail, yes, no) =>
-    `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p><div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
+    `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p>${k === 'prog' && guided() ? `<button class="link" data-act="cgOfferSee" style="align-self:flex-start">See what is in it</button>` : ''}<div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
   // a programme the coach set to start on a later day reaches the person on that day (08vr-schedule.js)
   const p = P.offer.prog && !(P.offer.prog.on > today()) && P.offer.prog.p;
   if (p && progSame(P.offer.prog))
@@ -525,7 +526,7 @@ function cgOfferCard() {
       card(
         'prog',
         'A programme for you: ' + esc(p.n),
-        `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' for ' + p.weeks + ' weeks' : ''}. Using it replaces the programme you are on now; your past sessions stay.`,
+        `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' for ' + p.weeks + ' weeks' : ''}. ${activeProg() ? 'Using it replaces the programme you are on now; your past sessions stay.' : 'Have a look, then start when you are ready.'}`,
         'Use this programme',
         'Not now',
       ),
@@ -669,6 +670,21 @@ function cgAnswer(k, yes) {
   );
 }
 A.cgOfferYes = ({ k }) => cgAnswer(k, true);
+/* the programme offered, day by day, with the same two answers at its foot */
+A.cgOfferSee = () => {
+  const o = P.offer && P.offer.prog,
+    p = o && !(o.on > today()) && o.p;
+  if (!p) return;
+  const same = progSame(o);
+  openSheet(
+    `${sh(p.n)}<div class="sheet-b" id="cgSee"><p class="small muted">From ${esc(CG.coach.coach_name)}. Nothing changes until you use it.</p>${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${fitBlocksLine(p, false)}${daysHtml(p, false)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="close">Not yet</button><button class="btn ember" data-act="cgSeeYes">${same ? 'Take the changes' : 'Use this programme'}</button></div>`,
+    true,
+  );
+};
+A.cgSeeYes = () => {
+  closeAll();
+  cgAnswer('prog', true);
+};
 A.cgOfferNo = ({ k }) => cgAnswer(k, false);
 
 /* ---------- the client: joining a coach, and what the coach may see ---------- */
@@ -714,7 +730,7 @@ let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
   if (hasCoach()) return A.myCoach();
-  CJ = { code: code || '', share: {}, from: '', first: !!first };
+  CJ = { code: code || '', share: {}, from: '', first: !!first, link: !!code };
   const w = openSheet(
     `${sh('Join your coach')}<div class="sheet-b" id="cjBody"></div><div class="sheet-f stack"><button class="btn" data-act="cgJoinGo" id="cjGo">Join</button>${first ? `<button class="link" data-act="close" style="align-self:center">Not now</button>` : ''}</div>`,
     true,
@@ -745,9 +761,9 @@ function cjDraw() {
   if (!b || !CJ) return;
   const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
   b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
-    <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
+    <label class="f"${CJ.link && CJ.from && !CJ.err ? ' hidden' : ''}>Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
-    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
+    <div class="f"><span class="between">What your coach can see<button class="link" data-act="cgShareAll">Share all four</button></span><div class="stack" id="cjShare" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
 }
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
@@ -781,11 +797,29 @@ A.cgShare = async ({ area }, el) => {
     toast(cgWhy(e));
   }
 };
-A.cgJoinGo = async () => {
+/* every area at once, by a press of the person's own: nothing is on until they choose it */
+A.cgShareAll = () => {
+  if (!CJ) return;
+  for (const a of SHARE_AREAS) CJ.share[a] = true;
+  $$('#cjShare [data-act="cgShare"]').forEach(b => b.setAttribute('aria-pressed', 'true'));
+};
+/* joining with nothing switched on is allowed, and said first: a coach who can see nothing cannot coach, and
+   the person would have no way to know it */
+A.cgJoinNone = () => {
+  closeSheet();
+  A.cgJoinGo({ sure: '1' });
+};
+A.cgJoinGo = async ({ sure } = {}) => {
   const code = ($('#cjCode').value || '').trim().toUpperCase(),
     name = ($('#cjName').value || '').trim();
   if (code.length !== 8) return toast('Enter the eight-character code from your coach.');
   if (!name) return toast('Add the name your coach will see.');
+  if (sure !== '1' && !CJ.own && !SHARE_AREAS.some(a => CJ.share[a])) {
+    const who = esc(CJ.from || 'Your coach');
+    return void openSheet(
+      `${sh('Share nothing for now?')}<div class="sheet-b" id="cjNone"><p>${who} would see none of your food, training, weight or recovery, so there is little for them to go on. You can still message each other and answer their forms.</p><p class="small muted">You can change this at any time. Progress photos are never part of it: you choose those one at a time.</p></div><div class="sheet-f stack"><button class="btn ember" data-act="close">Choose what to share</button><button class="btn ghost" data-act="cgJoinNone">Join and share nothing</button></div>`,
+    );
+  }
   const go = $('#cjGo');
   go.disabled = true;
   try {

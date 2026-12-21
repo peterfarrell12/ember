@@ -285,9 +285,9 @@ function restHero(tk, p, did) {
     ? esc(did.n) +
       ': ' +
       did.dur +
-      ' minutes, ' +
+      (did.dur === 1 ? ' minute, ' : ' minutes, ') +
       did.sets +
-      ' sets' +
+      (did.sets === 1 ? ' set' : ' sets') +
       (did.prs ? ', ' + did.prs + (did.prs === 1 ? ' record' : ' records') : '') +
       '. The work is done, now recover from it.'
     : score >= 67

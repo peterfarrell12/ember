@@ -795,7 +795,8 @@ async function cgSlotsLoad() {
   CG.slotsBusy = false;
   CG.slotsAt = Date.now();
   coachSpaceRedraw();
-  if (S.tab === 'hub' && navNew()) render();
+  if (navNew() && (S.tab === 'hub' || (S.tab === 'today' && !sheets.length && (CG.slots || []).some(x => x.mine))))
+    render();
 }
 function cgSlotsBlock() {
   if (!coached() || !Store.durable) return '';
@@ -808,11 +809,11 @@ function cgSlotsBlock() {
   return `<div class="grp">A call with ${esc(CG.coach.coach_name)}</div><section class="card stack" id="cgSlots">${mine
     .map(
       x =>
-        `<div class="between"><span><b>${slotWords(x)}</b><small class="muted" style="display:block">${esc(x.label || 'Call')}, ${x.mins} minutes. It is in your calendar.</small></span><span class="row" style="gap:8px">${callBtn('client', x.id, x.starts_at, x.mins, 'Join the call')}${Date.parse(x.starts_at) > Date.now() ? `<button class="btn sm ghost" data-act="slotCancel" data-id="${x.id}">Cancel</button>` : ''}</span></div>`,
+        `<div class="stack" style="gap:8px"><span><b>${slotWords(x)}</b><small class="muted" style="display:block">${esc(x.label || 'Call')}, ${x.mins} minutes. It is in your calendar.</small></span><span class="row" style="gap:8px;flex-wrap:wrap">${callBtn('client', x.id, x.starts_at, x.mins, 'Join the call')}${Date.parse(x.starts_at) > Date.now() ? `<button class="btn sm ghost" data-act="slotCancel" data-id="${x.id}">Cancel</button>` : ''}</span></div>`,
     )
     .join('')}${
     open.length
-      ? `${mine.length ? '<hr class="hr">' : ''}<div class="small muted">${mine.length ? 'Other times that are open' : 'Pick a time that suits you'}</div>${days
+      ? `${mine.length ? '<div class="cg-rule"></div>' : ''}<div class="small muted">${mine.length ? 'Other times that are open' : 'Pick a time that suits you'}</div>${days
           .map(
             d =>
               `<div><div class="tiny muted" style="font-weight:700;margin-bottom:6px">${longDate(d)}</div><div class="chips">${open

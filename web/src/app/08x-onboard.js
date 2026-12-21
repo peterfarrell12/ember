@@ -178,10 +178,23 @@ function obAfterTargets() {
 }
 const obAddIntro = () => `<p class="small muted" id="obIntro">One thing is enough to start your streak.</p>`;
 const obAddLinks = () =>
-  `<div class="ob-links" id="obLinks"><button class="link" data-act="obImport">Switching from another app? Bring your diary</button><button class="link" data-act="obTrain">Here for training first? Set up your programme</button><button class="btn ghost" data-act="close">Nothing yet today</button></div>`;
+  `<div class="ob-links" id="obLinks"><button class="link" data-act="obImport">Switching from another app? Bring your diary</button>${
+    // someone whose coach is setting them up is shown that, not asked to pick a programme of their own
+    hasCoach()
+      ? coBox()
+        ? `<button class="link" data-act="obSeeCoach">See what ${esc(CG.coach.coach_name)} has sent you</button>`
+        : ''
+      : `<button class="link" data-act="obTrain">Here for training first? Set up your programme</button>`
+  }<button class="btn ghost" data-act="close">Nothing yet today</button></div>`;
 A.obImport = () => {
   closeAll();
   A.importDiary();
+};
+A.obSeeCoach = () => {
+  closeAll();
+  A.tab({ tab: 'today' });
+  const b = $('#coBox');
+  if (b) b.scrollIntoView({ block: 'start' });
 };
 A.obTrain = () => {
   closeAll();
@@ -204,9 +217,9 @@ function obFirstUse(d) {
       icon: 'flame',
       fill: true,
       tone: 'ember',
-      title: 'Day 1',
+      title: 'Your streak',
       sub: 'Your first session is done. Log a food to light your streak.',
-      rewards: ['1 streak freeze to begin with'],
+      rewards: ['Log a food to light it'], // a session alone does not start it, and the card says so
     });
   OB.askRem = canRemind() && !remState().log.on;
   OB.askHk = hkHere() && !hkOn() && !P.hkNo; // a phone, and its health store neither connected nor already declined
@@ -237,7 +250,8 @@ function obNext(d) {
       s: 'One thing is enough to light your streak. Saying it is quickest.',
       b: [['add', 'Add food']],
     };
-  if (d.e.length && hasCoach() && !P.obCs)
+  // Getting started already leads with the same things, straight underneath: one way to them is enough
+  if (d.e.length && hasCoach() && !P.obCs && !gsFacts())
     return {
       i: 'users',
       t: 'See what ' + CG.coach.coach_name + ' has set for you',

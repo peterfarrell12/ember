@@ -108,7 +108,7 @@ A.coLikeCmt = ({ id, d, ek, sid }) => {
 };
 
 /* ---------- the client's side ---------- */
-const likeCoach = () => ((CG.coach && CG.coach.coach_name) || 'Your coach').split(' ')[0];
+const likeCoach = () => (CG.coach && coachCalled(CG.coach.coach_name)) || 'Your coach';
 /** what the coach liked, newest first: [{ k, at }] */
 function myLikes() {
   const v = coached() && P.co && P.co.like;

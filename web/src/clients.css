@@ -549,3 +549,12 @@ table.ctab tr.pv-on > td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* the line between the calls booked and the times still open, in the theme's own colour */
+.cg-rule {
+  height: 1px;
+  background: var(--line);
+}
+#gsCard [data-act='gsFlip'] {
+  white-space: nowrap;
+}

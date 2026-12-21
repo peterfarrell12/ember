@@ -48,6 +48,7 @@ async function cy(ctx) {
   await c.waitForSelector('#cjBody', { timeout: 30000 });
   await c.fill('#cjName', p.name);
   await c.click('#cjGo');
+  await c.click('[data-act="cgJoinNone"]');
   await c.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
   await ctx.settle(c, 800);
   if (await c.locator('#tgBody').count()) await L.targets(c, 'Male');

@@ -160,6 +160,22 @@ begin
   perform pg_temp.as_user(u_coach);
   assert jsonb_array_length(public.ember_call_words_list(null, u_client::uuid)) = 0, 'and can remove it';
 
+  -- ---- a booked call stays in the client's app until it is over ----
+  perform pg_temp.as_user(null);
+  insert into public.coach_slots (id, coach_id, starts_at, mins, link_id, booked_at) values
+    ('00000000-0000-0000-0000-0000000007e2', u_coach::uuid, now() - interval '10 minutes', 30,
+     '00000000-0000-0000-0000-0000000007d1', now()),
+    ('00000000-0000-0000-0000-0000000007e3', u_coach::uuid, now() - interval '31 minutes', 30,
+     '00000000-0000-0000-0000-0000000007d1', now()),
+    ('00000000-0000-0000-0000-0000000007e4', u_coach::uuid, now() - interval '9 minutes', 30, null, null);
+  perform pg_temp.as_user(u_client);
+  assert exists (select 1 from public.coach_slots_for('00000000-0000-0000-0000-0000000007d1')
+                  where id = '00000000-0000-0000-0000-0000000007e2' and mine), 'a call under way is still theirs to join';
+  assert not exists (select 1 from public.coach_slots_for('00000000-0000-0000-0000-0000000007d1')
+                      where id = '00000000-0000-0000-0000-0000000007e3'), 'one that is over is gone';
+  assert not exists (select 1 from public.coach_slots_for('00000000-0000-0000-0000-0000000007d1')
+                      where id = '00000000-0000-0000-0000-0000000007e4'), 'an open time that has started cannot be booked';
+
   -- ---- a paused coaching opens no call ----
   update public.coach_links set status = 'paused' where id = '00000000-0000-0000-0000-0000000007d1';
   assert pg_temp.refused($q$select public.ember_call_open('client', '00000000-0000-0000-0000-0000000007e1')$q$, 'not_active'),

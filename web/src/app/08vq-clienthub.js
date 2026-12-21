@@ -829,7 +829,7 @@ function coachTodayCard() {
     face = photoOk(P.coachPhoto) ? P.coachPhoto : '',
     wk = l.accepted_at ? Math.floor((Date.now() - Date.parse(l.accepted_at)) / 6048e5) : null,
     call = (CG.slots || [])
-      .filter(x => x.mine && Date.parse(x.starts_at) > Date.now())
+      .filter(x => x.mine && Date.parse(x.starts_at) + (x.mins || 0) * 6e4 > Date.now())
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0],
     un = myUnread(),
     last = myThread().slice(-1)[0],
@@ -880,7 +880,7 @@ function myPlanCard() {
     f = P.ckForm,
     hb = ((co.habits || {}).list || []).length,
     call = (CG.slots || [])
-      .filter(x => x.mine && Date.parse(x.starts_at) > Date.now())
+      .filter(x => x.mine && Date.parse(x.starts_at) + (x.mins || 0) * 6e4 > Date.now())
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0],
     due = formsDue().find(d => d.kind === 'checkin'),
     row = (label, val, act) =>
@@ -912,7 +912,7 @@ function myPlanCard() {
     out.push(
       row(
         'Check-in',
-        due ? '<b>Ready to fill in</b>' : `<b>${esc(ckOftenWords(f))}</b>`,
+        due ? '<b>Ready to fill in</b>' : `<b>${esc(ckOftenWords(f).replace(/ at 00:00$/, ''))}</b>`,
         due ? 'data-act="cgCheckin" data-kind="checkin"' : '',
       ),
     );
@@ -935,7 +935,7 @@ function myPlanCard() {
     out.push(row('Replies', '<b>To your check-ins</b> · read them again', 'data-act="myReplies"'));
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
-  if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
+  if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, 'data-act="myPlanGo" data-to="call"'));
   return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a new programme arrives as an offer you accept, and a change to your calorie, protein or steps target applies straight away unless you ask to be asked first.</p>`;
 }
 A.myReplies = async () => {
@@ -963,5 +963,11 @@ const WD_LONG = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'S
 A.myPlanGo = ({ to }) => {
   while (sheets.length) closeSheet();
   if (to === 'targets') return A.openTargets();
+  if (to === 'call') {
+    A.tab({ tab: 'hub' });
+    const el = $('#cgSlots');
+    if (el) el.scrollIntoView({ block: 'center' });
+    return;
+  }
   A.tab({ tab: to });
 };

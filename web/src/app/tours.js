@@ -915,7 +915,7 @@ export const TOURS = {
     },
     {
       id: 'me-coach',
-      v: 2,
+      v: 3,
       t: 'Your coach',
       s: 'What your coach sees, where their plan for you lives, and how to reach them.',
       mins: 1,
@@ -949,7 +949,7 @@ export const TOURS = {
           at: 'coach.box',
           go: 'me.today',
           t: 'Your coach on Overview',
-          s: 'Anything from your coach that needs an answer sits in this one box: an offer to accept, a request, a reply to read.',
+          s: 'Anything from your coach that needs an answer sits in this one box: an offer to accept, a request, a message to read. A call booked for today has a line of its own at the top, with Join.',
         },
         {
           at: 'hub.tiles',

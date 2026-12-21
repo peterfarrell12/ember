@@ -65,6 +65,8 @@ export default [
       await f.waitForSelector('#cjBody', { timeout: 30000 });
       await f.fill('#cjName', 'Fin');
       await f.click('#cjGo');
+      // nothing was switched on: Ember asks once before leaving it so
+      await f.click('[data-act="cgJoinNone"]');
       await f.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
       await ctx.settle(f, 800);
       if (await f.locator('#tgBody').count()) await L.targets(f, 'Male');

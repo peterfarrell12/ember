@@ -81,7 +81,7 @@ function fitTargets(tk) {
           : 'Steps from ' + (RD_SRC[rdSrcOf(hist)] || 'your watch')
         : '';
   const coachSet = hs.some(h => h.src === 'coach') && hasCoach() ? 'Targets from ' + CG.coach.coach_name : '';
-  return `<section class="nv-card ft-tg" id="ftTargets" data-tour="fit.targets"><div class="ft-2">${cell('steps', 'pulse', 'Steps', steps, '')}${cell('move', 'timer', 'Active minutes', mins, 'min')}</div>${from || coachSet ? `<p class="tiny muted ft-from">${esc([from, coachSet].filter(Boolean).join(' · '))}</p>` : ''}</section>`;
+  return `<section class="nv-card ft-tg" id="ftTargets" data-tour="fit.targets"><div class="ft-2">${by('steps') || steps ? cell('steps', 'pulse', 'Steps', steps, '') : ''}${by('move') || mins ? cell('move', 'timer', 'Active minutes', mins, 'min') : ''}</div>${from || coachSet ? `<p class="tiny muted ft-from">${esc([from, coachSet].filter(Boolean).join(' · '))}</p>` : ''}</section>`;
 }
 
 /* ---------- today's workout, on the page ---------- */
@@ -156,11 +156,8 @@ function fitSessionMeta(items) {
 const fitRest = s => (s >= 120 && s % 60 === 0 ? s / 60 + ' min' : s + ' s');
 /* what comes after the set just ticked: "set 3, incline press" */
 function fitNext() {
-  for (let i = 0; i < WK.items.length; i++) {
-    const j = WK.items[i].sets.findIndex(s => !s.done);
-    if (j >= 0) return (WK.items[i].t.min ? '' : 'set ' + (j + 1) + ', ') + exn(WK.items[i].ex).toLowerCase();
-  }
-  return '';
+  const it = WK.items[nextAt(WK.items, WK.at)];
+  return it ? (it.t.min ? '' : 'set ' + (it.sets.findIndex(s => !s.done) + 1) + ', ') + exn(it.ex).toLowerCase() : '';
 }
 /* the video of an exercise in the session: the coach's upload, a link that plays in place, or a link to open */
 function fitVid(t) {
@@ -427,7 +424,7 @@ const fitWide = () => matchMedia('(min-width: 1000px)').matches && !!$('#wkJump'
 function fitPlayer(b) {
   if (!$('#wkList'))
     b.innerHTML = `<div id="wkSide"><div id="wkVid" class="ft-vid" hidden></div><nav id="wkJump" class="ft-jump" aria-label="This session"></nav></div><div id="wkList"></div>`;
-  const at = sessionAt(WK.items);
+  const at = { ...sessionAt(WK.items), cur: nextAt(WK.items, WK.at) }; // follows the person, not the list
   let skip = -1,
     out = '';
   for (let i = 0; i < WK.items.length; i++) {

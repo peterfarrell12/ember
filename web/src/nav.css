@@ -96,6 +96,7 @@
   padding: 7px 0;
   text-align: left;
 }
+.nv-card > .nv-r:first-child,
 .nv-hd + .nv-r,
 .nv-g + .nv-r {
   border-top: 0;

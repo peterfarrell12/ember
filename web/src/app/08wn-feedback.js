@@ -78,9 +78,11 @@ function ck3Pulled() {
   );
 }
 function ck3PullCard() {
-  const x = ck3Pulled(),
-    tile = (v, l) =>
-      `<div class="ck3-t"><b>${v == null ? '<span class="muted">None</span>' : v}</b><span>${l}</span></div>`;
+  const x = ck3Pulled();
+  // nothing in the diary for the week: no card of nothings
+  if (x.kcal == null && x.steps == null && x.sleep == null && !x.sess && !x.plan) return '';
+  const tile = (v, l) =>
+    `<div class="ck3-t"><b>${v == null ? '<span class="muted">None</span>' : v}</b><span>${l}</span></div>`;
   return `<div class="card ck3-pull" id="ck3Pull"><div class="ck3-lab">Pulled in for you</div><div class="ck3-n">${tile(x.kcal == null ? null : fmt(x.kcal), 'kcal a day')}${tile(x.steps == null ? null : fmt(x.steps), 'steps a day')}${tile(x.sleep == null ? null : sleepTxt(x.sleep).replace(' ', 'h ').replace('hh', 'h') + 'm', 'sleep a night')}${tile(x.plan ? `${x.sess} of ${x.plan}` : String(x.sess), x.sess === 1 && !x.plan ? 'session' : 'sessions')}</div><p class="tiny muted">Your last seven days, from your own diary. ${esc(CG.coach.coach_name)} is sent the figures only from what you share with them.</p></div>`;
 }
 function ck3Open(d) {
