@@ -200,9 +200,8 @@ test('Command asks for notifications and targets only where they exist', () => {
   assert.deepEqual(own.find(r => r.k === 'revday').data, { h: 'w' });
 });
 
-test('round 3: Money, Ember AI and Team have Set up; Community is left to its own work', () => {
-  for (const a of ['money', 'ai', 'team']) assert.equal(AREA_HELP[a].ready, true, a);
-  assert.notEqual(AREA_HELP.community.ready, true);
+test('round 3: Money, Ember AI and Team have Set up, and so does Community from its own work', () => {
+  for (const a of ['money', 'ai', 'team', 'community']) assert.equal(AREA_HELP[a].ready, true, a);
   for (const rows of [moneySetup({ connect: true }), aiSetup({}), teamSetup({})]) {
     assert.ok(rows.every(r => !r.done && r.t && r.s && r.go));
     assert.ok(setupCount(rows).n >= 1 && setupCount(rows).n <= 4);
