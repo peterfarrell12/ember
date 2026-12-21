@@ -175,7 +175,7 @@ const clientsNow = pg =>
 /* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
    bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
 // (Your page, the one-screen Add a client and Get set up need coaching on; the switch needs the coach terms)
-// Marketing's own views, the payments logged, today's allowance and a team's own page need an account and a team
+// Marketing's own views, Money's strip and figures, the payments logged, today's allowance and a team's own page need an account and a team
 const NO_ACCOUNT = [
   'nav.forms',
   'nav.casts',
@@ -188,6 +188,8 @@ const NO_ACCOUNT = [
   'mkt.tabs',
   'biz.web',
   'money.typed',
+  'money.live',
+  'money.figs',
   'ai.meter',
   'team.tabs',
   'team.coaches',

@@ -131,6 +131,9 @@ jobs:
       - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
         working-directory: supabase
         run: npm run test:teams
+      - name: Community's home (the coach's own groups only, a question unanswered, someone to welcome, quiet chats and travellers, names they chose)
+        working-directory: supabase
+        run: npm run test:community
       - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
         working-directory: supabase
         run: npm run test:sales
@@ -164,6 +167,9 @@ jobs:
       - name: A coach's own service figures (any coach, and the same as the team's for an owner)
         working-directory: supabase
         run: npm run test:servicefigs
+      - name: Money (a won sale's term, one schedule of owed, one ledger with Stripe in it, renewals, why left, the daily alerts)
+        working-directory: supabase
+        run: npm run test:money
       - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
         working-directory: supabase
         run: npm run test:biztargets

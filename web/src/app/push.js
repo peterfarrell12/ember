@@ -34,6 +34,12 @@ export const PUSH_COACH = [
   },
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
   {
+    k: 'money',
+    t: 'A payment looks missed or a term is ending',
+    sub: 'Once a day, from what you typed in. Never with the amount',
+    bell: true,
+  },
+  {
     k: 'sale_lead',
     t: 'Someone new asks about coaching',
     sub: 'In Sales. A first name only',
@@ -165,6 +171,7 @@ export function pushRoute(url) {
     'team',
     'sl',
     'slc',
+    'money',
   ];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }

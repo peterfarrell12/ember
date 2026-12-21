@@ -39,6 +39,7 @@ const ALL = [
   'deeper',
   'addclient',
   'winask',
+  'money',
 ];
 const wanted = arg('flows', ALL.join(',')).split(',').filter(Boolean);
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });

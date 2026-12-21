@@ -454,6 +454,21 @@
     if (!text(el) && !el.getAttribute('aria-label') && !el.getAttribute('title'))
       add('no-name', 'P3', 'A button with no words and no label (screen readers say nothing)', el);
 
+  /* the same id on two things at once: the second is never found by its id, so a field saved by id reads the
+     wrong box (this is how a fee once said Saved and kept the old figure) */
+  const ids = {};
+  for (const el of document.querySelectorAll('[id]')) if (el.id) (ids[el.id] = ids[el.id] || []).push(el);
+  for (const [id, els] of Object.entries(ids))
+    if (els.length > 1) {
+      const field = els.some(el => /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(el.tagName));
+      add(
+        'dup-id',
+        field ? 'P1' : 'P2',
+        `The id "${id}" is on ${els.length} things on this screen at once`,
+        els.find(vis) || els[0],
+      );
+    }
+
   /* numbers for the agent: every padding, margin and gap in use, and every font size */
   for (const el of shown) {
     const s = getComputedStyle(el);

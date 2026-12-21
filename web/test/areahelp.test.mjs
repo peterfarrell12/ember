@@ -20,6 +20,8 @@ import {
   aiLinks,
   teamSetup,
   teamLinks,
+  communitySetup,
+  communityLinks,
   setupCount,
   setupLine,
 } from '../src/app/areahelp.js';
@@ -177,11 +179,13 @@ test('Clients ticks from what each new client gets and the first person invited'
 
 test('Command asks for notifications and targets only where they exist', () => {
   const ks = f => commandSetup(f).map(r => r.k);
-  assert.deepEqual(ks({}), ['app', 'arrange']);
+  assert.deepEqual(ks({}), ['app', 'lights', 'arrange']);
   assert.deepEqual(ks({ canPush: true, biz: true, canFeed: true, tour: { all: true, done: 11, n: 11 } }), [
     'app',
     'push',
     'targets',
+    'lights',
+    'revday',
     'arrange',
     'feed',
     'tour',
@@ -189,11 +193,15 @@ test('Command asks for notifications and targets only where they exist', () => {
   const rows = commandSetup({ app: true, canPush: true, push: true, biz: true, targets: 2 });
   assert.ok(setupCount(rows).all);
   assert.ok(!commandLinks({}).some(l => l.k === 'money'));
+  // the light and the review day are the coach's own: optional, so they never hold the ring back
+  const own = commandSetup({ biz: true, lights: 2, revDay: true });
+  assert.ok(own.find(r => r.k === 'lights').done && own.find(r => r.k === 'revday').done);
+  assert.equal(own.find(r => r.k === 'revday').part, 'yours');
+  assert.deepEqual(own.find(r => r.k === 'revday').data, { h: 'w' });
 });
 
-test('round 3: Money, Ember AI and Team have Set up; Community is left to its own work', () => {
-  for (const a of ['money', 'ai', 'team']) assert.equal(AREA_HELP[a].ready, true, a);
-  assert.notEqual(AREA_HELP.community.ready, true);
+test('round 3: Money, Ember AI and Team have Set up, and so does Community from its own work', () => {
+  for (const a of ['money', 'ai', 'team', 'community']) assert.equal(AREA_HELP[a].ready, true, a);
   for (const rows of [moneySetup({ connect: true }), aiSetup({}), teamSetup({})]) {
     assert.ok(rows.every(r => !r.done && r.t && r.s && r.go));
     assert.ok(setupCount(rows).n >= 1 && setupCount(rows).n <= 4);
@@ -204,12 +212,13 @@ test('round 3: Money, Ember AI and Team have Set up; Community is left to its ow
 test('Money ticks from terms and payments typed in; card payments are a row only where they can be switched on', () => {
   assert.deepEqual(
     moneySetup({}).map(r => r.k),
-    ['terms', 'pays'],
+    ['terms', 'pays', 'how'],
   );
   const by = f => Object.fromEntries(moneySetup(f).map(r => [r.k, r.done]));
-  assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1 }), {
+  assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1, how: true }), {
     terms: true,
     pays: true,
+    how: true,
     cards: true,
     offers: true,
   });
@@ -220,7 +229,20 @@ test('Money ticks from terms and payments typed in; card payments are a row only
 
 test('Ember AI ticks from how you write and what it knows; a word to leave out is to make it yours', () => {
   const by = f => Object.fromEntries(aiSetup(f).map(r => [r.k, r.done]));
-  assert.deepEqual(by({ tone: 'Short and warm', facts: 2 }), { tone: true, facts: true, avoid: false });
+  assert.deepEqual(by({ tone: 'Short and warm', facts: 2 }), {
+    tone: true,
+    facts: true,
+    avoid: false,
+    targets: false,
+    plan: false,
+  });
+  assert.deepEqual(by({ targets: 3, plan: true }).targets && by({ plan: true }).plan, true, 'targets and a month plan');
+  assert.ok(
+    aiSetup({})
+      .filter(r => r.k === 'targets' || r.k === 'plan')
+      .every(r => r.part === 'yours'),
+    'targets and a plan make it yours; they are not needed for it to work',
+  );
   assert.ok(setupCount(aiSetup({ tone: 'x', facts: 1 })).all);
   assert.ok(!aiSetup({}).some(r => /client|lead/i.test(r.t)), 'nothing about a person is asked for');
 });
@@ -232,4 +254,23 @@ test('Team: start one, then invite; before there is a team every row goes to the
   assert.ok(!('data' in on.find(r => r.k === 'coach')));
   assert.ok(setupCount(on).all);
   assert.equal(Object.fromEntries(on.map(r => [r.k, r.done])).sales, false);
+});
+
+test('Community: three rows get it working, each ticks from what is saved, and every action exists', () => {
+  const none = communitySetup({});
+  assert.ok(none.every(r => !r.done));
+  assert.deepEqual(setupCount(none), { done: 0, n: 3, all: false });
+  const all = communitySetup({ chats: 1, joined: 1, pinned: 1, journeys: 1, everyone: 1, rhythm: 1 });
+  assert.ok(all.every(r => r.done));
+  // asking clients in is not done by a chat with nobody in it
+  assert.equal(communitySetup({ chats: 2 }).find(r => r.k === 'people').done, false);
+  assert.ok(AREA_HELP.community.ready);
+  const src = fs
+    .readdirSync(new URL('../src/app', import.meta.url))
+    .filter(f => f.endsWith('.js'))
+    .map(f => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8'))
+    .join('\n');
+  for (const r of none) assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+  assert.ok(!communityLinks({}).some(l => l.k === 'casts'));
+  assert.ok(communityLinks({ casts: true }).some(l => l.k === 'casts'));
 });
