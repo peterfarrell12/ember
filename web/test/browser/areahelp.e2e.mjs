@@ -64,7 +64,7 @@ await step('Set up lists what gets Sales working, what makes it yours and what i
   await desk.click('#ahSetBtn');
   await desk.waitForSelector('#slSetup'); // Sales' own Setup page
   const t = await desk.innerText('#slSetup');
-  for (const w of ['Get it working', 'Make it yours', 'Connected to', 'Your booking', 'What you sell', 'Stages'])
+  for (const w of ['Get it working', 'Make it yours', 'Connected to', 'Your booking', 'Your packages', 'Stages'])
     assert.match(t, new RegExp(w, 'i'));
   await settle(desk, 500);
   await shot(desk, 'ah-sales-setup-1440');

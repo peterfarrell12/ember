@@ -365,7 +365,7 @@ export function setupRows(settings, f = {}) {
     {
       k: 'offers',
       grp: 'work',
-      n: 'What you sell',
+      n: 'Your packages',
       did: (f.offers || 0) > 0,
       say: f.offers ? `${f.offers} on your list` : 'What a yes is worth, how long, and the plan to pay',
     },

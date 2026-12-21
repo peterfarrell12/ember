@@ -174,7 +174,7 @@ function coSetSecs() {
           'Upload your forms',
           'Welcome message',
           'Consultation form',
-          'Start a package',
+          'Start a phase',
           'Weekly check-in',
           'Check-in form',
           'Send it for me',
@@ -442,10 +442,10 @@ function coSetNew() {
       ),
       st.consult ? stRowHtml('Consultation form', '', formPick('consult', 'setCsForm'), 'stCsForm') : '',
       stRowHtml(
-        'Start a package',
-        pk.length ? 'A phase of coaching laid out by day' : 'You have no packages yet. Build one in the Library.',
+        'Start a phase',
+        pk.length ? 'Coaching laid out by day' : 'You have no phases yet. Build one in the Library.',
         pk.length
-          ? `<select class="inp st-sel" id="setPkg" data-save="setPkg" aria-label="Start a package"><option value="">None</option>${pk.map(x => `<option value="${x.id}" ${st.pkg === x.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`
+          ? `<select class="inp st-sel" id="setPkg" data-save="setPkg" aria-label="Start a phase"><option value="">None</option>${pk.map(x => `<option value="${x.id}" ${st.pkg === x.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`
           : '',
         'stPkg',
       ),

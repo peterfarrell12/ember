@@ -58,7 +58,7 @@ function ciPkgHtml() {
   const list = libOn() && LIB.items ? pkgList() : [],
     st = CO.starter || {};
   if (!list.length) return '<span id="ciPkgF"></span>';
-  return `<label class="f" id="ciPkgF">Package<select class="inp" id="ciPkg" data-on="ciChange"><option value="">None</option>${list
+  return `<label class="f" id="ciPkgF">Phase<select class="inp" id="ciPkg" data-on="ciChange"><option value="">None</option>${list
     .map(
       x =>
         `<option value="${esc(x.id)}" ${x.id === CI.pkg ? 'selected' : ''}>${esc(x.title)}${x.id === st.pkg ? ' (every new client gets this)' : ''}</option>`,

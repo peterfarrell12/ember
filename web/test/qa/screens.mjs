@@ -506,7 +506,7 @@ export const COACH_SCREENS = [
     files: ['08vn-mealplans.js', 'mealplan.js'],
   },
   { id: 'lib.book', area: 'Library', name: 'Recipe books', go: shelf('book'), files: ['08vd-recipes.js'] },
-  { id: 'lib.pkgs', area: 'Library', name: 'Packages', go: shelf('pkgs'), files: ['08vl-packages.js', 'packages.js'] },
+  { id: 'lib.pkgs', area: 'Library', name: 'Phases', go: shelf('pkgs'), files: ['08vl-packages.js', 'packages.js'] },
   { id: 'lib.vault', area: 'Library', name: 'Guides and files', go: shelf('vault'), files: ['08vb-library.js'] },
   {
     id: 'lib.build',

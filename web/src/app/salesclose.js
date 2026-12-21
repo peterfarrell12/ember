@@ -100,6 +100,8 @@ export function slOfferClean(o) {
     // what the client then pays as a fee, for Money: a won sale fills in Add a client with it (A1)
     fee: (f => (f != null && f > 0 ? f : null))(slMoneyNum(o.fee)),
     every: OFFER_EVERY.includes(o.every) ? o.every : 'month',
+    // round 2: an invitation made ready for the coach to send once they have paid; never sent by itself
+    ...(o.inv ? { inv: true } : {}),
     // the page a lead can open (round 4): off until the owner puts it on one; the price only if they show it
     ...(o.page ? { page: true } : {}),
     ...(o.page && o.price && value != null ? { price: true } : {}),

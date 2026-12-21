@@ -553,7 +553,7 @@ function slxSaleDraw() {
       <section class="stack"><h4 class="slx-h">For whoever coaches them</h4>
         <textarea class="inp" id="slxSaleNote" aria-label="A note for whoever coaches them" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
         <p class="tiny muted">${esc(SL_HAND_HINT)} It shows on their page once they are a client, with the answers they gave you. No amount goes with it.</p>
-        ${l && l.link ? `<p class="small">${ic('check')} They are a client now.</p>` : l && l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<button class="btn sm" data-act="slxInvite" id="slxInvite" style="align-self:flex-start">${ic('send')} Invite as a client</button><p class="tiny muted">Saves this, then opens the invitation with their name${ed.oid && (offers.find(o => o.id === ed.oid) || {}).pkg ? ', the package' : ''}${ed.oid && (offers.find(o => o.id === ed.oid) || {}).prog ? ' and the programme' : ''} filled in.</p>` : ''}
+        ${l && l.link ? `<p class="small">${ic('check')} They are a client now.</p>` : l && l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<button class="btn sm" data-act="slxInvite" id="slxInvite" style="align-self:flex-start">${ic('send')} Invite as a client</button><p class="tiny muted">Saves this, then opens the invitation with their name${ed.oid && (offers.find(o => o.id === ed.oid) || {}).pkg ? ', the phase' : ''}${ed.oid && (offers.find(o => o.id === ed.oid) || {}).prog ? ' and the programme' : ''} filled in.</p>` : ''}
       </section></div>
     ${
       cash
@@ -899,7 +899,7 @@ A.slOffers = () => {
       .then(() => $('#slxOff') && slxOffDraw())
       .catch(() => {});
   openSheet(
-    `${sh('What you sell')}<div class="sheet-b stack" id="slxOff"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slxOffSave" id="slxOffSave">Save</button></div>`,
+    `${sh('Your packages')}<div class="sheet-b stack" id="slxOff"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slxOffSave" id="slxOffSave">Save</button></div>`,
   );
   slxOffDraw();
 };
@@ -909,7 +909,7 @@ function slxOffDraw() {
   const cash = slxCash(),
     pk = libOn() && LIB.items ? pkgList() : [],
     progs = coachingOn() ? ciProgs() : [];
-  box.innerHTML = `<p class="small muted">Each offer is something a lead can say yes to. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the package and programme they start on. Nothing here is shown to a lead unless you put an offer on a page of its own.</p>
+  box.innerHTML = `<p class="small muted">Each package is something a lead can say yes to. Money reads the same list for a client's term. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the phase and programme they start on. Nothing here is shown to a lead unless you put a package on a page of its own.</p>
     ${
       SLX.off.length
         ? SLX.off
@@ -935,16 +935,18 @@ function slxOffDraw() {
                   : ''
               }
               ${slxPayLinkOn() ? `<label class="f">Your payment link for it, if you have one<input class="inp" data-on="slxOffF" data-i="${i}" data-k="pay" type="url" maxlength="280" autocapitalize="none" value="${esc(o.pay || '')}" placeholder="https://"></label><p class="tiny muted">A link of your own, such as Stripe, PayPal or Revolut. Ember takes no payment: you copy it from the sale and paste it to them.</p>` : ''}
-              ${pk.length ? `<label class="f">The package they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="pkg"><option value="">None chosen</option>${pk.map(x => `<option value="${esc(x.id)}" ${x.id === o.pkg ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
+              ${pk.length ? `<label class="f">The phase they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="pkg"><option value="">None chosen</option>${pk.map(x => `<option value="${esc(x.id)}" ${x.id === o.pkg ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
               ${progs.length ? `<label class="f">The programme they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="prog"><option value="">Decide later</option>${progs.map(([id, n, k]) => `<option value="${esc(id)}" ${id === o.prog ? 'selected' : ''}>${esc(n)} · ${k}</option>`).join('')}</select></label>` : ''}
+              <label class="row slx-inv" style="gap:8px"><input type="checkbox" data-on="slxOffF" data-i="${i}" data-k="inv" ${o.inv ? 'checked' : ''}> <span class="small">Invite when paid: have their invitation ready for you to send once it is paid</span></label>
+              ${slaStarts(o)}
               ${slxOffPageHtml(o, i, cash)}
-              <button class="link sl-del" data-act="slxOffDrop" data-i="${i}" style="align-self:flex-start">${ic('trash')} Remove this offer</button></div>`
-                : `<button class="slx-off" data-act="slxOffOpen" data-i="${i}"><b class="ell">${esc(o.n || 'An offer with no name yet')}</b><span class="tiny muted">${esc([cash && slMoneyNum(o.value) != null ? slxEur(slMoneyNum(o.value)) : '', slOfferLine({ ...o, value: slMoneyNum(o.value), months: Number(o.months) || null, inst: Number(o.inst) || 1, dep: slMoneyNum(o.dep) })].filter(Boolean).join(' · '))}</span>${ic('chev-r')}</button>`,
+              <button class="link sl-del" data-act="slxOffDrop" data-i="${i}" style="align-self:flex-start">${ic('trash')} Remove this package</button></div>`
+                : `<button class="slx-off" data-act="slxOffOpen" data-i="${i}"><b class="ell">${esc(o.n || 'A package with no name yet')}</b><span class="tiny muted">${esc([cash && slMoneyNum(o.value) != null ? slxEur(slMoneyNum(o.value)) : '', slOfferLine({ ...o, value: slMoneyNum(o.value), months: Number(o.months) || null, inst: Number(o.inst) || 1, dep: slMoneyNum(o.dep) })].filter(Boolean).join(' · '))}</span>${ic('chev-r')}</button>`,
             )
             .join('')
-        : `<p class="empty">No offers yet.</p>`
+        : `<p class="empty">No packages yet.</p>`
     }
-    ${SLX.off.length < SL_OFFER_MAX ? `<button class="btn sm ghost" data-act="slxOffAdd" id="slxOffAdd" style="align-self:flex-start">${ic('plus')} Add an offer</button>` : ''}
+    ${SLX.off.length < SL_OFFER_MAX ? `<button class="btn sm ghost" data-act="slxOffAdd" id="slxOffAdd" style="align-self:flex-start">${ic('plus')} Add a package</button>` : ''}
     ${SLX.off.length < SL_OFFER_MAX && typeof slStripeBtn === 'function' ? slStripeBtn() : ''}`;
 }
 I.slxOffF = el => {

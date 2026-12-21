@@ -180,7 +180,7 @@ try {
       assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Programmes/);
       await pg.click('nav.tabs [data-tour="nav.vault"]');
       assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.vault"]', 'aria-current'), 'page');
-      assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Packages/);
+      assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Phases/);
       await pg.click('.sb-i[data-tab="home"]');
       await pg.waitForSelector('#dhHead');
     },

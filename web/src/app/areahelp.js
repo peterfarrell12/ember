@@ -131,7 +131,7 @@ export function salesSetup(f) {
       t: 'What you sell',
       s: 'Your packages and what each is worth, so a yes records what was agreed and who they start on.',
       done: (f.offers || 0) > 0,
-      go: 'Add an offer',
+      go: 'Add a package',
       act: 'slOffers',
     },
     {
@@ -380,7 +380,7 @@ export function clientsSetup(f) {
     {
       k: 'pkg',
       part: 'yours',
-      t: 'A package every new client starts',
+      t: 'A phase every new client starts',
       s: 'Lessons, habits and forms laid out by day, started for each client the day they join.',
       done: !!st.pkg,
       go: 'Choose one',
