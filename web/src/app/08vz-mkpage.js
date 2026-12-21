@@ -518,9 +518,9 @@ function mkpWayAct(w) {
     return b('mkpGo', w.st.on ? 'Calls in Sales' : 'Set it up', `data-to="${w.st.on ? 'calls' : 'build'}"`);
   if (w.k === 'freebie')
     return CG.page && CG.page.slug
-      ? w.st.on
-        ? b('mkV', 'Your downloads', 'data-v="page"')
-        : b('wpMagOpen', 'Add a download')
+      ? `<div class="row" style="gap:var(--s2);flex-wrap:wrap">${b('mfOpen', 'Make one from your Library')}${
+          w.st.on ? b('mkV', 'Your downloads', 'data-v="page"') : b('wpMagOpen', 'Upload a PDF')
+        }</div>`
       : '';
   if (w.k === 'links')
     return mkpLiveOk()

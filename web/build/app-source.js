@@ -123,6 +123,8 @@ export const MODULES = [
   'webpage.js',
   'pagedraft.js',
   'sitepreview.js',
+  'pdfdoc.js',
+  'freebie.js',
 ];
 
 export const numbered = dir =>

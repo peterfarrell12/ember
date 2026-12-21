@@ -18,6 +18,7 @@ import { coachSetupCheck, COACH_HELP } from "./coach-setup.js";
 import { leadFindCheck, leadAskCheck, LEAD_FIELDS, LEAD_ASK } from "./ask.js";
 import { campaignDraftCheck } from "./campaign.js";
 import { contentDraftCheck } from "./content-draft.js";
+import { setDraftCheck } from "./set-draft.js";
 import { pageDraftCheck, pageRewriteCheck } from "./page-draft.js";
 
 export const ITEM_FORMAT = `Reply with only a JSON array, no other text. One object per distinct food or drink:
@@ -664,6 +665,26 @@ Words the coach never uses, so leave them out: ${v.avoid}
 Each idea is {"title": a few words for the coach's own list, "platform": one of "ig", "tt", "fb", "yt", "li", "email", "hook": the first line someone sees, under 120 characters, "caption": 40 to 120 words, ending with one plain thing to do, with no link typed in}.
 Reply with only JSON: {"ideas": [the ideas]}
 What the coach asks for: ${v.ask}
+The words on the coach's page, for their voice and what they offer: ${v.page}`,
+  },
+  // A follow-up set drafted (Marketing rethink, round 2): up to five emails in the coach's voice, for one of the
+  // three fixed sets. Only the coach's words, their page's words, the words they never use, what the set is
+  // and, for a download, its title: never a lead, a client or a figure. Checked by set-draft.js here and in the
+  // app; the emails are saved as drafts the coach reads, tests and switches on themselves.
+  set_draft: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    scope: "business",
+    check: setDraftCheck,
+    vars: ["set", "about", "page", "avoid", "n", "tone"],
+    build: (v) =>
+      `You help a fitness and nutrition coach write a short series of follow-up emails, sent one after another to one person after one thing happened. The series: ${v.set}. ${v.about === "none" ? "" : `What it is about: ${v.about}.`}
+Write ${v.n} emails. The first goes at once ("gap": 0); each one after says how many days after the one before it goes ("gap": 2 to 7). The first gives what they asked for or thanks them; the middle ones each give one useful idea from the coach's way of working; the last invites them, plainly and without pressure, to book a call or reply.
+Rules: the coach's own voice, first person, plain, warm, short sentences; 60 to 150 words each. Write only what the coach's words and their page support: never invent a price, a date, a number of places, a result, a client, a testimonial or a qualification. Promise no results (no weight anyone will lose, no "guaranteed", no time by which anything happens) and make no medical or health claims; it is general guidance. Nothing that judges bodies or pushes eating very little. No emoji, no markdown, no capitals for emphasis, no more than one exclamation mark. Start each with "Hi {first_name}," and use {coach_name} for the coach's name where needed. Do not write a sign-off address or an unsubscribe line: the app adds those.${v.tone}
+Words the coach never uses, so leave them out: ${v.avoid}
+Each email is {"subject": under 50 characters, "preview": one short line, "gap": days, "blocks": a list of {"t": "p", "x": text, with a blank line between paragraphs} and at most one {"t": "btn", "x": two to four words, "u": "{page_link}" or "{booking_link}"}}.
+Reply with only JSON: {"emails": [the emails]}
 The words on the coach's page, for their voice and what they offer: ${v.page}`,
   },
   // A new coach's whole set-up from their own description (the coach's first run, December 2026). Only the coach's

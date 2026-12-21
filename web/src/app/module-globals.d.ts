@@ -111,6 +111,8 @@ import * as m108 from './bizkpi.js';
 import * as m109 from './webpage.js';
 import * as m110 from './pagedraft.js';
 import * as m111 from './sitepreview.js';
+import * as m112 from './pdfdoc.js';
+import * as m113 from './freebie.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1180,6 +1182,7 @@ declare global {
   const referCount: typeof m82.referCount;
   const referState: typeof m82.referState;
   const REFER_WORDS: typeof m82.REFER_WORDS;
+  const setDraftCheck: typeof m83.setDraftCheck;
   const SET_MAX: typeof m83.SET_MAX;
   const SETS: typeof m83.SETS;
   const setName: typeof m83.setName;
@@ -1195,6 +1198,8 @@ declare global {
   const setLeadLine: typeof m83.setLeadLine;
   const SET_STARTERS: typeof m83.SET_STARTERS;
   const setPromptLeft: typeof m83.setPromptLeft;
+  const setDraftAbout: typeof m83.setDraftAbout;
+  const setDays: typeof m83.setDays;
   const contentDraftCheck: typeof m84.contentDraftCheck;
   const CONTENT_PLATFORMS: typeof m84.CONTENT_PLATFORMS;
   const CONTENT_MAX: typeof m84.CONTENT_MAX;
@@ -1211,6 +1216,9 @@ declare global {
   const contentFromCaptions: typeof m84.contentFromCaptions;
   const contentFromWin: typeof m84.contentFromWin;
   const contentFromIdea: typeof m84.contentFromIdea;
+  const weekAsk: typeof m84.weekAsk;
+  const weekDays: typeof m84.weekDays;
+  const pieceEmail: typeof m84.pieceEmail;
   const BRIEF_SPANS: typeof m85.BRIEF_SPANS;
   const briefSpan: typeof m85.briefSpan;
   const briefDays: typeof m85.briefDays;
@@ -1779,4 +1787,20 @@ declare global {
   const REWRITE_HOW: typeof m110.REWRITE_HOW;
   const coverSrc: typeof m111.coverSrc;
   const pagePreview: typeof m111.pagePreview;
+  const A4: typeof m112.A4;
+  const winBytes: typeof m112.winBytes;
+  const textWidth: typeof m112.textWidth;
+  const wrapText: typeof m112.wrapText;
+  const pdfBytes: typeof m112.pdfBytes;
+  const FREEBIE_KINDS: typeof m113.FREEBIE_KINDS;
+  const FREEBIE_GUIDE: typeof m113.FREEBIE_GUIDE;
+  const FREEBIE_WORDS: typeof m113.FREEBIE_WORDS;
+  const FREEBIE_MAX_RECIPES: typeof m113.FREEBIE_MAX_RECIPES;
+  const recipeSection: typeof m113.recipeSection;
+  const menuSections: typeof m113.menuSections;
+  const progSections: typeof m113.progSections;
+  const guideSection: typeof m113.guideSection;
+  const freebieLine: typeof m113.freebieLine;
+  const inkOn: typeof m113.inkOn;
+  const freebiePages: typeof m113.freebiePages;
 }

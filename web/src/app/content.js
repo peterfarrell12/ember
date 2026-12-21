@@ -153,3 +153,60 @@ export function contentFromWin(r) {
 /** the piece an Ember AI idea becomes once the coach keeps it. @param {{ title: string, platform: string, hook: string, caption: string }} x */
 export const contentFromIdea = x =>
   contentPiece({ title: x.title, pf: x.platform, st: 'idea', hook: x.hook, cap: x.caption });
+
+/**
+ * "Plan my week" (Marketing rethink, round 2): what Ember AI is asked, made only from counts and the coach's
+ * own recipe and download titles. Never a name, a figure about a person or anything a client shared.
+ * @param {{ ck?: number, pb?: number, fresh?: number, clients?: number, recipes?: string[], free?: string[] }} x
+ */
+export function weekAsk(x) {
+  const n = (/** @type {number | undefined} */ v, one, many) => (v && v > 0 ? `${v} ${v === 1 ? one : many}` : '');
+  const facts = [
+    n(x.ck, 'check-in answered', 'check-ins answered'),
+    n(x.pb, 'client hit a new personal best', 'clients hit new personal bests'),
+    n(x.fresh, 'new client started', 'new clients started'),
+    n(x.clients, 'client coached', 'clients coached'),
+  ].filter(Boolean);
+  const rec = (x.recipes || [])
+      .map(t => flat(t, 50))
+      .filter(Boolean)
+      .slice(0, 3),
+    free = (x.free || [])
+      .map(t => flat(t, 60))
+      .filter(Boolean)
+      .slice(0, 2);
+  const parts = [
+    'Plan five posts for this week, one a day, from what happened in my coaching this week.',
+    facts.length ? 'This week: ' + facts.join(', ') + '.' : 'A quiet week: no figures to go on.',
+    rec.length ? 'My newest recipes: ' + rec.join('; ') + '.' : '',
+    free.length ? 'My free download: ' + free.join('; ') + '.' : '',
+    'Mix them: one about a habit, one about food, one about training, one behind the scenes, one inviting people to get in touch.',
+  ];
+  return parts.filter(Boolean).join(' ').slice(0, 400);
+}
+/** the days a week's five ideas are put on, from today to the week's end then on into next week. @param {string} today */
+export function weekDays(today, n = 5) {
+  const out = [],
+    t = new Date(today + 'T12:00:00Z');
+  for (let i = 0; out.length < n && i < 14; i++) {
+    const d = new Date(+t + i * 864e5);
+    if (d.getUTCDay() !== 0) out.push(d.toISOString().slice(0, 10)); // a Sunday is left free
+  }
+  return out;
+}
+/** a piece as the first draft of a campaign email: its words, and a button to the coach's page.
+ *  @param {{ title?: string, hook?: string, cap?: string }} p */
+export function pieceEmail(p) {
+  const cap = String((p && p.cap) || '').trim(),
+    hook = String((p && p.hook) || '').trim();
+  const body = ['Hi {first_name},', hook, cap].filter(Boolean).join('\n\n');
+  return {
+    name: flat(p && p.title, 80) || 'From your content plan',
+    subject: flat(hook || (p && p.title), 60),
+    preview: flat(cap.split(/(?<=[.!?])\s/)[0], 120),
+    blocks: [
+      { t: 'p', x: body },
+      { t: 'btn', x: 'See how I coach', u: '{page_link}' },
+    ],
+  };
+}

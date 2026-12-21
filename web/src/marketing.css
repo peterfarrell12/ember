@@ -577,3 +577,79 @@
   flex-wrap: wrap;
   gap: var(--s2);
 }
+/* round 2: a freebie's sample pages, the campaign moments */
+.mf-k {
+  text-align: left;
+}
+.mf-k[disabled] {
+  opacity: 0.55;
+}
+.mf-list {
+  max-height: 40vh;
+  overflow: auto;
+}
+.mf-pv {
+  display: flex;
+  gap: var(--s3);
+  overflow-x: auto;
+  padding: var(--s2) 0;
+}
+.mf-pg {
+  flex: 0 0 auto;
+  width: 190px;
+  min-height: 268px;
+  padding: 14px;
+  background: #ffffff;
+  color: #14201a;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 9px;
+  line-height: 1.35;
+  overflow: hidden;
+}
+.mf-pg p {
+  margin: 0;
+}
+.mf-pg .muted {
+  color: #5b6a62;
+}
+.mf-cover {
+  justify-content: flex-start;
+  padding-top: 40px;
+}
+.mf-cover b {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.mf-cover small {
+  margin-top: auto;
+  font-weight: 700;
+}
+.mf-t {
+  font-size: 12px;
+}
+.mf-h {
+  margin-top: 4px;
+}
+.mf-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mf-foot {
+  margin-top: auto;
+  font-size: 7px;
+}
+.mk-moments {
+  margin-top: var(--s2);
+}
+.mk-moments .chip-b {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  text-align: left;
+}
