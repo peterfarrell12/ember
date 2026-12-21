@@ -9,7 +9,7 @@
 
 /** How long a term runs. */
 export const TERM_KINDS = /** @type {const} */ ([
-  ['rolling', 'Until stopped'],
+  ['rolling', 'Ongoing'],
   ['weeks', 'Set weeks'],
   ['months', 'Set months'],
 ]);

@@ -289,13 +289,15 @@ try {
     // a choice typed in gets its own pointer, and the box keeps its place
     const box = pg.locator('#wfQs .wp-q').first().locator('[data-qf="opts"]');
     await box.focus();
-    await box.press('End');
+    await box.press('Control+End');
     await box.type('\nSleep better');
     const sel = pg.locator('#wfQs .wp-q').first().locator('[data-qr]').last();
     await sel.selectOption('2');
     await pg.click('#wfLive');
     await shot(pg, 'quiz-1280');
     await pg.click('#wfGo');
+    // saved is the sheet gone: "+ Quiz" is a button on this card before there is one
+    await pg.waitForSelector('#wfGo', { state: 'detached' });
     await until('quiz listed', async () => /Quiz/.test(await pg.innerText('#wpItems')));
     const { data: f } = await admin
       .from('coach_page_forms')

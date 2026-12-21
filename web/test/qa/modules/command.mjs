@@ -176,6 +176,7 @@ export default {
       'src:function dhStart',
       'src:const smpOffer',
       'test:setupItems',
+      'test:no sample clients until they ask',
     ]),
     f('First week', 'Calls to run and how a call ended are counted in Needs you and the glance', [
       'src:cmIsCall',

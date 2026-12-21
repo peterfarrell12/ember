@@ -399,7 +399,7 @@ function cmClientsPhone() {
       .map(c => ({ c, l: light(c) }))
       .sort((a, b) => order[a.l] - order[b.l] || (a.c.name < b.c.name ? -1 : 1))
       .map(x => x.c);
-  return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px"><span class="muted small">${mine.length}</span>${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
+  return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px">${mine.length ? `<span class="muted small">${mine.length}</span>` : ''}${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
   ${sorted.length ? `<section class="card" style="padding:4px 14px" id="cmList">${sorted.map(crow).join('')}</section>` : `<section class="card"><p class="empty">Nobody yet. Add a client to invite them, or to keep their record by hand.</p>${smpOffer()}</section>`}
   ${cmInvitesPhone()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(crow).join('')}</section>` : ''}

@@ -193,7 +193,7 @@ export default {
       'test:on a phone the header is short',
     ]),
     f('First week', 'Someone who joined this week is new, never late or behind, and their first check-in is its day after they join', [
-      'src:export function firstCkDue',
+      'src:export const firstCkDue',
       'src:ATTN_NEW',
       'sql:accepted_at, coalesce',
       'test:firstCkDue',
