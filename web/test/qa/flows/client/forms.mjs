@@ -404,7 +404,24 @@ export default [
       await b.click(DUE.split(', ')[0] + ' >> nth=0').catch(() => b.click('[data-act="cgCheckin"] >> nth=0'));
       // three steps: the week with its figures pulled in, photos, measurements
       await b.waitForSelector('#ck3');
+      // a week with nothing in the diary is not drawn as a card of nothings
+      assert.equal(await b.locator('#ck3Pull').count(), 0, 'no figures yet, so no card');
+      await closeSheets(b);
+      const yest = await b.evaluate(() => {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+      });
+      await ctx.act(b, 'bodyType', { date: yest });
+      await b.waitForSelector('[data-act="bodyTypeSave"]');
+      await b.fill('#btS', '7200');
+      await b.click('[data-act="bodyTypeSave"]');
+      await settle(b, 400);
+      await closeSheets(b);
+      await b.click(DUE.split(', ')[0] + ' >> nth=0').catch(() => b.click('[data-act="cgCheckin"] >> nth=0'));
+      await b.waitForSelector('#ck3Pull');
       const first = await topText(b);
+      assert.match(first, /7,200/);
       await snap(b, 'forms.ck.q1', {
         all: true,
         name: 'Check-in: your week, with the figures pulled in',

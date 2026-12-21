@@ -86,12 +86,15 @@ const fvFirst = () =>
   String(P.name || P.coachName || '')
     .trim()
     .split(/\s+/)[0] || '';
-const fvCoachFirst = () =>
-  hasCoach()
-    ? String(CG.coach.coach_name || '')
-        .trim()
-        .split(/\s+/)[0] || 'your coach'
-    : '';
+/* a coach's name as it reads in a sentence: the first word, unless that is a title ("Coach Emma", "Dr Emma"),
+   which on its own names nobody */
+const coachCalled = name => {
+  const w = String(name || '')
+    .trim()
+    .split(/\s+/);
+  return w.length > 1 && /^(coach|dr|mr|mrs|ms|miss|team|the)\.?$/i.test(w[0]) ? w.join(' ') : w[0];
+};
+const fvCoachFirst = () => (hasCoach() ? coachCalled(CG.coach.coach_name) || 'your coach' : '');
 /* the step target for the day: the coach's, else a to-do the person linked to their steps */
 function fvStepGoal() {
   const g = stepGoal();
@@ -106,8 +109,8 @@ function fvSession(tk) {
   const did = TR.sess.find(s => s.d === tk && s.kind === 'train'),
     pl = plan(),
     fixed = pl.since && pl.days.length;
+  if (WK && (guided() || !did)) return { n: WK.name, live: true, p };
   if (did) return { n: did.n, did, p };
-  if (WK) return { n: WK.name, live: true, p };
   if (fixed && !trainPlanned(tk)) return { rest: true, p };
   const day = p.days[P.prog.at % p.days.length];
   return { n: day.n, day, p };
@@ -161,7 +164,12 @@ function fvWorkout(tk) {
   let name, meta, btn;
   if (se.live) {
     name = esc(se.n);
-    meta = 'Started ' + Math.max(1, Math.round((Date.now() - WK.start) / 60000)) + ' min ago';
+    const at = sessionAt(WK.items);
+    meta =
+      'Under way for ' +
+      Math.max(1, Math.round((Date.now() - WK.start) / 60000)) +
+      ' min' +
+      (at.sets ? ' · ' + at.done + ' of ' + at.sets + ' sets' : '');
     btn = `<button class="btn sm ember" data-act="wkResume">Resume</button>`;
   } else if (se.did) {
     name = esc(se.n);
@@ -206,11 +214,12 @@ function fvComing(tk) {
   const ck = typeof ckNextDue === 'function' ? ckNextDue() : null;
   if (ck && ck.date > tk && ck.date <= end)
     rows.push({ k: ck.date, tm: '', i: 'edit', t: 'Check-in due', sub: 'For ' + fvCoachFirst() });
+  // a call booked here is in the calendar too, which the days above have listed; today's is the strip on top
   if (coached())
     for (const x of CG.slots || []) {
       const at = Date.parse(x.starts_at),
         w = slotWhen(x.starts_at);
-      if (x.mine && at > Date.now() && w.d <= end)
+      if (x.mine && at > Date.now() && w.d > tk && w.d <= end && !(pl.ev || []).some(e => e.id === 'sl' + x.id))
         rows.push({
           k: w.d,
           tm: w.tm,
@@ -268,6 +277,32 @@ A.fvProg = ({ v }) => {
   A.tab({ tab: 'progress' });
   if (typeof segShow === 'function') segShow();
 };
+/* a call with the coach today: the time, and Join from an hour before until it is over. The times booked are read
+   when Overview opens and at most every five minutes, not only when Hub is visited, so a call cannot be missed
+   by someone who only looks here. */
+let fvCallT = 0;
+function fvCall(tk) {
+  if (!coached() || !Store.durable) return '';
+  if (Date.now() - (CG.slotsAt || 0) > 300000) cgSlotsLoad();
+  const now = Date.now(),
+    x = (CG.slots || [])
+      .filter(s => s.mine && Date.parse(s.starts_at) + (s.mins || 0) * 6e4 > now && slotWhen(s.starts_at).d <= tk)
+      .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  clearTimeout(fvCallT);
+  if (!x) return '';
+  const at = Date.parse(x.starts_at),
+    end = at + (x.mins || 0) * 6e4,
+    turn = [at - 36e5, at, end].find(t => t > now); // when what the strip says next changes
+  if (turn)
+    fvCallT = setTimeout(
+      () => {
+        if (S.tab === 'today' && navNew() && !sheets.length) render();
+      },
+      turn - now + 500,
+    );
+  const join = callBtn('client', x.id, x.starts_at, x.mins, 'Join');
+  return `<div class="pstrip hot fv-call" id="fvCall">${ic('video')}<span class="grow"><b>${esc(x.label || 'Call')} with ${esc(fvCoachFirst())}</b><small>${now >= at ? 'Started at ' : 'Today at '}${slotWhen(x.starts_at).tm} · ${x.mins} min</small></span>${join || `<button class="btn sm ghost" data-act="myPlanGo" data-to="call">Details</button>`}</div>`;
+}
 /* Overview opens on today, always: another day's diary is in Nutrition and the calendar is in More */
 function viewOverview() {
   const tk = today(),
@@ -282,22 +317,31 @@ function viewOverview() {
           : `<div class="banner">${ic('lock')}<span>Saved on this device only.</span></div>`
         : '',
     nx = nextUp(d, t, z),
+    se = fvSession(tk),
+    // a session under way comes before anything else, with Resume on it
+    live = !!(se && se.live),
     // the session has a tile of its own here, with Start on it
-    next = nx && nx.i === 'dumbbell' && fvSession(tk) ? null : nx,
+    next = nx && nx.i === 'dumbbell' && se ? null : nx,
+    // what the coach sent sits straight under the next step while something in it waits for an answer: a new
+    // client's first fortnight, an offer, a form due or a message not yet read. Otherwise it keeps its place below.
+    box = coBox(),
+    waits = !!box && !!(gsFacts() || Object.keys(P.offer || {}).length || formsDue().length || myUnread()),
     note = noteCard(),
     know = note || insightStrip(),
     name = fvFirst();
   return `${banner}
   <div class="fv-h" id="fvHead"><button class="fv-date" data-act="cal" aria-label="${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}. Open the calendar">${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}${ic('chev-r')}</button><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
   ${cyLine(tk)}
-  ${nextCard(next, true)}${tuStrip()}${ecStrip()}
-  ${fvTargets(tk, t, z)}${ownTargetsNote()}
-  ${fvNutrition(t, z)}
+  ${fvCall(tk)}${live ? fvWorkout(tk) : ''}${nextCard(next, true)}
+  ${waits ? box : ''}
+  ${tuStrip() || (waits ? '' : ecStrip())}
+  ${fvTargets(tk, t, z)}
+  ${fvNutrition(t, z)}${ownTargetsNote()}
   ${foodTodayCard()}
-  ${coBox()}
-  ${planStrip(tk)}
+  ${waits ? '' : box}
+  ${planStrip(tk, !!se && !se.rest)}
   ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', tk)}
-  ${fvWorkout(tk)}
+  ${live ? '' : fvWorkout(tk)}
   ${exerciseCard(d, t)}${svSection(d)}
   ${P.fast && P.fast.on ? `<div class="trks q fv-fast">${fastTile(trackerTiles(d, t, false).tile)}</div>` : ''}
   ${fvComing(tk)}
@@ -373,13 +417,16 @@ function hubCheckin() {
       `${esc(due[0].form.title || FORM_KINDS[due[0].kind])}${due.length > 1 ? ', and ' + (due.length - 1) + ' more' : ''}. ${esc(due[0].note)}`,
       `data-act="cgCheckin" data-kind="${due[0].kind}"`,
     );
-  if (f && f.qs && f.qs.length)
+  if (f && f.qs && f.qs.length) {
+    // the day itself, since "on Monday" said on a Monday could be either one
+    const nd = ckNextDue(62);
     return card(
       '',
       '',
-      `Your next check-in is due on ${WD_LONG[f.wd || 0].slice(0, -1)}${f.tm ? ' at ' + f.tm : ''}.${last ? ' Tap to read ' + who + "'s replies again." : ''}`,
+      `${nd ? `Your next check-in is due on ${longDate(nd.date)}${f.tm && f.tm !== '00:00' ? ' at ' + f.tm : ''}.` : 'Your check-ins are here when one is due.'}${last ? ' Tap to read ' + who + "'s replies again." : ''}`,
       last ? 'data-act="myReplies"' : 'data-act="coachSpace"',
     );
+  }
   return '';
 }
 function viewHub() {

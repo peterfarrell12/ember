@@ -201,7 +201,7 @@ try {
       await pg.waitForSelector('#hbPage .hb-grid');
       const page = await text(pg, '#hbPage');
       assert.match(page, /Drink water/);
-      assert.match(page, /1 \| days in a row/);
+      assert.match(page, /1 \| day in a row/);
       assert.match(page, /3 of 3 glasses today/);
       assert.match(page, /Only you see your notes\. They are not sent to your coach or to Ember AI\./);
       assert.equal(await pg.locator('#hbPage .hg-c.on.now').count(), 1, 'today is marked done in the month');
@@ -633,7 +633,6 @@ try {
       /3 medium eggs/.test(document.querySelector('#addList .frow .ell')?.textContent || ''),
     );
     await p.click('#addList .frow .qadd');
-    await award(p);
     // protein sits under the calories on every row (the Add sheet stays open after the plus)
     await p.fill('#q', 'chick');
     await p.waitForSelector('#addHad');
@@ -659,6 +658,8 @@ try {
     assert.match((await p.innerText('#addBrowse')).replace(/\s+/g, ' '), /Chipper chips .*1 regular bag · 300 g/);
     await p.click('.sheet [data-act="close"]');
     await p.waitForFunction(() => !document.querySelector('#addBody'));
+    // a celebration waits until the Add sheet has closed
+    await award(p);
     // the three eggs are in the diary, on Nutrition, at their weight
     await p.click('.tabs [data-tab="nutrition"]');
     await p.waitForSelector('#nvDiary .nv-e');

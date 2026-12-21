@@ -127,7 +127,11 @@ function planFor(k) {
     p = activeProg(),
     tr = ss.find(s => s.kind === 'train');
   const sdesc = s =>
-    s.dur + ' min, ' + s.sets + ' sets' + (s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : '');
+    s.dur +
+    ' min, ' +
+    s.sets +
+    (s.sets === 1 ? ' set' : ' sets') +
+    (s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : '');
   if (p && trainPlanned(k)) {
     if (tr) {
       used.add(tr.id);
@@ -632,8 +636,11 @@ A.calLog = async () => {
 };
 
 /* what is on the plan for a day, in one line for Today */
-function planStrip(k) {
-  const items = planFor(k).filter(it => !it.skipped && it.type !== 'act' && it.type !== 'coach'); // the coach's have their own card
+/* noTrain: the session is on a tile of its own on the same screen, so the strip is for anything else on the day */
+function planStrip(k, noTrain) {
+  const items = planFor(k).filter(
+    it => !it.skipped && it.type !== 'act' && it.type !== 'coach' && !(noTrain && it.type === 'train'),
+  ); // the coach's have their own card
   if (!items.length) return '';
   const left = items.filter(it => !it.done && !it.missed);
   return `<button class="pstrip" data-act="cal" data-date="${k}">${ic('cal')}<span class="grow"><b>${left.length ? 'On your plan' : 'Plan done for the day'}</b><small>${esc(

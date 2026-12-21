@@ -61,7 +61,7 @@ A.chRefGo = ({ k, d, id }) => {
    the coach sees what it is about and can open it in the person's diary. */
 const askCoachBtn = (k, d, id, n) =>
   hasCoach() && FEATURES.coach && coachingOn()
-    ? `<button class="link small" data-act="askCoach" data-k="${k}" data-d="${esc(d)}" data-id="${esc(id)}" data-n="${esc(n || '')}" style="align-self:center">${ic('chat')} Ask ${esc(CG.coach.coach_name.split(' ')[0])} about this</button>`
+    ? `<button class="link small" data-act="askCoach" data-k="${k}" data-d="${esc(d)}" data-id="${esc(id)}" data-n="${esc(n || '')}" style="align-self:center">${ic('chat')} Ask ${esc(coachCalled(CG.coach.coach_name))} about this</button>`
     : '';
 A.askCoach = ({ k, d, id, n }) => {
   if (!hasCoach()) return;

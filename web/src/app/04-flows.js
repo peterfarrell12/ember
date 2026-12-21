@@ -43,6 +43,7 @@ A.celeNext = () => {
 A.tab = ({ tab }) => {
   // on a computer a client's page lies over the workspace: going somewhere else puts it away first
   if ($('.scrim.pg')) closeAll();
+  if (tab === 'hub') CG.slotsAt = 0; // the coach's open call times are asked for again
   if (tab === 'groups') {
     // the side bar's Groups opens the list; a group opened from elsewhere says which with GR.go
     GR.open = GR.go || '';
@@ -216,6 +217,7 @@ async function logEntries(entries, via, opts = {}) {
               ? 'Your streak starts today. Log again tomorrow to make it two.'
               : 'Logged again. Keep the fire going.',
           rewards: day1 ? ['1 streak freeze to begin with'] : [],
+          now: day1, // the first food of all is answered at once, with the Add sheet still open
           confetti: [3, 7, 14, 30, 50, 100, 200, 365].includes(c),
         });
       }

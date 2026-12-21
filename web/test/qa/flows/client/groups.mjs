@@ -48,6 +48,7 @@ async function cy(ctx) {
   await c.waitForSelector('#cjBody', { timeout: 30000 });
   await c.fill('#cjName', p.name);
   await c.click('#cjGo');
+  await c.click('[data-act="cgJoinNone"]');
   // Cy is not one of the two people a failed step photographs, so what their screen says is put in the error
   await c
     .waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 })

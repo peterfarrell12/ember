@@ -276,6 +276,36 @@ export function sessionAt(items) {
   return { sets, done, exN: list.length, exDone, cur, pct: sets ? Math.round((done / sets) * 100) : 0 };
 }
 
+/**
+ * The exercise to do next, given the one last touched: a superset or a circuit goes on to whichever of its
+ * exercises has the fewest sets done; a single exercise carries on until its sets are done; then the next one
+ * down the list with a set left, and only then anything skipped above it. -1 with nothing left.
+ * @param {{ sets: any[], t?: any }[]} items @param {number} [at] the exercise last touched
+ * @returns {number}
+ */
+export function nextAt(items, at) {
+  const list = Array.isArray(items) ? items : [],
+    left = (/** @type {any} */ it) => !!it && Array.isArray(it.sets) && it.sets.some(s => !s.done),
+    first = list.findIndex(left);
+  if (first < 0 || at === undefined || !Number.isInteger(at) || !list[at]) return first;
+  let a = at,
+    b = at;
+  while (a > 0 && list[a - 1].t && list[a - 1].t.ss) a--;
+  while (list[b].t && list[b].t.ss && list[b + 1]) b++;
+  let best = -1,
+    least = Infinity;
+  for (let i = a; i <= b; i++) {
+    const n = left(list[i]) ? list[i].sets.filter(s => s.done).length : Infinity;
+    if (n < least) {
+      least = n;
+      best = i;
+    }
+  }
+  if (best >= 0) return best;
+  const after = list.findIndex((it, i) => i > b && left(it));
+  return after >= 0 ? after : first;
+}
+
 /* ---------- the days of the week a programme is trained on ---------- */
 /* Monday is 0. A spread with a day's rest between sessions where the week allows it. */
 const SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]];

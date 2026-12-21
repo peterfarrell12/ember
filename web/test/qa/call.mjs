@@ -124,6 +124,7 @@ try {
     await b.waitForSelector('#cjBody', { timeout: 30000 });
     await b.fill('#cjName', who.client.name);
     await b.click('#cjGo');
+    await b.click('[data-act="cgJoinNone"]');
     await b.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
     await settle(b, 800);
     if (await b.locator('#tgBody').count()) await L.targets(b);

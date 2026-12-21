@@ -114,7 +114,7 @@ try {
     await pg.click('#cutList .qadd >> nth=0');
     await pg.waitForSelector('#addFoot:not(.hide)');
     assert.match(await text(pg, '#addFoot'), /1 added, 210 kcal \| Last: Stout/);
-    await award(pg);
+    assert.equal(await pg.locator('.cele').count(), 0, 'nothing stops them adding the next one');
     // another group; the meal picker and the footer are still there
     await pg.click('#cutGrps [data-i="1"]');
     assert.match(await text(pg, '#cutList'), /Red wine[\s\S]*1 medium glass · 175 ml[\s\S]*Sparkling wine/);
@@ -128,6 +128,7 @@ try {
     assert.match(await text(pg, '#cutList .frow >> nth=0'), /Stout[\s\S]*Had before/);
     await pg.click('#addFoot [data-act="close"]');
     await pg.waitForFunction(() => !document.querySelector('#addBody'));
+    await award(pg); // the card for a first food comes once they are done
     await pg.click('.tabs [data-tab="nutrition"]');
     assert.match(await text(pg, '#main'), /Stout/);
     await pg.context().close();

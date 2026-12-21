@@ -906,6 +906,7 @@ A.coRecipeKeep = ({ id }) => {
 A.coachSpace = () => {
   if (!hasCoach()) return A.cgJoin();
   while (sheets.length) closeSheet();
+  CG.slotsAt = 0; // a time the coach has just put up shows now, not when Overview's copy is a minute old
   openSheet(
     `${sh('Your coach: ' + CG.coach.coach_name)}<div class="sheet-b" id="csBody">${coachSpaceHtml()}</div>`,
     true,

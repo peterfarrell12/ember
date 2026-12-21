@@ -1553,6 +1553,7 @@ declare global {
   const finisherResult: typeof m100.finisherResult;
   const resultShort: typeof m100.resultShort;
   const sessionAt: typeof m100.sessionAt;
+  const nextAt: typeof m100.nextAt;
   const daysFor: typeof m100.daysFor;
   const trainDaysWords: typeof m100.trainDaysWords;
   const daysAsk: typeof m100.daysAsk;

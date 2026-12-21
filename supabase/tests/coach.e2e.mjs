@@ -597,11 +597,13 @@ try {
       await b.waitForSelector('[data-act="cgCheckin"]', { timeout: 20000 });
       await b.click('[data-act="cgCheckin"]');
       const form = await text(b, ".sheet >> nth=-1");
+      // nothing logged in the seven days before today, so no card of figures is drawn
+      assert.equal(await b.locator("#ck3Pull").count(), 0);
       assert.match(
         form,
-        /Ann's Friday check-in[\s\S]*Your week[\s\S]*Photos[\s\S]*Measurements[\s\S]*Pulled in for you[\s\S]*kcal a day[\s\S]*How was your week\?[\s\S]*What got in the way\?/i,
+        /Ann's Friday check-in[\s\S]*Your week[\s\S]*Photos[\s\S]*Measurements[\s\S]*How was your week\?[\s\S]*What got in the way\?/i,
       );
-      assert.match(form, /Coach Ann is sent the figures only from what you share with them/);
+      assert.match(form, /Only figures from what you share with Coach Ann are sent with your answers/);
       assert.doesNotMatch(
         form,
         /Weight \||Recovery today/,
@@ -3065,7 +3067,9 @@ try {
       await clear(f);
       await closeSheets(f);
       await clear(f);
-      await until("Today pointing at the Coach space", async () => /See what Coach Eve has set for you/.test(await text(f, "#main")));
+      // Getting started lists what the coach sent; with nothing sent yet, a strip points at the Coach space
+      await until("Today pointing at what the coach set", async () =>
+        /See what Coach Eve has set for you|first fortnight with Coach Eve[\s\S]*Getting started/.test(await text(f, "#main")));
     },
   );
   await step(

@@ -326,6 +326,8 @@ try {
 
     await step(tag + 'finished: the card and the record say what each finisher came to', async () => {
       await pg.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await pg.locator('#wkSure').count()) await pg.click('[data-act="wkFinishGo"]');
       await pg.waitForSelector('#wkBody', { state: 'detached' });
       await pg.waitForSelector('.cele');
       const t = await text(pg, '.cele');

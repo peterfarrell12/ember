@@ -254,7 +254,7 @@ export default [
       await b.waitForSelector('#hbPage .hb-grid');
       const pg = await text(b, '#hbPage');
       assert.match(pg, /Stretch for five minutes[\s\S]*From Coach Ann[\s\S]*Loosens you up for the day/);
-      assert.match(pg, /1 \| days in a row \| 1 \| best run/);
+      assert.match(pg, /1 \| day in a row \| 1 \| best run/);
       assert.equal(await b.locator('#hbPage .hb-grid .hg-c').count(), 35, 'five weeks as a grid');
       assert.equal(await b.locator('#hbPage .hb-grid .hg-c.on').count(), 1);
       assert.match(pg, /Only you see your notes\. They are not sent to your coach or to Ember AI\./);
@@ -276,7 +276,7 @@ export default [
       // ask the coach about it: the conversation opens with the habit attached
       await ctx.act(b, 'hbPage', { id: tick });
       await b.waitForSelector('#hbPage [data-act="askCoach"]');
-      assert.match(await b.innerText('#hbPage [data-act="askCoach"]'), /Ask Coach about this/);
+      assert.match(await b.innerText('#hbPage [data-act="askCoach"]'), /Ask Coach Ann about this/);
       await b.click('#hbPage [data-act="askCoach"]');
       await b.waitForSelector('#chT');
       assert.equal(await b.locator('#hbPage').count(), 0, 'the habit page stepped aside for the conversation');

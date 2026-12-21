@@ -1184,7 +1184,7 @@
   justify-content: space-between;
   gap: var(--s3);
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   /* three buttons do not fit one row: the way on takes a row of its own, above the other two */
   .ck3-f {
     flex-wrap: wrap;
