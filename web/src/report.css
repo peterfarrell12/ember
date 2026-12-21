@@ -1,0 +1,123 @@
+/* Saying something is wrong, and an Ember admin's list of it (08wr-report.js) */
+.rp-foot {
+  margin: var(--s5) 0 var(--s2);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rp-foot .link {
+  font-size: inherit;
+  padding: var(--s2) 0;
+}
+#fbSheet > div:empty {
+  display: none;
+}
+#fbSheet div.f,
+#rpAdmB div.f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rp-what summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: var(--s1) 0;
+}
+.rp-what ul {
+  margin: var(--s1) 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+.rp-what li + li {
+  margin-top: var(--s1);
+}
+.rp-add {
+  width: fit-content;
+  cursor: pointer;
+}
+#fbPic .tiny {
+  margin-top: var(--s2);
+}
+.rp-pic {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s3);
+}
+.rp-pic img {
+  max-width: 140px;
+  max-height: 180px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.rp-m {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#fbNew .rp-m:first-of-type {
+  border-top: 0;
+  padding: 0;
+}
+.rp-re {
+  margin-top: var(--s2);
+  padding-left: var(--s3);
+  border-left: 2px solid var(--ember);
+}
+.rp-c {
+  padding: 0;
+}
+.rp-h {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-h .between {
+  width: 100%;
+}
+.rp-b {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.rp-b.cut {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rp-d {
+  padding: 0 var(--s4) var(--s4);
+}
+.rp-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1) var(--s3);
+  margin: 0;
+}
+.rp-dl dt {
+  color: var(--muted);
+}
+.rp-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rp-shot img {
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.rp-bt {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

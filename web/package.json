@@ -58,6 +58,8 @@
     "test:sales": "vite build --logLevel error && node test/browser/sales.e2e.mjs && node test/browser/salesclose.e2e.mjs && node test/browser/salesround4.e2e.mjs && node test/browser/salesnext.e2e.mjs && node test/browser/salesone.e2e.mjs && node test/browser/salesin.e2e.mjs && node test/browser/salesbeyond.e2e.mjs && node test/browser/salesafter.e2e.mjs",
     "test:askai": "vite build --logLevel error && node test/browser/askai.e2e.mjs",
     "test:challenges": "vite build --logLevel error && node test/browser/challenges.e2e.mjs",
+    "test:report": "vite build --logLevel error && node test/browser/report.e2e.mjs",
+    "where": "node build/where.mjs",
     "test:ailimits": "vite build --logLevel error && node test/browser/ailimits.e2e.mjs",
     "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",

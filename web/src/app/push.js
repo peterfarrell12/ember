@@ -89,10 +89,13 @@ export const PUSH_OWN = [
 
 /**
  * What Ember tells its own admins (a row of ember_admins): Ember AI past 80% of a side's daily limit, once a day
- * a side. Never a person or a figure of anyone's.
+ * a side, and a problem someone reported. Never a person, their words or a figure of anyone's.
  * @type {PushKind[]}
  */
-export const PUSH_ADMIN = [{ k: 'aiwarn', t: 'Ember AI near its daily limit', sub: 'For Ember admins only' }];
+export const PUSH_ADMIN = [
+  { k: 'aiwarn', t: 'Ember AI near its daily limit', sub: 'For Ember admins only' },
+  { k: 'report', t: 'Someone reported a problem', sub: 'For Ember admins only' },
+];
 
 /** The words for each level. 'bell' is "in Ember only". */
 export const PUSH_LEVELS = { push: 'Push', bell: 'Bell only', off: 'Off' };
@@ -139,6 +142,7 @@ export function bellKind(key) {
       sl: 'lead',
       pay: 'pay',
       aiw: 'aiwarn',
+      rep: 'report',
       plan: 'plan',
     }[p] || ''
   );
@@ -165,6 +169,7 @@ export function pushRoute(url) {
     'former',
     'ech',
     'aiw',
+    'rep',
     'gc',
     'gm',
     'plan',

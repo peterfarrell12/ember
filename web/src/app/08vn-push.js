@@ -365,7 +365,8 @@ function pushGo(url) {
     byLink = l => clientList().find(c => ckLink(c) === l);
   // something for the coach opens the coach view; something from their own coach, their own
   const coachSide =
-    (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw');
+    (go === 'msg' && !!id) ||
+    (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw' && go !== 'rep');
   if (amCoach() && coachSide !== isCoach()) A.modeToggle();
   if (go === 'msg') {
     if (id && isCoach()) {
@@ -381,6 +382,7 @@ function pushGo(url) {
   if (go === 'ckdue') return void A.coachSpace();
   if (go === 'ech') return void ecGo(id);
   if (go === 'aiw') return void A.aiAdmin();
+  if (go === 'rep') return void A.rpAdmin();
   // a group chat: the coach's own group, or one they are a member of
   if (go === 'gc' && id) return void A.grOpen({ id });
   if (go === 'gm' && id) return void pushGroup(id);

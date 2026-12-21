@@ -6,13 +6,25 @@
 //  - anything in quotes in the message is removed, and so are numbers, because that is where a food
 //    name, a weight or a note could appear ("Cannot read 'porridge'" becomes "Cannot read '…'")
 //  - the stack keeps only function names, file names and line numbers, which are about the code
-// Nothing else is collected: no page contents, no stored data, no address beyond the screen's name.
+// Nothing else is collected: no page contents, no stored data, no address beyond the screen's name, and
+// the name of the button pressed just before it.
 
 /** @param {string} s */
 const dropData = s =>
   s
     .replace(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|“[^”\n]*”/g, m => m[0] + '…' + (m[0] === '“' ? '”' : m[0]))
     .replace(/\d+(?:[.,]\d+)*/g, '#');
+
+/**
+ * Not a fault in the code: no connection, or something the person called off themselves (a share sheet put away, a
+ * microphone not allowed, a request stopped).
+ * @param {any} err
+ */
+export const isOffline = err =>
+  /failed to fetch|networkerror|load failed|network request failed|connection was lost|internet connection/i.test(
+    String((err && err.message) || ''),
+  );
+const CALLED_OFF = new Set(['AbortError', 'NotAllowedError']);
 
 /**
  * Reduce an error to what is safe and useful to send.
@@ -22,6 +34,7 @@ const dropData = s =>
 export function describeError(err) {
   // the app signals expected failures (no connection, limit reached) with plain { code } objects: not faults
   if (!err || typeof err !== 'object' || !(err instanceof Error || typeof err.stack === 'string')) return null;
+  if (isOffline(err) || CALLED_OFF.has(err.name)) return null;
   const name = String(err.name || 'Error').slice(0, 60);
   const message = dropData(String(err.message || '')).slice(0, 300);
   const stack = String(err.stack || '')
@@ -43,14 +56,22 @@ export function describeError(err) {
 }
 
 /**
- * Report unexpected errors. At most five per visit, and the same error only once.
- * @param {{ send: (row: object) => Promise<any>, version: string, screen: () => string }} opts
+ * Report unexpected errors. At most five per visit, and the same error only once. `act` names the button pressed just
+ * before it, from the code and never with what was on it; `onFault` hears of every fault, sent or not.
+ * @param {{ send: (row: object) => Promise<any>, version: string, screen: () => string, act?: () => string,
+ *   onFault?: (d: { name: string, message: string, stack: string }) => void }} opts
  */
-export function reportErrors({ send, version, screen }) {
+export function reportErrors({ send, version, screen, act, onFault }) {
   const seen = new Set();
   const report = err => {
     const d = describeError(err);
-    if (!d || seen.size >= 5) return;
+    if (!d) return;
+    try {
+      if (onFault) onFault(d);
+    } catch (e) {
+      // telling the person must never cause a second error
+    }
+    if (seen.size >= 5) return;
     const key = d.name + d.message + d.stack.split('\n')[0];
     if (seen.has(key)) return;
     seen.add(key);
@@ -60,6 +81,7 @@ export function reportErrors({ send, version, screen }) {
           ...d,
           version: version.slice(0, 40),
           screen: String(screen() || '').slice(0, 40),
+          act: String((act && act()) || '').slice(0, 40),
           agent: navigator.userAgent.slice(0, 300),
         }),
       )

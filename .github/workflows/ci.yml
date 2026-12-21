@@ -52,6 +52,7 @@ jobs:
           npm run test:switch
           npm run test:library
           npm run test:notify
+          npm run test:report
           npm run test:mail
           npm run test:casts
           npm run test:widgets
@@ -109,6 +110,9 @@ jobs:
       - name: An emailed invitation (who may claim a send, and how often)
         working-directory: supabase
         run: npm run test:invite
+      - name: Problem reports (who sends, reads and answers, what is kept, faults put together, fixed and back)
+        working-directory: supabase
+        run: npm run test:reports
       - name: Push notifications (devices, settings, quiet hours, what each happening queues, nothing twice)
         working-directory: supabase
         run: npm run test:push

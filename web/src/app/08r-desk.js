@@ -1034,6 +1034,7 @@ const CK_DO = [
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
   ['askOpen', 'Ask Ember AI', 'spark'],
+  ['feedback', 'Report a problem or an idea to Ember', 'flag'],
   ['memOpen', 'What Ember AI knows about you', 'spark'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
@@ -1096,6 +1097,7 @@ function ckFind(q) {
       if (
         (act !== 'bell' || guided()) &&
         (act !== 'askOpen' || (guided() && askOn() && AI.sample)) &&
+        (act !== 'feedback' || feedbackOn()) &&
         (act !== 'memOpen' || (guided() && memOn())) &&
         (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&

@@ -303,6 +303,7 @@ const ME_DO = [
   ['openTargets', 'Your targets', 'target'],
   ['myTrainKcal', 'Calories on training days', 'dumbbell'],
   ['openConnections', 'Connections', 'link'],
+  ['feedback', 'Report a problem or an idea to Ember', 'flag'],
 ];
 function ckFindMe(q) {
   const s = q.trim().toLowerCase(),
@@ -327,7 +328,8 @@ function ckFindMe(q) {
   for (const [tab, l, icon] of ME_GO)
     if (!s || l.toLowerCase().includes(s)) out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
   for (const [act, l, icon] of ME_DO)
-    if ((!s || l.toLowerCase().includes(s)) && A[act]) out.push({ icon, t: l, s: 'Do', act, d: {} });
+    if ((!s || l.toLowerCase().includes(s)) && A[act] && (act !== 'feedback' || feedbackOn()))
+      out.push({ icon, t: l, s: 'Do', act, d: {} });
   return out.slice(0, 16);
 }
 A.addFind = ({ q }) => {
