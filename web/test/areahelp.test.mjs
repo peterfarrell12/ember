@@ -20,6 +20,8 @@ import {
   aiLinks,
   teamSetup,
   teamLinks,
+  communitySetup,
+  communityLinks,
   setupCount,
   setupLine,
 } from '../src/app/areahelp.js';
@@ -239,4 +241,23 @@ test('Team: start one, then invite; before there is a team every row goes to the
   assert.ok(!('data' in on.find(r => r.k === 'coach')));
   assert.ok(setupCount(on).all);
   assert.equal(Object.fromEntries(on.map(r => [r.k, r.done])).sales, false);
+});
+
+test('Community: three rows get it working, each ticks from what is saved, and every action exists', () => {
+  const none = communitySetup({});
+  assert.ok(none.every(r => !r.done));
+  assert.deepEqual(setupCount(none), { done: 0, n: 3, all: false });
+  const all = communitySetup({ chats: 1, joined: 1, pinned: 1, journeys: 1, everyone: 1, rhythm: 1 });
+  assert.ok(all.every(r => r.done));
+  // asking clients in is not done by a chat with nobody in it
+  assert.equal(communitySetup({ chats: 2 }).find(r => r.k === 'people').done, false);
+  assert.ok(AREA_HELP.community.ready);
+  const src = fs
+    .readdirSync(new URL('../src/app', import.meta.url))
+    .filter(f => f.endsWith('.js'))
+    .map(f => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8'))
+    .join('\n');
+  for (const r of none) assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+  assert.ok(!communityLinks({}).some(l => l.k === 'casts'));
+  assert.ok(communityLinks({ casts: true }).some(l => l.k === 'casts'));
 });

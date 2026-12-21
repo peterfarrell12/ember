@@ -72,10 +72,10 @@ export const AREA_HELP = {
   community: {
     n: 'Community',
     tab: 'community',
-    s: 'Bring clients together: group chats, and journeys where keeping their habits takes everyone further along a route. Nobody is ranked.',
-    flow: ['A group', 'They keep habits', 'They travel together'],
-    ch: '',
-    ready: false,
+    s: 'Bring clients together: group chats they join by choice under a name they pick, and journeys where keeping their habits takes everyone further along a route. The Overview says who is waiting on you. Nobody is ranked, and nothing in a group goes to Ember AI.',
+    flow: ['A group chat', 'They join by choice', 'You welcome and answer', 'A journey together'],
+    ch: 'co-community',
+    ready: true,
   },
   team: {
     n: 'Team',
@@ -683,6 +683,87 @@ export const teamLinks = () => [
   { k: 'sales', t: 'Sales', s: 'Setters and closers see the leads that are theirs.', tab: 'biz' },
   { k: 'clients', t: 'Clients', s: 'Add a client for one of your coaches.', tab: 'clients' },
 ];
+
+/**
+ * What Community needs, read from the home's own answer (community_home, or the sample worked out on the device).
+ * @param {{ chats?: number, joined?: number, pinned?: number, journeys?: number, everyone?: number, rhythm?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function communitySetup(f) {
+  const n = (/** @type {number | undefined} */ x) => x || 0;
+  return [
+    {
+      k: 'chat',
+      part: 'work',
+      t: 'A group chat',
+      s: 'A conversation for a set of your clients: a programme, a month, or everyone.',
+      done: n(f.chats) > 0,
+      go: 'Start one',
+      act: 'grNew',
+    },
+    {
+      k: 'people',
+      part: 'work',
+      t: 'Clients asked in',
+      s: 'Each client says yes first and picks the name the others see. A chat for everyone asks new clients by itself.',
+      done: n(f.joined) > 0,
+      go: 'Ask clients',
+      act: 'cmhAsk',
+    },
+    {
+      k: 'pin',
+      part: 'work',
+      t: 'A pinned welcome',
+      s: 'What the chat is for and how it works, at the top for everyone who joins.',
+      done: n(f.pinned) > 0,
+      go: 'Write it',
+      act: 'cmhPin',
+    },
+    {
+      k: 'rhythm',
+      part: 'yours',
+      t: 'A weekly post',
+      s: 'Your own words, posted by itself on a day and time each week: a Monday question, a Friday photo. Nothing is written for you.',
+      done: n(f.rhythm) > 0,
+      go: 'Set one',
+      act: 'cmhRhythm',
+    },
+    {
+      k: 'journey',
+      part: 'yours',
+      t: 'A journey together',
+      s: 'Keeping their habits takes everyone along a route to a finish anyone can reach. Nobody is ranked.',
+      done: n(f.journeys) > 0,
+      go: 'Start one',
+      act: 'jrNew',
+    },
+    {
+      k: 'everyone',
+      part: 'yours',
+      t: 'A chat every client is asked to',
+      s: 'New clients are asked as they join you, so nobody has to be added by hand.',
+      done: n(f.everyone) > 0,
+      go: 'Set it',
+      act: 'grNew',
+    },
+  ];
+}
+
+/**
+ * What Community connects to, each a door to that area.
+ * @param {{ casts?: boolean }} f
+ * @returns {SetupLink[]}
+ */
+export function communityLinks(f) {
+  return [
+    { k: 'clients', t: 'Clients', s: 'Who can be asked into a group: the clients you coach.', tab: 'clients' },
+    { k: 'habits', t: 'Habits', s: 'A journey counts the habits you set, done on their own days.', tab: 'hbs' },
+    ...(f && f.casts
+      ? [{ k: 'casts', t: 'Broadcasts', s: 'One message to many, each read on their own.', tab: 'casts' }]
+      : []),
+    { k: 'library', t: 'Library', s: 'Guides and files you can share into a chat.', tab: 'library' },
+  ];
+}
 
 /**
  * How far an area's setup has got: only "Get it working" counts, since the rest is optional.

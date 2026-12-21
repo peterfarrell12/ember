@@ -18,6 +18,8 @@ function ahCanSet(/** @type {string} */ a) {
   if (a === 'money') return coach && areaOn('money') && trmServer();
   if (a === 'ai') return coach && areaOn('ai');
   if (a === 'team') return coach && teamOn() && TM.mine !== undefined && (!TM.mine || tmOwner());
+  if (a === 'community')
+    return !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode()) && areaOn('community');
   return false;
 }
 /* what each area has saved, gathered for its rows */
@@ -114,6 +116,7 @@ function ahRows(/** @type {string} */ a) {
   if (a === 'money') return moneySetup(ahMoneyFacts());
   if (a === 'ai') return aiSetup(ahAiFacts());
   if (a === 'team') return teamSetup(ahTeamFacts());
+  if (a === 'community') return communitySetup(cmhFacts());
   return [];
 }
 function ahLinks(/** @type {string} */ a) {
@@ -124,6 +127,7 @@ function ahLinks(/** @type {string} */ a) {
   if (a === 'money') return moneyLinks();
   if (a === 'ai') return aiLinks();
   if (a === 'team') return teamLinks();
+  if (a === 'community') return communityLinks({ casts: coachingOn() });
   return [];
 }
 /** the area's chapter, if this person can take it */

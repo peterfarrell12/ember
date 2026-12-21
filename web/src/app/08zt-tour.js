@@ -232,6 +232,12 @@ const TOUR_GO = {
     closeAll();
     if (S.tab !== 'team') A.tab({ tab: 'team' });
   },
+  // Community's Overview: on the samples while the chapter runs (cmhData reads TU.ch)
+  'co.cmy': () => {
+    closeAll();
+    ckClose();
+    if (S.tab !== 'community') A.tab({ tab: 'community' });
+  },
   'co.add': () => {
     tuHome();
     A.coAdd();

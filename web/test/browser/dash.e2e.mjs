@@ -134,6 +134,7 @@ try {
         'Programmes',
         'Nutrition',
         'Vault',
+        'Overview',
         'Group chats',
         'Challenges',
         'Automations',
@@ -534,10 +535,16 @@ try {
 
   await step('a dashed card says why Ember suggests its colour, and so does the sheet', async () => {
     const niamh = cardOf('Niamh K.');
-    assert.match(await niamh.getAttribute('title'), /^Ember's suggestion, until you set it: .*(check-in missed|no check-in for)/);
+    assert.match(
+      await niamh.getAttribute('title'),
+      /^Ember's suggestion, until you set it: .*(check-in missed|no check-in for)/,
+    );
     await niamh.locator('[data-act="cmLight"]').click();
     await pg.waitForSelector('#cmWhy');
-    assert.match(await pg.innerText('#cmWhy'), /Ember suggests Book a call, because[\s\S]*(A check-in missed|No check-in for)/);
+    assert.match(
+      await pg.innerText('#cmWhy'),
+      /Ember suggests Book a call, because[\s\S]*(A check-in missed|No check-in for)/,
+    );
     await pg.keyboard.press('Escape');
     await pg.waitForSelector('#cmLightB', { state: 'detached' });
   });

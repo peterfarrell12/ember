@@ -430,7 +430,8 @@ function cmMore() {
   )}${grid(
     'community',
     'Community',
-    `${areaOn('community') ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.community"') + tile('tab', 'trophy', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
+    `${areaOn('community') ? tile('tab', 'grid', 'Overview', 'data-tab="community" data-tour="nav.cmyhome"', cmhCount()) + tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.community"') + tile('tab', 'trophy', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
+    cmhCount(),
   )}${grid(
     'business',
     'Business',

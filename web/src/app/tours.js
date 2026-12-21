@@ -740,6 +740,61 @@ export const TOURS = {
       ],
     },
     {
+      /* Community's Overview, on the sample chat and journey: while this chapter runs the Overview counts the samples
+         even for a coach with groups of their own (cmhData), so no member's chosen name is on the screen under a
+         card. No step presses anything. */
+      id: 'co-community',
+      v: 1,
+      t: 'Your community',
+      s: 'Group chats and journeys, and who in them is waiting on you.',
+      mins: 1,
+      needs: 'samples',
+      steps: [
+        {
+          at: 'cmy.home',
+          go: 'co.cmy',
+          t: 'Community in one place',
+          s: 'The Overview first, then your group chats and your challenges. What you are looking at is a sample chat and journey of your Sample clients: invented, and never sent.',
+        },
+        {
+          at: 'cmy.needs',
+          go: 'co.cmy',
+          t: 'Needs you',
+          s: 'A question unanswered after three hours, someone new to welcome, a report, travellers gone quiet. Welcome and Reply open the chat with the words started; you press Send.',
+        },
+        {
+          at: 'cmy.week',
+          go: 'co.cmy',
+          t: 'This week',
+          s: 'Four counts: who is in your chats, who wrote or reacted, your own posts and who is on a journey now. Counted from what people did, never from what they shared with you alone.',
+        },
+        {
+          at: 'cmy.groups',
+          go: 'co.cmy',
+          t: 'Your groups',
+          s: 'A line a chat and a journey, counted by Ember: how many took part and when you last posted. Tap one to open it.',
+        },
+        {
+          at: 'cmy.chats',
+          go: 'co.cmy',
+          t: 'Group chats',
+          s: 'Each client says yes first and picks the name the others see. Everyone writes, or only you write and they react. You can remove anything.',
+        },
+        {
+          at: 'cmy.journeys',
+          go: 'co.cmy',
+          t: 'Challenges',
+          s: 'A route your clients travel by keeping the habits you set, to a finish everyone can reach. Nobody is ranked.',
+        },
+        {
+          at: 'area.setup',
+          go: 'co.cmy',
+          t: 'Set up, always here',
+          s: 'A chat, clients asked in and a pinned welcome get it working, each ticked once it is saved. How this works beside it brings this tour back.',
+        },
+      ],
+    },
+    {
       id: 'co-first',
       v: 2,
       t: 'Your first real client',
@@ -914,6 +969,7 @@ export const TOUR_LEFT_OUT = {
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.team': 'The Team chapter opens the page by its own move, and the page names itself',
+    'nav.cmyhome': "Community's own chapter, Your community, opens the Overview by its move and lights the page itself",
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
     'nav.journeys':
       'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
