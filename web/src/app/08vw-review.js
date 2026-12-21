@@ -132,6 +132,7 @@ const rvwTargets = (c, D) => (c.kind === 'sample' ? D.t : D.rec.t || D.t) || {};
 function rvwWeekData(c, D, days) {
   const plan = calPlanDays(c, D),
     since = c.since || D.rec.since || '',
+    joined = attnSince(c),
     t = rvwTargets(c, D);
   return {
     t: { k: t.k || 0, p: t.p || 0, st: rvwStepGoal(c, D) },
@@ -150,6 +151,8 @@ function rvwWeekData(c, D, days) {
         done: sess.length,
         name: sess.length ? sess[0].n || 'Session' : '',
         past: d < today(),
+        // before they joined there was nothing to log: such a day is left out of what stands out
+        before: !!joined && d < joined && !h.n && !sess.length,
       };
     }),
   };
