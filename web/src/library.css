@@ -146,12 +146,95 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: var(--s3);
   text-align: left;
 }
-.lbx-rb b {
+.lbx-nm {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.lbx-rt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lbx-rt b {
   display: block;
+}
+.lbx-rm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: 2px;
+}
+.lbx-rm:empty {
+  display: none;
+}
+.lbx-nm .pill {
+  margin: 3px var(--s1) 0 0;
+}
+/* choosing several to assign together (08vs-several.js) */
+.lbm-l {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  min-height: 32px;
+}
+#lbBody > .lbm-l,
+.pf-main > .lbm-l,
+#pkgList > .lbm-l,
+#ktList > .lbm-l,
+#lbFound > .lbm-l {
+  margin-bottom: var(--s2);
+}
+#lbBody > .lbm-l.on {
+  margin-top: var(--s2);
+}
+.lbm-l.on {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 8%);
+}
+.lbm-l .btn {
+  width: auto;
+}
+.lbm-t {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.lbx-tab .lbm-th,
+.lbx-tab td.lbm-th:first-child {
+  width: 48px;
+  max-width: 48px;
+  padding-right: 0;
+}
+.lbm-what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+}
+.lbm-what .between {
+  gap: var(--s3);
+}
+.lbm-what .muted {
+  flex: none;
 }
 .lbx-rs {
   display: -webkit-box;
@@ -824,4 +907,43 @@ th:has(> .sr) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* the conversation at the top of a phase and of a form (08vu-phasetalk.js, 08vu-formtalk.js) */
+.pk-talk {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.pk-talk .mp-talk,
+#feTalk .mp-talk {
+  margin: 0;
+}
+.pk-chip.pt-chg {
+  background-color: var(--gold-soft);
+  color: var(--ink);
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+/* someone who cannot be given any of what was chosen */
+#lbmWho .lb-gc:disabled {
+  opacity: 0.55;
+}
+/* room between what sits on a shelf: the box, the filters, the list, the note under it */
+.pt-ask + #lbBody,
+.pt-ask + #pkgList,
+.pt-ask + #ktList,
+.pt-ask + .chips,
+.pt-ask + .lbm-l,
+.pt-ask + #libList,
+.chips + .lbm-l,
+.lbx-chips + #ktList,
+.lbx-chips + #libList,
+.lbm-l + #libList,
+#pkgList + *,
+#libList + * {
+  margin-top: var(--s3);
+}
+#lbmList + p,
+.lbm-what + label {
+  margin-top: var(--s2);
 }

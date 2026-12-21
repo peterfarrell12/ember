@@ -8448,41 +8448,7 @@ section[id^='nu'] > .between,
 .kt-two > .stack {
   min-width: 0;
 }
-/* recipes as rows (a phone), and plans as rows everywhere */
-.kt-rows {
-  display: flex;
-  flex-direction: column;
-}
-.kt-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  text-align: left;
-  width: 100%;
-  border-top: 1px solid var(--line);
-  min-width: 0;
-}
-.kt-row:first-child {
-  border-top: 0;
-}
-.kt-row > .ic {
-  flex: none;
-  color: var(--muted);
-  width: 16px;
-  height: 16px;
-}
-.kt-rc {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-.kt-rc b {
-  overflow-wrap: anywhere;
-  line-height: 1.25;
-}
+/* a recipe's picture on its row */
 .kt-pic.th {
   width: 44px;
   height: 44px;
@@ -8505,13 +8471,10 @@ section[id^='nu'] > .between,
   flex: 1 1 150px;
   max-width: 240px;
 }
-table.ctab.kt-tab th.num,
-table.ctab.kt-tab td.num {
+#ktTable th.num,
+#ktTable td.num {
   text-align: right;
   white-space: nowrap;
-}
-table.ctab.kt-tab td:first-child {
-  max-width: 420px;
 }
 #ktPg {
   background: var(--surface);
@@ -8534,11 +8497,6 @@ table.ctab.kt-tab td:first-child {
   body.cow .pg-kt .kt-two.one,
   body.cow #ktPg .kt-two.one {
     max-width: 560px;
-  }
-  body.cow .pg-kt .kt-rows {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
   }
   #ktPg {
     padding: 22px 24px;
@@ -10700,44 +10658,6 @@ video.vid {
 .pk-sw-up .ic {
   width: 15px;
   height: 15px;
-}
-/* the gallery */
-.pk-gal {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-}
-.pk-card {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  overflow: hidden;
-  padding: 0;
-}
-.pk-card .pk-cv {
-  border-radius: 0;
-  min-height: 110px;
-}
-.pk-card-b {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px 14px;
-  min-width: 0;
-}
-.pk-card-a {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.pk-card:hover {
-  border-color: var(--muted);
 }
 .pk-empty .pk-cv {
   max-width: 320px;

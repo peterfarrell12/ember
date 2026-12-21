@@ -126,6 +126,38 @@ const standIn = () => {
           skipped: [],
         };
       }
+      if (/^You are Ember AI, helping a fitness and nutrition coach build a phase/.test(p)) {
+        keep();
+        await new Promise(r => setTimeout(r, 120));
+        if (/confuse me/.test(p)) return { q: 'How many weeks should it run?' };
+        const now = /^\{"title":.*"steps":\[.*\]\}$/m.exec(p.replace(/^[^{\n]*(?=\{"title":)/gm, ''));
+        if (now && /asks now: A weigh-in/.test(p)) {
+          const was = JSON.parse(now[0]);
+          return {
+            say: 'A weigh-in every Monday, and the habit is gone.',
+            title: was.title,
+            steps: was.steps
+              .filter(s => s.k !== 'habit')
+              .map(s => ({ n: s.n, on: s.on }))
+              .concat([{ k: 'stat', w: 1, on: [1, 8] }]),
+          };
+        }
+        return {
+          say: 'Two weeks to settle in.',
+          title: 'Settle in',
+          about: 'Two calm weeks. You are guaranteed to lose 5 kg.',
+          stages: [{ week: 1, name: 'Start' }],
+          steps: [
+            { k: 'lesson', on: [1], t: 'Plan your week', words: 'Pick two dinners.', key: 'Plan', q: 'Which two?' },
+            { k: 'habit', on: [1], t: 'Drink 2 litres of water', why: 'It is easy to forget.', days: 14 },
+            { k: 'message', on: [7], t: 'How did the first week feel?' },
+          ],
+        };
+      }
+      if (/write a form their clients fill in/.test(p)) {
+        keep();
+        return { title: 'Mood check', qs: [{ t: 'How is your mood?', k: 'scale5' }] };
+      }
       if (/^You help a fitness and nutrition coach write a short guide/.test(p)) {
         keep();
         return {
@@ -232,7 +264,7 @@ try {
   await step('the Library box names meal plans, recipes and guides, and takes a file', async () => {
     await libTab(pg);
     await pg.waitForSelector('#ptAsk');
-    assert.match(await text(pg, '#ptAsk'), /A programme, a workout, a meal plan, a recipe or a guide/);
+    assert.match(await text(pg, '#ptAsk'), /A programme, a workout, a meal plan, a recipe, a guide, a phase or a form/);
     assert.equal(await pg.locator('#laUpB').count(), 1);
     await shot(pg, 'box-everything');
   });
@@ -312,6 +344,63 @@ try {
     assert.doesNotMatch(await pg.innerText('#liAud'), /Everyone/);
     await shot(pg, 'guide-drafted');
     await closeAllSheets(pg);
+  });
+
+  await step('a phase opens the editor laid out by day, unsaved, with what it was worked from said', async () => {
+    await shelf(pg, 'pkgs');
+    await pg.waitForSelector('#ptAsk[data-kind="pkg"]');
+    await ask(pg, 'Two weeks for someone new');
+    await pg.waitForSelector('#pkTalkLast');
+    assert.equal(await pg.inputValue('#pkT'), 'Settle in');
+    assert.match(await text(pg, '#pkTalkLast'), /Two weeks to settle in/);
+    assert.equal(await pg.locator('#pkB .pk-chip').count(), 3);
+    assert.match(await text(pg, '#pkFoot'), /Drafted by Ember AI · not saved[\s\S]*Save the phase/);
+    assert.doesNotMatch(await pg.evaluate(() => document.querySelector('#pkB').innerHTML), /guaranteed/);
+    const p = (await prompts(pg)).at(-1);
+    assert.match(p, /Two weeks for someone new$/);
+    await shot(pg, 'phase-drafted');
+  });
+
+  await step('a change by talking is made on the board, listed from what changed, marked, and undone', async () => {
+    await pg.fill('#pkTalkIn', 'A weigh-in every Monday and drop the water habit');
+    await pg.press('#pkTalkIn', 'Enter');
+    await pg.waitForFunction(() => /habit is gone/.test((document.querySelector('#pkTalkLast') || {}).textContent));
+    const last = await text(pg, '#pkTalkLast');
+    assert.match(last, /Added Body stat: Weigh-in[\s\S]*Took off Habit: Drink 2 litres of water/i);
+    assert.equal(await pg.locator('#pkB .pk-chip').count(), 4);
+    assert.equal(await pg.locator('#pkB .pk-chip.pt-chg').count(), 2);
+    await shot(pg, 'phase-changed');
+    await pg.click('[data-act="pkTalkUndo"]');
+    assert.equal(await pg.locator('#pkB .pk-chip').count(), 3);
+    assert.equal(await pg.locator('#pkB .pt-chg').count(), 0);
+    assert.match(await text(pg, '#pkTalkLast'), /Undone/);
+  });
+
+  await step('Ember AI can ask one thing back, and nothing changes', async () => {
+    await pg.fill('#pkTalkIn', 'confuse me');
+    await pg.press('#pkTalkIn', 'Enter');
+    await pg.waitForFunction(() => /How many weeks/.test((document.querySelector('#pkTalkLast') || {}).textContent));
+    assert.equal(await pg.locator('#pkB .pk-chip').count(), 3);
+    await closeAllSheets(pg);
+  });
+
+  await step('a form asked for in the Library opens drafted on the Forms page', async () => {
+    await libTab(pg);
+    await ask(pg, 'A daily check-in on mood');
+    await pg.waitForSelector('#fdStrip');
+    assert.equal(await pg.inputValue('#feTitle'), 'Mood check');
+    assert.match((await prompts(pg)).at(-1), /daily check-in/);
+    await shot(pg, 'form-drafted');
+    await pg.click('[data-act="fmBack"]');
+    await pg.click('[data-act="fmLeave"]');
+  });
+
+  await step('a health screening is never drafted: it opens Ember’s own to read', async () => {
+    const n = (await prompts(pg)).length;
+    await libTab(pg);
+    await ask(pg, 'A health screening form');
+    await pg.waitForSelector('.toast');
+    assert.equal((await prompts(pg)).length, n);
   });
 
   await step('a habit asked for in the box goes to the Habits page', async () => {

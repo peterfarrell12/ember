@@ -28,8 +28,10 @@ const SIZES = ["none", "few", "some", "many"],
     "other",
     "none",
   ];
+// the most questions in a form drafted at set-up: short enough to read through on the day
+const SETUP_FORM_MAX = 20;
 // words that would make a promise or a medical claim on the coach's behalf: a lesson or caption holding one is dropped
-const CLAIMS =
+export const CLAIMS =
   /\b(guarantee[ds]?|cure[sd]?|diagnos\w*|prescri\w*|lose \d+ ?(kg|lbs?|pounds|stone) in|detox|miracle|clinically proven)\b/i;
 
 /**
@@ -66,8 +68,8 @@ export function coachSetupCheck(raw) {
       ck = { wd, tm };
   }
   // the forms pass the same check as any form Ember AI drafts; a screening is never among them
-  const consult = raw.consult ? formDraftCheck(raw.consult) : null,
-    checkin = raw.checkin ? formDraftCheck(raw.checkin) : null;
+  const consult = raw.consult ? formDraftCheck(raw.consult, SETUP_FORM_MAX) : null,
+    checkin = raw.checkin ? formDraftCheck(raw.checkin, SETUP_FORM_MAX) : null;
   let pkg = null;
   if (raw.pkg && typeof raw.pkg === "object") {
     const lessons = (Array.isArray(raw.pkg.lessons) ? raw.pkg.lessons : [])
@@ -137,8 +139,9 @@ What stood in the way: the Sales report counts the objections you ticked on call
 Referred by a client: on a lead whose source is A client, Details lets you say which client. Only you see it; that client's Notes tab says how many people they sent.
 Setters and closers: add them from Team with the Setter or Closer role. They see only the leads that are theirs and no amounts unless you switch that on under Stages and settings. They never see your clients.
 Ember AI in Sales: on a lead's page, "Draft a reply with Ember AI" drafts up to three replies and "Sum it up" reads a long timeline. Nothing is sent: you copy what you want. Phone numbers, emails and last names are taken out before anything goes to Ember AI. On a call's screen, "Notes from a transcript" drafts notes from the words of a call you recorded elsewhere and paste in: tick that the person agreed to the recording first. The transcript is read once and not kept, and Ember records nothing itself.
-Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before.
-Habits: set from the habit library or your own words. Clients tick them on Today; you see how many days in a row and how many this week, not which days.
+Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before. Describe one in the box at the top of Phases and Ember AI drafts it from your own lessons, workouts and forms; ask it for changes, or change it by hand.
+Assigning several things at once: in the Library press Choose several, tick what you want on any shelf, press Assign and choose who and the first day.
+Habits: set from the habit library or your own words. Clients tick them on Today; you see which days they did the habits you set, and how many in a row. Their own habits and notes stay with them.
 Programmes: Library, Training. Describe one in the box at the top and Ember AI drafts it in the builder, where you can keep asking it for changes (each is marked Changed and can be undone) or change it by hand; or build one in a minute by choosing days and body parts, or read one from a PDF or photos of another app's printout.
 Moving from another app: Clients, Moving to Ember. Export your client list and programmes from the other app as files and drop them in; Ember lists everything for you to tick before anyone is added. Ember never asks for your password to another app. A client's own history comes through the client.
 Calls: put up open times under Settings, Times for calls. Clients book them in their Coach space; nobody sees who else booked.

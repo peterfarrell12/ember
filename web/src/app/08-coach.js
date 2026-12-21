@@ -892,7 +892,8 @@ function rehabForClient(plan) {
   };
 }
 /* Assign a program or rehab plan to one client, whatever kind of client they are. */
-async function assignItem(cid, what, id, start) {
+/* true once it has gone; quiet when several things go together and one line at the end says so (08vs-several.js) */
+async function assignItem(cid, what, id, start, quiet) {
   const c = getClient(cid);
   if (!c) return;
   // the first day chosen in the programme sheet (08vr-schedule.js): later than today, or none
@@ -925,7 +926,7 @@ async function assignItem(cid, what, id, start) {
         prog ? { p: progForClient(prog, recOf(cid).show), ...(on ? { on } : {}) } : { plan: rehabForClient(plan) },
       ))
     )
-      return;
+      return false;
     if (prog) {
       recOf(cid).progId = id;
       if (on) recOf(cid).progOn = on;
@@ -953,7 +954,8 @@ async function assignItem(cid, what, id, start) {
       .slice(0, 12);
     saveCO();
   }
-  toast(name + ' assigned to ' + c.name + (on ? ', from ' + midDate(on) : ''));
+  if (!quiet) toast(name + ' assigned to ' + c.name + (on ? ', from ' + midDate(on) : ''));
+  return true;
 }
 let CA = null;
 A.coPick = ({ what }) => {

@@ -373,7 +373,7 @@ export const TOURS = {
     },
     {
       id: 'co-library',
-      v: 2,
+      v: 3,
       t: 'Your Library',
       s: 'Make something once, with Ember AI or by hand, and give it to anyone.',
       mins: 1,
@@ -399,7 +399,7 @@ export const TOURS = {
           at: 'lib.ask',
           go: 'co.library',
           t: 'Say what you want',
-          s: 'Describe a programme or a workout in your own words. Ember AI drafts it in the builder, and you change it by talking or by hand.',
+          s: 'Describe a programme, a meal plan, a phase or a form in your own words. Ember AI drafts it, and you change it by talking or by hand.',
         },
         {
           at: 'lib.new',
@@ -417,13 +417,13 @@ export const TOURS = {
           at: 'lib.shelves',
           go: 'co.library',
           t: 'Shelves',
-          s: 'Each kind on its own shelf, with who has each thing. Assign gives it to a client, and nothing reaches anyone until you do.',
+          s: 'Each kind on its own shelf, with who has each thing. Assign gives it to a client, and Choose several gives a few things at once. Nothing reaches anyone until you do.',
         },
       ],
     },
     {
       id: 'co-forms',
-      v: 1,
+      v: 2,
       t: 'Forms and habits',
       s: 'The questions you ask clients, and the habits you build with them.',
       mins: 2,
@@ -442,6 +442,12 @@ export const TOURS = {
           go: 'co.forms',
           t: 'Your questions',
           s: 'Your consultation and weekly check-in, and any other form. A check-in can send itself on your day and time, and remind once if it is not in.',
+        },
+        {
+          at: 'forms.ask',
+          go: 'co.forms',
+          t: 'Or say what to ask',
+          s: 'Describe a form, or open one and ask for a change. Ember AI drafts the questions, what changed is marked, and nothing is kept until you save it.',
         },
         {
           at: 'forms.start',
