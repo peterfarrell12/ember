@@ -25,6 +25,7 @@ import {
   monthReviewCheck,
   callContentCheck,
 } from "./agents.js";
+import { renewalDraftCheck } from "./renewal-draft.js";
 
 /** The numbers a read may use, sent again by the app as "1,2,3" for the check. */
 const numsOf = (v) =>
@@ -1189,6 +1190,23 @@ Reply with only JSON: {"reasons": [up to four sentences], "ask": one question}
 The figures: ${v.figs}
 What moved most: ${v.moved}
 The coach's targets: ${v.targets || "none set"}
+Every number you may use: ${v.nums}`,
+  },
+  // A message about a client's renewal, on the coach's press (Money wave C). Never an amount: the coach adds that.
+  renewal_draft: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    kind: "draft",
+    check: (r, v) => renewalDraftCheck(r, numsOf(v)),
+    vars: ["name", "weeks", "ends", "week", "nums"],
+    optional: ["goal", "tone"],
+    build: (v) =>
+      `You help a fitness coach write to a client whose coaching term ${v.ends}. Draft the coach's message opening a conversation about carrying on: three to five sentences, warm and direct, in the coach's voice, first person. Name one real thing from what the client shares below, ask how they feel it has gone, and ask whether they would like to keep going. Address them by first name.
+Rules: never mention money, a price, a fee, a payment, a discount or an offer; the coach adds anything like that themselves. Use only the numbers below and never work one out. Promise no result and make no health or medical claim. No pressure, no deadline, no emoji, no markdown.${v.tone ? " " + v.tone : ""}
+Reply with only JSON: {"text": the message}
+Client: ${v.name}. Coached for ${v.weeks} weeks. Their goal: ${v.goal || "not given"}.
+What they share, over the last seven days: ${v.week}
 Every number you may use: ${v.nums}`,
   },
   month_review: {

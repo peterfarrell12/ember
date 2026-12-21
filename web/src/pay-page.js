@@ -77,7 +77,7 @@ function show(r, waiting) {
         el(
           'p',
           'paynote',
-          `This is taken ${r.every === 'week' ? 'every week' : 'every month'} until it is stopped. You can stop it at any time: in Ember under You, Payments if you use Ember, or by asking ${coach}.`,
+          `This is taken ${r.every_n > 1 ? 'every ' + r.every_n + ' ' + (r.every === 'week' ? 'weeks' : r.every === 'year' ? 'years' : 'months') : r.every === 'week' ? 'every week' : r.every === 'year' ? 'every year' : 'every month'} until it is stopped. You can stop it at any time: in Ember under You, Payments if you use Ember, or by asking ${coach}.`,
         ),
       );
   }

@@ -58,6 +58,7 @@ export const MODULES = [
   'addclient.js',
   'terms.js',
   'moneyday.js',
+  'moneycards.js',
   'payimport.js',
   'packages.js',
   'groups.js',

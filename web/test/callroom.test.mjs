@@ -107,7 +107,7 @@ test('every refusal the database gives has words', () => {
 
 test('the version of the yes is the same in the app and the database', () => {
   const sql = fs.readFileSync(
-    new URL('../../supabase/migrations/20270420100000_ember_calls.sql', import.meta.url),
+    new URL('../../supabase/migrations/20270505100000_ember_calls.sql', import.meta.url),
     'utf8',
   );
   assert.ok(sql.includes(`'${CALL_REC_V}'`));

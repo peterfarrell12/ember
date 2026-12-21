@@ -31,7 +31,7 @@ then says it is trying again; adding the TURN keys fixes it.
 
 ## How it works
 
-- `supabase/migrations/20270420100000_ember_calls.sql`: `ember_calls` (one room a Sales call or booked time),
+- `supabase/migrations/20270505100000_ember_calls.sql`: `ember_calls` (one room a Sales call or booked time),
   `ember_call_signals`, `ember_call_words` (only what a coach kept). Nobody reads them: everything is an
   `ember_call_*` function. The team opens a Sales call by its id (`sales_sees` decides who), a lead by the key of
   their own call page (only while `sales_public` is on), a client's booked time by the coach or the client signed
