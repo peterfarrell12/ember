@@ -172,10 +172,12 @@ begin
   if q.due_at < now() + interval '2 days' then raise exception 'Later was not moved'; end if;
   perform public.push_later_drop('row-1');
   if (pg_temp.queued(coach, 'later:row-1')).id is not null then raise exception 'Undo did not take Later back'; end if;
-  -- quiet hours hold what falls inside them
-  perform public.push_prefs_save('{}'::jsonb, true, 0, 23, false, 'Europe/Dublin');
+  -- quiet hours hold what falls inside them. They are set round the hour it is now, so they end at least an
+  -- hour away whatever time the test runs (0 to 23 ended within the minute when it ran at 22:59)
+  n := extract(hour from now() at time zone 'Europe/Dublin')::integer;
+  perform public.push_prefs_save('{}'::jsonb, true, n, (n + 2) % 24, false, 'Europe/Dublin');
   perform public.push_later('row-2', now(), 'Aoife', 'Check-in to answer', '');
-  if (pg_temp.queued(coach, 'later:row-2')).due_at <= now() + interval '1 minute' and extract(hour from now() at time zone 'Europe/Dublin') < 23 then
+  if (pg_temp.queued(coach, 'later:row-2')).due_at < now() + interval '59 minutes' then
     raise exception 'quiet hours did not hold the notification';
   end if;
 
