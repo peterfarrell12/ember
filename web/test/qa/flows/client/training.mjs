@@ -782,7 +782,8 @@ export default [
       ctx.rehabTrain = tr;
       assert.match(tr, /General guidance, not a diagnosis/, 'the general guidance line is with the plan on Train');
       assert.match(tr, /From your coach/);
-      await b.locator('.btn[data-act="rehabGo"]').scrollIntoViewIfNeeded();
+      // at once, without waiting for the row to be still: the page can be drawn again under it as the plan settles
+      await b.locator('.btn[data-act="rehabGo"]').evaluate(el => el.scrollIntoView({ block: 'center' }));
       await ctx.snap(b, 'tr.rehab-train', { all: true, name: 'Client: the rehab plan on Train' });
       // today's rehab: one set, a pain score, finished
       // the whole plan, as the person can open it
