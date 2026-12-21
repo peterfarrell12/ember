@@ -844,6 +844,10 @@ try {
         "a reference stays small",
       );
       // for later: the client cannot write one, and cannot see the coach's
+      // the database's own clock (ember-casts) delivers what is due at the start of every minute: stay clear of
+      // it, or it can be there before the client's app, which is what this check is about
+      const sec = (Date.now() / 1000) % 60;
+      if (sec > 50) await new Promise((r) => setTimeout(r, (62 - sec) * 1000));
       const soon = new Date(Date.now() + 2500).toISOString();
       await ca.sendLater(linkId, "Monday: weigh in before breakfast", soon);
       await assert.rejects(cb.sendLater(linkId, "from the client", soon));

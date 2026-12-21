@@ -754,19 +754,6 @@ const RULE_UP = [
   ['load', 'Add load'],
   ['none', 'Leave it to them'],
 ];
-const ruleWords = r =>
-  !r
-    ? ''
-    : [
-        r.up === 'load'
-          ? `add ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'} once every set was done`
-          : r.up === 'none'
-            ? 'the weight stays where they left it'
-            : 'go up in weight once every set reaches the top of its reps',
-        r.deload ? `every ${ordinal(r.deload)} week is a lighter one, at about 60%` : '',
-      ]
-        .filter(Boolean)
-        .join('; ');
 function ruleLine(p) {
   const w = ruleWords(p && p.rule);
   return w

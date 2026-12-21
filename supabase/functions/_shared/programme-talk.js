@@ -50,6 +50,31 @@ const talkTempo = (v) => {
   return /^[\dxX][\w .:/-]{0,15}$/.test(t) ? t : "";
 };
 
+/** How a programme moves on from week to week, as the app's Progression card keeps it. */
+export const TALK_UP = ["reps", "load", "none"];
+/** A lighter week can come every 4th, 5th or 6th week; 0 is none. */
+export const TALK_LIGHT = [0, 4, 5, 6];
+/**
+ * Only the parts the reply names, each one the Progression card can show; a part that is not named, or that the
+ * card has no way to show (a lighter week every 2nd week), is left out, so it stays as it was.
+ * @param {any} v
+ * @returns {{ up?: string, kg?: number, every?: number, deload?: number } | null}
+ */
+function talkRule(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const n = (x) => (x == null || x === "" ? NaN : Number(x)),
+    light = n(v.deload),
+    out = {
+      ...(TALK_UP.includes(v.up) ? { up: v.up } : {}),
+      ...(n(v.kg) > 0
+        ? { kg: Math.min(20, Math.max(0.5, Math.round(n(v.kg) * 4) / 4)) }
+        : {}),
+      ...(n(v.every) >= 1 ? { every: int(v.every, 1, 8, 1) } : {}),
+      ...(TALK_LIGHT.includes(light) ? { deload: light } : {}),
+    };
+  return Object.keys(out).length ? out : null;
+}
+
 /**
  * One exercise. A set type, minutes, reps in reserve and a tempo are kept only when the reply names them: a key
  * that is there and empty means "take it off", a key that is not there means "as it was" (the app carries it over).
@@ -87,7 +112,7 @@ function talkItem(it) {
 /**
  * What may come back from a turn of the conversation, or null when nothing usable did.
  * @param {any} r
- * @returns {{ q: string } | { say: string, name: string, about: string, weeks: number, days: { name: string, focus: string, items: any[] }[] } | null}
+ * @returns {{ q: string } | { say: string, name: string, about: string, weeks: number, rule?: { up?: string, kg?: number, every?: number, deload?: number }, days: { name: string, focus: string, items: any[] }[] } | null}
  */
 export function programmeTalkCheck(r) {
   if (!r || typeof r !== "object" || Array.isArray(r)) return null;
@@ -114,11 +139,13 @@ export function programmeTalkCheck(r) {
     const q = clean(r.q || r.question, 240);
     return q ? { q } : null;
   }
+  const rule = talkRule(r.rule);
   return {
     say: clean(r.say, 400),
     name: clean(r.name, 50),
     about: clean(r.about, 200),
     weeks: int(r.weeks, 0, 26, 0),
+    ...(rule ? { rule } : {}),
     days: /** @type {any} */ (days),
   };
 }

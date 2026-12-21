@@ -1575,6 +1575,7 @@ declare global {
   const rowExtras: typeof m103.rowExtras;
   const blocksOut: typeof m103.blocksOut;
   const setOut: typeof m103.setOut;
+  const ruleWords: typeof m103.ruleWords;
   const CLOCKS: typeof m104.CLOCKS;
   const clockKind: typeof m104.clockKind;
   const FOR_TIME: typeof m104.FOR_TIME;

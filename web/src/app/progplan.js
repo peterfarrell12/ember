@@ -812,3 +812,23 @@ export function setOut(s) {
     rir = cleanRirSet(s.rir);
   return rir === '' ? [w, r] : [w, r, rir];
 }
+
+/* ---------- how a programme moves on from week to week ---------- */
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/**
+ * A programme's progression in words, or '' where it has none.
+ * @param {{ up?: string, kg?: number, every?: number, deload?: number } | null | undefined} r
+ */
+export const ruleWords = r =>
+  !r
+    ? ''
+    : [
+        r.up === 'load'
+          ? `add ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'} once every set was done`
+          : r.up === 'none'
+            ? 'the weight stays where they left it'
+            : 'go up in weight once every set reaches the top of its reps',
+        r.deload ? `every ${nth(r.deload)} week is a lighter one, at about 60%` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');

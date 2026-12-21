@@ -13,7 +13,7 @@ export {
   TALK_MAX_ITEMS,
 } from '../../../supabase/functions/_shared/programme-talk.js';
 
-import { tidyRows, showOf, setType, isClock, cleanMin, cleanRounds, cleanRir, cleanSt } from './progplan.js';
+import { tidyRows, showOf, setType, isClock, cleanMin, cleanRounds, cleanRir, cleanSt, ruleWords } from './progplan.js';
 
 /** How many earlier turns of the conversation go with a request, and how long they may be. */
 export const TALK_TURNS = 6;
@@ -39,6 +39,7 @@ export function talkDraft(p) {
     name: p.n || '',
     about: p.about || '',
     weeks: p.weeks || 0,
+    ...(p.rule ? { rule: p.rule } : {}),
     days: days.map(d => ({
       name: d.n || '',
       focus: d.focus || '',
@@ -185,6 +186,8 @@ export function talkMerge(before, reply, find) {
       n: reply.name || before.n || '',
       about: reply.about || before.about || '',
       ...(reply.weeks || before.weeks ? { weeks: reply.weeks } : {}),
+      // only what the reply names changes how it moves on from week to week
+      ...(reply.rule ? { rule: { up: 'reps', ...(before.rule || {}), ...reply.rule } } : {}),
       days,
       // a column Ember AI filled in is switched on, so the coach sees it and the client gets it
       ...(uses.tempo || uses.rir
@@ -226,6 +229,11 @@ export function talkDiff(a, b, nameOf) {
   if (!ad.some(d => (d.items || []).length)) return { lines: [], more: 0, marks: [] };
   if ((a.n || '') !== (b.n || '') && b.n) lines.push(`Renamed to ${b.n}`);
   if ((a.weeks || 0) !== (b.weeks || 0)) lines.push(b.weeks ? `Now ${b.weeks} weeks` : 'Now ongoing');
+  const light = r => (r && +r.deload) || 0,
+    moves = r => ruleWords({ up: 'reps', ...(r || {}), deload: 0 });
+  if (light(a.rule) !== light(b.rule))
+    lines.push(light(b.rule) ? `A lighter week every ${light(b.rule)} weeks, at about 60%` : 'No lighter week now');
+  if (moves(a.rule) !== moves(b.rule)) lines.push(`Week to week: ${moves(b.rule)}`);
   const { pair, gone } = pairDays(ad, bd);
   gone.forEach(k => lines.push(`${ad[k].n} removed`));
   bd.forEach((d, i) => {

@@ -89,7 +89,10 @@ async function ptSay(h, text, redraw) {
     else {
       const before = clone(h.p),
         { p: next, left } = talkMerge(h.p, r, ptFind);
-      if (wo) next.days = next.days.slice(0, 1);
+      if (wo) {
+        next.days = next.days.slice(0, 1);
+        if (!before.rule) delete next.rule; // one session has no week to week
+      }
       if (!next.days.length) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
       const d = talkDiff(before, next, exn);
       h.p = next;
@@ -181,7 +184,13 @@ function ptHints(h) {
       : ['4 days, upper and lower, full gym', '3 days at home with dumbbells', 'A beginner full body, 3 days'];
   return h.kind === 'wo'
     ? ['Make it shorter', 'Bodyweight only', 'Pair into supersets']
-    : [`Make it ${n > 3 ? n - 1 : n + 1} days`, 'Shorter sessions', 'Pair into supersets', 'Easier for a beginner'];
+    : [
+        `Make it ${n > 3 ? n - 1 : n + 1} days`,
+        'Shorter sessions',
+        'Pair into supersets',
+        ...(h.p.rule && h.p.rule.deload ? [] : ['Add a lighter week']),
+        'Easier for a beginner',
+      ];
 }
 const ptBoxHtml = (T, ph, cls = '', id = 'ptIn') =>
   `<div class="pt-box ${cls}"><textarea class="inp" id="${id}" rows="1" placeholder="${ph}" data-on="ptIn" aria-label="${ph}" autocomplete="off" maxlength="${TALK_ASK_MAX}" ${T.busy ? 'disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#' + id)}<button class="icon-btn solid pt-go" data-act="ptSend" aria-label="Send to Ember AI" ${T.busy ? 'disabled' : ''}>${ic('send')}</button></div>`;
