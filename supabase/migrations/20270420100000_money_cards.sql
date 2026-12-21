@@ -44,7 +44,11 @@ grant execute on function public.client_pay_for(uuid) to service_role;
 -- ---------- C2: a request names what it pays ----------
 alter table public.pay_requests
   add column part_ref text check (part_ref is null or part_ref ~ '^[A-Za-z0-9_-]{1,24}$'),
-  add column every_n smallint not null default 1 check (every_n between 1 and 12);
+  add column every_n smallint not null default 1 check (every_n between 1 and 12),
+  -- a card subscription follows its term: it stops at a fixed term's end (stop_on), and one that replaces a
+  -- stopped request for the same client starts when what they already paid for runs out (from_at)
+  add column stop_on date,
+  add column from_at timestamptz;
 alter table public.pay_requests drop constraint if exists pay_requests_every_check;
 alter table public.pay_requests add constraint pay_requests_every_check check (every in ('once', 'week', 'month', 'year'));
 create index pay_requests_part on public.pay_requests (sale_id, part_ref) where part_ref is not null;
@@ -66,7 +70,8 @@ begin
       where x.id = p_term and x.coach_id = p_coach and x.ended_on is null and coalesce(x.fee, 0) > 0;
     if t.id is null then return null; end if;
     return jsonb_build_object('k', 'term', 'name', t.name, 'link_id', t.link_id, 'fee', t.fee,
-      'currency', t.currency, 'every', t.every);
+      'currency', t.currency, 'every', t.every,
+      'ends_on', case when t.kind <> 'rolling' and t.every <> 'full' then t.ends_on end);
   end if;
   if p_sale is null or coalesce(p_ref, '') = '' then return null; end if;
   select * into o from public.money_owed_core(p_coach, (now() at time zone 'Europe/Dublin')::date + 3650) x
@@ -80,6 +85,19 @@ end;
 $$;
 revoke all on function public.pay_ask_facts(uuid, uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.pay_ask_facts(uuid, uuid, uuid, text) to service_role;
+
+-- Card requests whose term has closed (paused, its fee changed, renewed or left) or gone, still open or being paid:
+-- the pay function stops each at the end of what is paid for (service role only).
+create function public.pay_term_stale(p_coach uuid) returns setof uuid
+  language sql stable security definer set search_path = ''
+as $$
+  select q.id from public.pay_requests q
+    left join public.client_terms t on t.id = q.term_id
+    where q.coach_id = p_coach and q.term_id is not null and (q.status in ('open', 'active', 'late') or (q.status = 'cancelling' and q.stop_on is not null))
+      and (t.id is null or t.ended_on is not null);
+$$;
+revoke all on function public.pay_term_stale(uuid) from public, anon, authenticated;
+grant execute on function public.pay_term_stale(uuid) to service_role;
 
 -- ---------- C3: the ledger and the schedule know a part paid by card ----------
 -- As 20270415100000, except that a Stripe payment for one part of a sale's plan is a sale's payment with that

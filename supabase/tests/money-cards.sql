@@ -150,5 +150,29 @@ begin
 end;
 $$;
 
+-- a card request follows its term: a fixed term tells when to stop; a term closed makes its request stale
+do $$
+declare
+  d date := (now() at time zone 'Europe/Dublin')::date;
+  me constant uuid := '00000000-0000-0000-0000-00000000c101';
+  t public.client_terms;
+  q uuid;
+  j jsonb;
+begin
+  perform pg_temp.as_user(me::text);
+  t := (select x from public.client_terms x where x.link_id = '30000000-0000-0000-0000-0000000000c1' and x.ended_on is null);
+  if (public.pay_ask_facts(me, t.id, null, null) ->> 'ends_on') is not null then raise exception 'a rolling term never stops'; end if;
+  insert into public.pay_requests (code, coach_id, link_id, name, amount, currency, every, status, term_id)
+    values ('test-money-cards-request-0009', me, t.link_id, 'Coaching', 12000, 'eur', 'week', 'active', t.id) returning id into q;
+  if exists (select 1 from public.pay_term_stale(me)) then raise exception 'an open term is not stale'; end if;
+  update public.client_terms set ended_on = d, closed = 'left' where id = t.id;
+  if not exists (select 1 from public.pay_term_stale(me) x where x = q) then raise exception 'a closed term is stale'; end if;
+  t := public.client_term_put(jsonb_build_object('link_id', '30000000-0000-0000-0000-0000000000c1', 'name', 'Aoife',
+    'starts_on', d, 'kind', 'months', 'len', 3, 'fee', 100, 'every', 'month'));
+  j := public.pay_ask_facts(me, t.id, null, null);
+  if (j ->> 'ends_on')::date is distinct from t.ends_on or t.ends_on is null then raise exception 'a fixed term stops: %', j; end if;
+end;
+$$;
+
 select 'money-cards.sql: all passed';
 rollback;

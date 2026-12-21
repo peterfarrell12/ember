@@ -574,7 +574,7 @@ await step("wave C: the client's term card offers Ask to pay by card", async () 
   await act(m3, 'close');
   await settle(m3, 300);
 });
-await step("wave C: without Stripe's yes nothing of it is drawn, and the term card says Not open yet", async () => {
+await step("wave C: without Stripe's yes nothing of it is drawn, and a term card says nothing of it", async () => {
   await m3.evaluate(() => (window.__termStand.srv = { set_up: true, connect: false, connected: true, ready: true }));
   await m3.click('.sb-i[data-tab="clients"]');
   await settle(m3, 300);
@@ -585,7 +585,11 @@ await step("wave C: without Stripe's yes nothing of it is drawn, and the term ca
   assert.equal(await m3.locator('[data-act="mndAskTerm"]').count(), 0);
   assert.equal(await m3.locator('#mnPays [data-act="mndReceipt"]').count(), 1, 'a receipt needs nothing switched on');
   await billing(m3, bk);
-  assert.match(await m3.innerText('#trmCard'), /Card payments in Ember: not open yet/);
+  assert.doesNotMatch(
+    await m3.innerText('#trmCard'),
+    /Card payments|Ask to pay/,
+    'the strip on Money says it once; a term card says nothing until it is live',
+  );
   await act(m3, 'close');
 });
 await step('no errors on the wave C computer', async () => assert.deepEqual(m3.qaErrors, []));

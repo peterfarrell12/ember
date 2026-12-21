@@ -81,6 +81,7 @@ async function trmLoad(force) {
       TRN.offers = await trmRpc('money_offers').catch(() => []);
       if (!Array.isArray(TRN.offers)) TRN.offers = [];
       TRN.at = Date.now();
+      if (typeof mndSweep === 'function') mndSweep();
       if (typeof trmShareAll === 'function') trmShareAll(); // B1: what a client is shown follows a change
     } catch (e) {
       TRN.at = Date.now() - 50e3; // try again in a little while
@@ -246,7 +247,7 @@ function termCard(c) {
     <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button>${typeof trmPauseBtn === 'function' ? trmPauseBtn(c, t) : ''}${typeof trmAskBtn === 'function' ? trmAskBtn(c, t) : ''}</div>
     ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : x.closed === 'paused' ? ' · paused' : ''}</span></div>`).join('')}</details>` : ''}
     ${trmPaysHtml(c)}
-    <p class="tiny muted">Only you see this. Figures are what you typed in${sample ? '; a sample client’s are made up on this device' : ''}.</p></section>`;
+    <p class="tiny muted">Only you see this. Figures are what you typed in${paysOf(c).some(p => p.src === 'stripe') ? ' and what Stripe took' : ''}${sample ? '; a sample client’s are made up on this device' : ''}.</p></section>`;
 }
 function trmPaysHtml(c) {
   const list = paysOf(c);
@@ -258,7 +259,7 @@ function trmPaysHtml(c) {
     .slice(0, 6)
     .map(
       p =>
-        `<div class="trm-p"><span class="grow"><b class="tn">${esc(amountWords(p.amount, p.currency))}</b> <span class="small muted">${esc(trmFmt(p.paid_on))}${word(p.how) ? ' · ' + esc(word(p.how)) : ''}${p.kind && p.kind !== 'fee' ? ' · ' + esc((PAY_FOR.find(f => f[0] === p.kind) || [0, p.kind])[1].toLowerCase()) : ''}${p.ref ? ' · Ref ' + esc(p.ref) : ''}</span>${p.note ? `<span class="tiny muted trm-pn">${esc(p.note)}</span>` : ''}</span>${p.sale_id || p.sample ? '' : `<button class="link small" data-act="trmPayDrop" data-id="${esc(p.id)}">Remove</button>`}</div>`,
+        `<div class="trm-p"><span class="grow"><b class="tn">${esc(amountWords(p.amount, p.currency))}</b> <span class="small muted">${esc(trmFmt(p.paid_on))}${word(p.how) ? ' · ' + esc(word(p.how)) : ''}${p.kind && p.kind !== 'fee' ? ' · ' + esc((PAY_FOR.find(f => f[0] === p.kind) || [0, p.kind])[1].toLowerCase()) : ''}${p.ref ? ' · Ref ' + esc(p.ref) : ''}</span>${p.note ? `<span class="tiny muted trm-pn">${esc(p.note)}</span>` : ''}</span>${p.sale_id || p.sample || p.src === 'stripe' ? (p.src === 'stripe' ? '<span class="pill">From Stripe</span>' : '') : `<button class="link small" data-act="trmPayDrop" data-id="${esc(p.id)}">Remove</button>`}</div>`,
     )
     .join(
       '',

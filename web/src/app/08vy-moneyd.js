@@ -29,7 +29,7 @@ const mndWaitLine = () =>
 /* on a client's term card, beside Log a payment */
 function trmAskBtn(c, t) {
   if (!t || !c || c.kind === 'sample' || c.self || !trmCash()) return '';
-  if (!mndLive()) return mndWaitLine();
+  if (!mndLive()) return '';
   const ok = askTermOk(t);
   return ok.ok
     ? `<button class="btn sm ghost" data-act="mndAskTerm" data-id="${esc(t.id)}">${ic('card')} Ask to pay by card</button>`
@@ -81,8 +81,9 @@ const mndPay = id => (TRN.pays || []).find(p => String(p.id) === String(id));
 A.mndBack = ({ id }) => {
   const p = mndPay(id);
   if (!p || !mndLive()) return;
+  MND.once = String(Date.now());
   openSheet(
-    `${sh('Give back to ' + (trmWho(p).split(' ')[0] || 'them'))}<div class="sheet-b stack"><p class="small">${esc(amountWords(p.amount, p.currency))} was paid by card on ${esc(mnFmt(p.paid_on))}. Give back all of it, or type a smaller amount.</p>
+    `${sh('Give back to ' + (trmWho(p).split(' ')[0] || 'them'))}<div class="sheet-b stack"><p class="small">${esc(amountWords(p.amount, p.currency))} was paid by card on ${esc(mnFmt(p.paid_on))}. Type how much to give back. If some of it was given back already, Stripe says how much is left.</p>
     <label class="f">Amount to give back<input class="inp tn" id="mndBackAmt" inputmode="decimal" value="${esc(String(p.amount))}" autocomplete="off"></label>
     <p class="tiny muted" id="mndBackSay">Stripe returns it to the card they paid with, from your Stripe balance. It shows in Money once Stripe confirms it. A refund cannot be taken back.</p></div>
     <div class="sheet-f"><button class="btn" data-act="mndBackGo" data-id="${esc(p.id)}">Give it back</button></div>`,
@@ -100,7 +101,7 @@ A.mndBackGo = async ({ id }, el) => {
   }
   if (el) el.disabled = true;
   try {
-    const r = await mndCall('refund', { id: p.id, amount: cents, once: String(Date.now()) });
+    const r = await mndCall('refund', { id: p.id, amount: cents, once: MND.once });
     closeSheet();
     toast(
       `Stripe is giving back ${amountWords((r.refund && r.refund.amount ? r.refund.amount : cents) / 100, p.currency)}. It shows here once Stripe confirms it.`,
@@ -166,7 +167,7 @@ function mndStripeCard(D) {
               : `<p class="small muted">No disputes.</p>`
           }${
             m.payouts.length
-              ? `<h3 class="small">Payouts to your bank</h3><div class="mn-list" id="mndPayouts">${m.payouts
+              ? `<h3 class="small" style="margin-top:var(--s3)">Payouts to your bank</h3><div class="mn-list" id="mndPayouts">${m.payouts
                   .map(
                     x =>
                       `<div class="mn-r"><span class="grow"><b>${esc(amt(x.amount, x.currency))}</b><span class="small muted">${esc(x.on ? mnFmt(x.on) : '')}</span></span><span class="pill">${esc(x.status.replace(/_/g, ' '))}</span></div>`,
@@ -287,3 +288,13 @@ A.mndDraft = async ({ id }, el) => {
     );
   }
 };
+
+/* a term paused, changed or ended: the card payments that followed it are stopped by the pay function, asked once
+   each time the terms are read again (it stops only requests whose term has closed, at the end of what is paid) */
+function mndSweep() {
+  if (!mndLive() || mndStand()) return;
+  const closed = (TRN.rows || []).filter(t => t.ended_on).length;
+  if (closed === MND.closed) return;
+  MND.closed = closed;
+  payCall(payAccess, 'term_sweep').catch(() => {});
+}

@@ -1170,7 +1170,7 @@ Every number you may use: ${v.nums}`,
 Rules: never mention money, a price, a fee, a payment, a discount or an offer; the coach adds anything like that themselves. Use only the numbers below and never work one out. Promise no result and make no health or medical claim. No pressure, no deadline, no emoji, no markdown.${v.tone ? " " + v.tone : ""}
 Reply with only JSON: {"text": the message}
 Client: ${v.name}. Coached for ${v.weeks} weeks. Their goal: ${v.goal || "not given"}.
-What they share, over the last four weeks: ${v.week}
+What they share, over the last seven days: ${v.week}
 Every number you may use: ${v.nums}`,
   },
   month_review: {

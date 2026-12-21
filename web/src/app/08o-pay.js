@@ -32,6 +32,10 @@ const PAY_WHY = {
   stripe_refused: 'Stripe did not accept that. Try again, or check your Stripe account.',
   stripe_unreachable: 'Stripe did not answer. Try again in a minute.',
   session_expired: 'Sign in to Ember again first.',
+  bad_amount: 'That is more than is left to give back, or under the smallest amount.',
+  bad_currency: 'Card payments are in euro or sterling.',
+  given_back: 'All of this payment has been given back already.',
+  term_ending: 'This term ends today. Record what happened with it first.',
 };
 const payWhy = e => PAY_WHY[e && e.code] || 'That did not go through. Check your connection and try again.';
 const payDay = when => (when ? new Date(when).toLocaleDateString('en-IE', { day: 'numeric', month: 'long' }) : '');

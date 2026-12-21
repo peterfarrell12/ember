@@ -237,7 +237,7 @@ const mnFilter = list =>
   });
 function mnPaysCard(D) {
   if (!D.pays.length) return '';
-  return `<section class="card stack" id="mnPays" data-tour="money.pays"><div class="between"><h2>Payments</h2><span class="pill">${D.sample ? 'Sample' : 'Typed in'}</span></div>
+  return `<section class="card stack" id="mnPays" data-tour="money.pays"><div class="between"><h2>Payments</h2><span class="pill">${D.sample ? 'Sample' : D.pays.some(p => p.src === 'stripe') ? 'Typed in and Stripe' : 'Typed in'}</span></div>
     <div class="row mn-tools"><label class="sl-q">${ic('search')}<input type="search" id="mnQ" data-on="mnQ" placeholder="Search by name or reference" value="${esc(MNS.q)}" aria-label="Search payments" autocomplete="off"></label><div class="seg" role="tablist" aria-label="Which payments">${MN_F.map(
       ([k, l]) =>
         `<button type="button" role="tab" data-act="mnF" data-f="${k}" aria-selected="${MNS.f === k}" aria-pressed="${MNS.f === k}">${l}</button>`,
@@ -255,7 +255,7 @@ function mnPayRows(D) {
     )
     .join(
       '',
-    )}</div>${list.length > shown.length ? `<button class="link small" data-act="mnAll">Show all ${list.length}</button>` : ''}<p class="tiny muted">${esc(mnMoney(mnSum(list, p => p.amount)))} in all${list.length > 1 ? ', ' + list.length + ' payments' : ''}, less refunds.</p>`;
+    )}</div>${list.length > shown.length ? `<button class="link small" data-act="mnAll">Show all ${list.length}</button>` : ''}<p class="tiny muted">${esc(mnMoney(mnSum(list, p => p.amount)))} in all${list.filter(p => p.amount > 0).length > 1 ? ', ' + list.filter(p => p.amount > 0).length + ' payments' : ''}, less refunds.</p>`;
 }
 I.mnQ = el => {
   MNS.q = el.value;
