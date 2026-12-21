@@ -60,10 +60,157 @@ await step('the side bar has Ember AI, and the page opens with the box, the allo
   assert.ok(await desk.locator('#askQ').count());
   assert.ok(await desk.locator('#aiWhere .st-r').count());
   assert.ok(await desk.locator('#aiKnows').count());
-  assert.equal(await desk.locator('#aiPage .ai-agent').count(), 0); // no agent card until its thread adds one
+  assert.ok(await desk.locator('#aiDay[data-tour="ai.day"]').count(), 'Your day is on the page');
+  assert.ok(await desk.locator('#aiCall[data-tour="ai.call"]').count(), 'Posts from a call is on the page');
   assert.doesNotMatch(await text(desk, '#aiPage'), /Claude|Anthropic|€|upgrade/i);
   await shot(desk, 'page-1440');
 });
+
+await step('Your day: the jobs in order, a draft on a press, kept and opened in the box unsent', async () => {
+  const line = await text(desk, '#adLine');
+  assert.match(line, /check-in/);
+  const first = desk.locator('#adList .ad-r >> nth=0');
+  assert.match(await first.getAttribute('data-job'), /^ck:/, 'check-ins come first');
+  await first.locator('[data-act="adDraft"]').click();
+  for (let i = 0; i < 30; i++) {
+    await settle(desk, 150);
+    if (await desk.locator('[data-act="aiYes"]').count()) await tap(desk, '[data-act="aiYes"]');
+    if (await desk.locator('#adList .ad-r >> nth=0 >> .ad-d').count()) break;
+  }
+  assert.match(await text(desk, '#adList .ad-r >> nth=0'), /Keep the evening walks going/);
+  assert.match(await text(desk, '#adList .ad-r >> nth=0'), /Drafted by Ember AI · not sent/);
+  assert.equal((await prompts(desk, 'checkin')).length, 1);
+  assert.ok(await desk.locator('#aiTray').count(), 'the draft waits under Waiting for you');
+  assert.match(await text(desk, '#aiTray'), /1 draft from Your day waits for you/);
+  // kept in the coach's own record, so it is still there after the page is drawn again
+  await act(desk, 'tab', { tab: 'home' });
+  await act(desk, 'tab', { tab: 'ai' });
+  await desk.waitForSelector('#aiDay');
+  assert.match(await text(desk, '#adList .ad-r >> nth=0'), /Keep the evening walks going/);
+  await shot(desk, 'day-1440');
+});
+
+await step('Draft the lot says how many and what it uses before it writes anything', async () => {
+  if (!(await desk.locator('#adLotBtn').count())) return; // one job left that can be drafted: no button
+  const before = (await prompts(desk, 'checkin')).length + (await prompts(desk, 'chat')).length;
+  await tap(desk, '#adLotBtn');
+  await desk.waitForSelector('#adLot');
+  assert.match(await text(desk, '#adLot'), /Ember AI will write \d+ drafts?/);
+  assert.match(await text(desk, '#adLot'), /left today/);
+  assert.match(await text(desk, '#adLot'), /Nothing is sent/);
+  assert.equal(
+    (await prompts(desk, 'checkin')).length + (await prompts(desk, 'chat')).length,
+    before,
+    'nothing asked yet',
+  );
+  await tap(desk, '#adLotGo');
+  for (let i = 0; i < 60; i++) {
+    await settle(desk, 200);
+    // a lead's reply reads business data, so Ember asks once more first
+    if (await desk.locator('#aiBizYes').count()) await tap(desk, '#aiBizYes');
+    if (
+      !(await desk.locator('#adLotBtn[disabled]').count()) &&
+      !(await desk.locator('#adList [data-act="adDraft"][disabled]').count())
+    )
+      break;
+  }
+  assert.ok((await desk.locator('#adList .ad-d').count()) >= 2);
+});
+
+await step('a draft opens in the check-in’s reply box, not sent', async () => {
+  await desk.locator('#adList .ad-r >> nth=0 >> [data-act="adUse"]').click();
+  await desk.waitForSelector('#ckReply');
+  await settle(desk, 700);
+  assert.match(await desk.inputValue('#ckReply'), /Keep the evening walks going/);
+  await act(desk, 'close');
+  await act(desk, 'tab', { tab: 'ai' });
+  await desk.waitForSelector('#aiPage');
+});
+
+await step(
+  'your numbers: last week counted, a read with an invented figure taken out, a sample read not kept',
+  async () => {
+    await act(desk, 'bkSample'); // the sample business, as a coach would switch it on from Command
+    await act(desk, 'tab', { tab: 'ai' });
+    await desk.waitForSelector('#aiNums');
+    assert.ok(await desk.locator('#aiNums .ad-f').count(), 'figures are drawn');
+    assert.match(await text(desk, '#aiNums'), /Sample/);
+    await tap(desk, '#adReadBtn');
+    for (let i = 0; i < 30; i++) {
+      await settle(desk, 150);
+      if (await desk.locator('#aiBizYes').count()) await tap(desk, '#aiBizYes');
+      if (await desk.locator('#adRead').count()) break;
+    }
+    const r = await text(desk, '#adRead');
+    assert.match(r, /may come from the new link/);
+    assert.doesNotMatch(r, /9731/, 'a figure Ember did not count is taken out');
+    assert.match(r, /One line was taken out/);
+    assert.match(r, /not kept/);
+    const p = await prompts(desk, 'numbers');
+    assert.equal(p.length, 1);
+    assert.match(p[0], /Every number you may use: \d/);
+    assert.doesNotMatch(p[0], /Aoife|Brennan|@/, 'no person is in what is sent');
+    assert.equal(await desk.locator('[data-act="adReads"]').count(), 0, 'a sample read is not kept');
+    await shot(desk, 'numbers-1440');
+  },
+);
+
+await step(
+  'the month with a mentor: a promise taken out, three changes to keep or leave, none kept for a sample',
+  async () => {
+    await tap(desk, '#adMonthBtn');
+    await desk.waitForSelector('#adMonth');
+    for (let i = 0; i < 30; i++) {
+      await settle(desk, 150);
+      if (await desk.locator('#adMonth .ad-it').count()) break;
+    }
+    const m = await text(desk, '#adMonth');
+    assert.equal(await desk.locator('#adMonth .ad-it').count(), 3);
+    assert.doesNotMatch(m, /double your income/);
+    assert.match(m, /not financial or tax advice/);
+    assert.equal(await desk.locator('#adPlanSave').count(), 0, 'a sample month is never kept as a plan');
+    await tap(desk, '#adMonth [data-act="adItKeep"][data-i="1"]');
+    assert.match(await text(desk, '#adMonth .ad-it >> nth=1'), /Left out/);
+    await shot(desk, 'month-1440');
+    await act(desk, 'close');
+    await act(desk, 'bkSample');
+    await act(desk, 'tab', { tab: 'ai' });
+    await desk.waitForSelector('#aiPage');
+  },
+);
+
+await step(
+  'posts from a call: the tick first, names out before it is sent, a named idea dropped, kept as an idea',
+  async () => {
+    await tap(desk, '#adCallBtn');
+    await desk.waitForSelector('#adCall');
+    assert.ok(await desk.locator('#adCallGo[disabled]').count(), 'nothing goes until the tick');
+    await desk.fill(
+      '#adCallT',
+      'Coach: Thanks for booking, Aoife. Aoife: I never have time, my email is aoife@mail.ie and my number is 087 123 4567. '.repeat(
+        4,
+      ),
+    );
+    await desk.fill('#adCallN', 'Aoife');
+    await desk.check('#adCallOk');
+    await tap(desk, '#adCallGo');
+    for (let i = 0; i < 30; i++) {
+      await settle(desk, 150);
+      if (await desk.locator('#aiBizYes').count()) await tap(desk, '#aiBizYes');
+      if (await desk.locator('#adCall .ad-idea').count()) break;
+    }
+    const p = await prompts(desk, 'call');
+    assert.equal(p.length, 1);
+    assert.doesNotMatch(p[0], /Aoife|aoife@|087/, 'names, emails and numbers are taken out on the device');
+    assert.equal(await desk.locator('#adCall .ad-idea').count(), 1, 'an idea that names someone is dropped');
+    assert.match(await text(desk, '#adCall'), /not kept/);
+    await shot(desk, 'call-1440');
+    await desk.locator('#adCall [data-act="adIdeaKeep"]').click();
+    await settle(desk, 300);
+    assert.match(await text(desk, '#adCall'), /In your content plan/);
+    await act(desk, 'close');
+  },
+);
 
 await step('how do I: answered from Ember’s notes, with where it came from and that it can be wrong', async () => {
   const a = await ask(desk, 'How do I set a check-in for a client?');

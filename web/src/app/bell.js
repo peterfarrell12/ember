@@ -120,4 +120,5 @@ export {
   dashMove,
   msgIdeas,
   aiIdeas,
+  rowArea,
 } from './dash.js';

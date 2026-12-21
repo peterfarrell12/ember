@@ -17,6 +17,7 @@ const REF_WORD = {
   ck: 'your check-in',
   hb: 'your habit',
   ex: 'an exercise',
+  term: 'your coaching',
 };
 /* what a message is about, in words: "On Chicken wrap, Tue 1 Dec" */
 function refWords(r, mine) {
@@ -25,9 +26,9 @@ function refWords(r, mine) {
   return 'On ' + what + (r.d ? ', ' + shortDate(r.d) : '');
 }
 /* the line above a message that is about something: a button that opens that thing, where it can be opened */
-const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb', 'ex'];
+const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb', 'ex', 'term'];
 const refChip = (r, mine) =>
-  (r.d || r.k === 'hb' || r.k === 'ex') && REF_GO.includes(r.k)
+  (r.d || r.k === 'hb' || r.k === 'ex') && REF_GO.includes(r.k) && !(r.k === 'term' && mine)
     ? `<button class="bub-ref go" data-act="chRefGo" data-k="${esc(r.k)}" data-d="${esc(r.d)}" data-id="${esc(r.id || '')}">${esc(refWords(r, mine))}${ic('chev-r')}</button>`
     : `<small class="bub-ref">${esc(refWords(r, mine))}</small>`;
 /* tapping it: for the person, that day in their diary, or the session itself; for the coach, the client's page
@@ -49,7 +50,8 @@ A.chRefGo = ({ k, d, id }) => {
     closeAll();
     A.coClient({ id: cid });
   }
-  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : k === 'hb' ? 'habits' : 'food';
+  // Money B2: a client's word about their coaching opens their term in Billing
+  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : k === 'hb' ? 'habits' : k === 'term' ? 'bill' : 'food';
   if (CT === 'food') CV.day = d;
   renderClient();
   const b = $('#ccBody');

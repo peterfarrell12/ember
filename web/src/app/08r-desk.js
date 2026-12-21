@@ -311,6 +311,8 @@ function coQueue(opts = {}) {
   if (typeof hoQueueRows === 'function') for (const q of hoQueueRows()) add(q);
   // Team: a coach full or away, a move or hand-over waiting, this week's spot checks (08vw-teamrun.js)
   if (typeof tmQueueRows === 'function') for (const q of tmQueueRows()) add(q);
+  // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js); no amount
+  for (const q of mnQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,
@@ -322,6 +324,8 @@ function coQueue(opts = {}) {
       go: 'Open',
       act: `data-act="leadEdit" data-id="${l.id}"`,
     });
+  // the weekly review, from the review day until the week is marked reviewed (08vr-cmweek.js)
+  if (typeof cmRevQueue === 'function') for (const q of cmRevQueue()) add(q);
   // what the coach's own rules have prepared and are waiting to be told to send
   auLocalRun();
   out.push(...auQueue());
@@ -975,6 +979,7 @@ const CK_GO = [
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
+  ['community', 'Community overview: who is waiting on you in your groups', 'grid'],
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
@@ -990,6 +995,7 @@ const CK_GO = [
 /* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
 const CK_AREA = {
   home: 'Coach Command',
+  community: 'Community: overview, needs you, set up',
   journeys: 'Community: challenges',
   groups: 'Community: group chats',
   biz: 'Sales: enquiries, leads, your business',
@@ -1072,6 +1078,7 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
+        (tab !== 'community' || (guided() && areaOn('community'))) &&
         (tab !== 'ai' || (guided() && areaOn('ai'))) &&
         (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
         (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&
@@ -1202,6 +1209,7 @@ A.ckKeys = () =>
       ['G then I', 'Check-ins'],
       ['G then M', 'Messages'],
       ['G then L', 'Library'],
+      ['T, W and N', 'Today, This week and Numbers, on Coach Command'],
       ['J and K', 'Next and previous client, with a client open'],
       ['M', 'Message the client who is open'],
       ['Esc', 'Close what is open'],

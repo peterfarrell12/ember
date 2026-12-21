@@ -477,3 +477,90 @@ table.mini.rm-vs td.rm-on {
   border-top: 1px solid var(--line);
   padding-top: var(--s3, 12px);
 }
+
+/* the Money page (08vy-money.js) */
+.mn-list {
+  display: flex;
+  flex-direction: column;
+}
+.mn-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.mn-r > .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+.mn-b {
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.mn-tools {
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mn-tools .seg {
+  flex-wrap: wrap;
+}
+.mn-tab {
+  container: mnt / inline-size;
+  display: flex;
+  flex-direction: column;
+}
+.mn-th,
+.mn-tr {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) repeat(3, minmax(80px, 1fr));
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.mn-th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.mn-tr .tn {
+  font-variant-numeric: tabular-nums;
+}
+@container mnt (max-width: 480px) {
+  .mn-th {
+    display: none;
+  }
+  .mn-tr {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mn-tr > span:first-child {
+    grid-column: 1 / -1;
+  }
+  .mn-tr > span[data-h]::before {
+    content: attr(data-h);
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+  }
+}
+.mn-hand {
+  align-items: center;
+  padding-top: var(--s2);
+}
+/* Money B1: the switch that shows a client their term (08vy-moneyb.js) */
+.trm-show {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.trm-show .between {
+  gap: var(--s3);
+  align-items: center;
+}

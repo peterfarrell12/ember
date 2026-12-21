@@ -64,18 +64,18 @@ export const AREA_HELP = {
   ai: {
     n: 'Ember AI',
     tab: 'ai',
-    s: 'Ember AI drafts and you decide. Ask it about a client, a lead or your week; it never sends anything by itself, and you can see and wipe what it knows about your business.',
-    flow: ['You ask', 'It drafts', 'You check', 'You send'],
+    s: 'Ember AI drafts and you decide. Your day lists what needs you with a draft for each, Your numbers reads your week and your month from the figures Ember counted, and a sales call becomes ideas for posts. It never sends anything by itself, and you can see and wipe what it knows about your business.',
+    flow: ['Your day', 'It drafts', 'You check', 'You send'],
     ch: 'co-ai',
     ready: true,
   },
   community: {
     n: 'Community',
     tab: 'community',
-    s: 'Bring clients together: group chats, and journeys where keeping their habits takes everyone further along a route. Nobody is ranked.',
-    flow: ['A group', 'They keep habits', 'They travel together'],
-    ch: '',
-    ready: false,
+    s: 'Bring clients together: group chats they join by choice under a name they pick, and journeys where keeping their habits takes everyone further along a route. The Overview says who is waiting on you. Nobody is ranked, and nothing in a group goes to Ember AI.',
+    flow: ['A group chat', 'They join by choice', 'You welcome and answer', 'A journey together'],
+    ch: 'co-community',
+    ready: true,
   },
   team: {
     n: 'Team',
@@ -437,7 +437,7 @@ export const clientsLinks = () => [
 
 /**
  * What Coach Command needs: Ember with you, told when something needs you, and what you aim for.
- * @param {{ app?: boolean, push?: boolean, canPush?: boolean, targets?: number, biz?: boolean, dash?: boolean, feed?: boolean, canFeed?: boolean, tour?: { all: boolean, done: number, n: number } }} f
+ * @param {{ app?: boolean, push?: boolean, canPush?: boolean, targets?: number, biz?: boolean, dash?: boolean, lights?: number, revDay?: boolean, feed?: boolean, canFeed?: boolean, tour?: { all: boolean, done: number, n: number } }} f
  * @returns {SetupRow[]}
  */
 export function commandSetup(f) {
@@ -473,6 +473,27 @@ export function commandSetup(f) {
       done: (f.targets || 0) > 0,
       go: 'Set them',
       act: 'bkTargets',
+    });
+  rows.push({
+    k: 'lights',
+    part: 'yours',
+    t: 'Your own lights',
+    s: 'Drag a card on the board to give a client the colour you think. Until then it is Ember’s suggestion, dashed.',
+    done: (f.lights || 0) > 0,
+    go: 'The board',
+    act: 'cmHalf',
+    data: { h: 'c' },
+  });
+  if (f.biz)
+    rows.push({
+      k: 'revday',
+      part: 'yours',
+      t: 'Your weekly review',
+      s: 'The day This week asks you to look back and pick one thing to improve. Friday until you choose.',
+      done: !!f.revDay,
+      go: 'Choose the day',
+      act: 'cmHalf',
+      data: { h: 'w' },
     });
   rows.push({
     k: 'arrange',
@@ -518,7 +539,7 @@ export const commandLinks = f => [
 /**
  * What Money needs: a fee for each client and the payments you log; taking cards where Ember offers it.
  * Every amount here is the coach's own typing, and Money is never drawn inside the phone apps.
- * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number }} f
+ * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number, how?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function moneySetup(f) {
@@ -541,6 +562,15 @@ export function moneySetup(f) {
       done: (f.pays || 0) > 0,
       go: 'Log one',
       act: 'trmPayAny',
+    },
+    {
+      k: 'how',
+      part: 'yours',
+      t: 'Your payment details',
+      s: 'How clients pay you (an IBAN, a Revolut name, a link of your own), added to a reminder when you send one.',
+      done: !!f.how,
+      go: 'Add them',
+      act: 'mnHow',
     },
   ];
   if (f.connect)
@@ -575,7 +605,7 @@ export const moneyLinks = () => [
 
 /**
  * What Ember AI needs: how you write and a few lines about your business, both yours to read and wipe.
- * @param {{ tone?: boolean, facts?: number, avoid?: number }} f
+ * @param {{ tone?: boolean, facts?: number, avoid?: number, targets?: number, plan?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function aiSetup(f) {
@@ -606,6 +636,24 @@ export function aiSetup(f) {
       done: (f.avoid || 0) > 0,
       go: 'Add some',
       act: 'memOpen',
+    },
+    {
+      k: 'targets',
+      part: 'yours',
+      t: 'Targets for your week',
+      s: 'Set on Coach Command, so the read of your week says what is on target and what is behind.',
+      done: (f.targets || 0) > 0,
+      go: 'Set them',
+      act: 'bkTargets',
+    },
+    {
+      k: 'plan',
+      part: 'yours',
+      t: 'A plan for this month',
+      s: 'Review last month with Ember AI and keep up to three changes. Their first steps join Your day.',
+      done: !!f.plan,
+      go: 'Review the month',
+      act: 'adMonth',
     },
   ];
 }
@@ -662,6 +710,87 @@ export const teamLinks = () => [
   { k: 'sales', t: 'Sales', s: 'Setters and closers see the leads that are theirs.', tab: 'biz' },
   { k: 'clients', t: 'Clients', s: 'Add a client for one of your coaches.', tab: 'clients' },
 ];
+
+/**
+ * What Community needs, read from the home's own answer (community_home, or the sample worked out on the device).
+ * @param {{ chats?: number, joined?: number, pinned?: number, journeys?: number, everyone?: number, rhythm?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function communitySetup(f) {
+  const n = (/** @type {number | undefined} */ x) => x || 0;
+  return [
+    {
+      k: 'chat',
+      part: 'work',
+      t: 'A group chat',
+      s: 'A conversation for a set of your clients: a programme, a month, or everyone.',
+      done: n(f.chats) > 0,
+      go: 'Start one',
+      act: 'grNew',
+    },
+    {
+      k: 'people',
+      part: 'work',
+      t: 'Clients asked in',
+      s: 'Each client says yes first and picks the name the others see. A chat for everyone asks new clients by itself.',
+      done: n(f.joined) > 0,
+      go: 'Ask clients',
+      act: 'cmhAsk',
+    },
+    {
+      k: 'pin',
+      part: 'work',
+      t: 'A pinned welcome',
+      s: 'What the chat is for and how it works, at the top for everyone who joins.',
+      done: n(f.pinned) > 0,
+      go: 'Write it',
+      act: 'cmhPin',
+    },
+    {
+      k: 'rhythm',
+      part: 'yours',
+      t: 'A weekly post',
+      s: 'Your own words, posted by itself on a day and time each week: a Monday question, a Friday photo. Nothing is written for you.',
+      done: n(f.rhythm) > 0,
+      go: 'Set one',
+      act: 'cmhRhythm',
+    },
+    {
+      k: 'journey',
+      part: 'yours',
+      t: 'A journey together',
+      s: 'Keeping their habits takes everyone along a route to a finish anyone can reach. Nobody is ranked.',
+      done: n(f.journeys) > 0,
+      go: 'Start one',
+      act: 'jrNew',
+    },
+    {
+      k: 'everyone',
+      part: 'yours',
+      t: 'A chat every client is asked to',
+      s: 'New clients are asked as they join you, so nobody has to be added by hand.',
+      done: n(f.everyone) > 0,
+      go: 'Set it',
+      act: 'grNew',
+    },
+  ];
+}
+
+/**
+ * What Community connects to, each a door to that area.
+ * @param {{ casts?: boolean }} f
+ * @returns {SetupLink[]}
+ */
+export function communityLinks(f) {
+  return [
+    { k: 'clients', t: 'Clients', s: 'Who can be asked into a group: the clients you coach.', tab: 'clients' },
+    { k: 'habits', t: 'Habits', s: 'A journey counts the habits you set, done on their own days.', tab: 'hbs' },
+    ...(f && f.casts
+      ? [{ k: 'casts', t: 'Broadcasts', s: 'One message to many, each read on their own.', tab: 'casts' }]
+      : []),
+    { k: 'library', t: 'Library', s: 'Guides and files you can share into a chat.', tab: 'library' },
+  ];
+}
 
 /**
  * How far an area's setup has got: only "Get it working" counts, since the rest is optional.
