@@ -1082,3 +1082,74 @@ test('content_draft: a coach-side draft with a check that drops a promised resul
   assert.equal(contentDraftCheck('no json here'), null);
   assert.equal(contentDraftCheck({ ideas: [] }), null);
 });
+
+test('the Ember AI page agents: every number in a read is one Ember counted', async () => {
+  const { numbersIn, allowedNumbers, lineCheck, numbersReadCheck, monthReviewCheck, callContentCheck, scrubNames } =
+    await import('../functions/_shared/agents.js');
+  assert.deepEqual(numbersIn('From 12 to 15 enquiries, €1,200 and 58% (Q3 aside)'), [12, 15, 1200, 58]);
+  const allowed = allowedNumbers([12, 15, 1200, 3, 25]);
+  assert.ok(allowed.has(3) && allowed.has(25), 'the change, sent by the app, may be said');
+  assert.ok(!allowedNumbers([12, 15]).has(3), 'nothing is worked out from pairs here');
+  assert.equal(lineCheck('Enquiries rose by 3, to 15.', allowed), 'ok');
+  assert.equal(lineCheck('You had 40 enquiries.', allowed), 'number');
+  assert.equal(lineCheck('Clients will lose 5 kg guaranteed.', allowedNumbers([5])), 'claim');
+
+  const read = numbersReadCheck(
+    JSON.stringify({
+      reasons: [
+        'Enquiries went from 12 to 15, which may come from the new link.',
+        'Show rate may be 90% now.',
+        'Calls could have dropped because fewer people booked.',
+      ],
+      ask: 'What did you post on the days 15 enquiries came in?',
+    }),
+    [12, 15, 1200, 3],
+  );
+  assert.equal(read.reasons.length, 2);
+  assert.equal(read.left, 1, 'a line with an invented number is taken out and counted');
+  assert.match(read.ask, /15/);
+  assert.equal(numbersReadCheck('no json', [1]), null);
+  assert.ok(TASKS.numbers_read.check(JSON.stringify({ reasons: ['Up 3.'] }), { nums: '12,15,3' }).reasons.length === 1);
+  assert.equal(TASKS.numbers_read.check(JSON.stringify({ reasons: ['Up 30.'] }), { nums: '12,15' }).left, 1);
+
+  const month = monthReviewCheck(
+    JSON.stringify({
+      said: 'You won 4 clients. You will double income next month. Calls held steady at 10.',
+      items: [
+        { change: 'Answer new enquiries the same day', figure: 'Reply time was 30 hours', step: 'Block 15 minutes at 6pm', measure: 'Median reply time' },
+        { change: 'Book more calls', figure: '10 calls', step: 'Add the booking link to your bio', measure: 'Calls booked' },
+        { change: 'Follow up', figure: 'Three went quiet', step: 'Message them', measure: 'Replies' },
+        { change: 'Fourth', figure: 'x', step: 'y', measure: 'z' },
+      ],
+    }),
+    [4, 10, 30],
+  );
+  assert.equal(month.items.length, 3, 'three things at most');
+  assert.equal(month.items[0].step, 'Block 15 minutes at 6pm', 'a first step may say how long and when');
+  assert.equal(lineCheck('Reply time was 15 minutes', allowedNumbers([4])), 'number', 'but only in a step');
+  assert.doesNotMatch(month.said, /double/, 'a promise is taken out');
+  assert.match(month.said, /won 4 clients/);
+
+  const ideas = callContentCheck(
+    JSON.stringify({
+      ideas: [
+        { title: 'Time is the real worry', platform: 'ig', hook: 'Most people think they have no time.', caption: 'Three sessions of 30 minutes is enough to start.', from: 'A question about time' },
+        { title: 'Mary asked about meals', platform: 'ig', hook: 'Mary asked', caption: 'Mary wanted to know.', from: '' },
+        { title: 'Results', platform: 'myspace', hook: 'Lose 10 kg in 4 weeks.', caption: 'It works. You will lose 10 kg.', from: '' },
+      ],
+    }),
+    ['Mary'],
+  );
+  assert.equal(ideas.ideas.length, 2, 'an idea that names someone is dropped whole');
+  assert.equal(ideas.ideas[1].platform, 'other');
+  assert.doesNotMatch(ideas.ideas[1].caption + ideas.ideas[1].hook, /10 kg/);
+  assert.ok(ideas.dropped.includes('a name'));
+  assert.equal(
+    scrubNames('Hi Mary, mail mary@x.ie or ring 087 123 4567', ['Mary']),
+    'Hi [name], mail [email] or ring [number]',
+  );
+  for (const n of ['numbers_read', 'month_review', 'call_content']) {
+    assert.equal(scopeOf(n, TASKS[n]), 'business', n + ' is never a seat\'s');
+    assert.ok(TASKS[n].business, n + ' asks the business consent first');
+  }
+});

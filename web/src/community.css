@@ -1,0 +1,202 @@
+/* Community's Overview (08vz-cmyhome.js) and the area's bar on its three pages */
+.cmy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s3);
+  margin: var(--s2) 0 var(--s4);
+}
+.cmy-bar .cmy-seg {
+  margin: 0;
+  max-width: 400px;
+  flex: 1 1 280px;
+}
+.cmy-ah {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.cmh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.cmh-grid > .stack {
+  gap: var(--s4);
+}
+@media (max-width: 899px) {
+  .cmh-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cmh-rows,
+.cmh-gs {
+  display: flex;
+  flex-direction: column;
+}
+.cmh-r,
+.cmh-g {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  color: inherit;
+  background: none;
+  width: 100%;
+}
+.cmh-r:first-child,
+.cmh-g:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.cmh-g {
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.cmh-g:hover b {
+  text-decoration: underline;
+}
+.cmh-r b,
+.cmh-g b {
+  display: block;
+}
+.cmh-s {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.cmh-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--soft, rgba(127, 127, 127, 0.1));
+  color: var(--ember);
+}
+.cmh-ic .ic,
+.cmh-ic .way {
+  width: 18px;
+  height: 18px;
+}
+.cmh-r[data-k='report'] .cmh-ic {
+  color: var(--bad);
+}
+.cmh-r .btn {
+  flex: none;
+}
+.cmh-figs > div {
+  min-width: 84px;
+}
+@media (max-width: 479px) {
+  .cmh-r {
+    flex-wrap: wrap;
+  }
+  .cmh-r > .grow {
+    flex: 1 1 calc(100% - 34px - var(--s3) - 1px);
+  }
+  .cmh-r .btn {
+    margin-left: calc(34px + var(--s3));
+  }
+  .cmy-bar .ah-w,
+  .cmy-bar .ah-n {
+    display: none;
+  }
+}
+
+/* round 2: a call and a poll inside a group chat's bubble */
+.gc-ask {
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  min-width: min(240px, 100%);
+}
+.bub.me .gc-ask {
+  color: var(--ink);
+}
+.gc-ask .cmh-ic {
+  width: 30px;
+  height: 30px;
+}
+.gc-call[data-st='over'] {
+  opacity: 0.7;
+}
+.gc-tally {
+  color: var(--muted);
+}
+.gc-opts-l {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gc-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  width: 100%;
+}
+button.gc-opt {
+  cursor: pointer;
+}
+.gc-opt.on {
+  border-color: var(--ember);
+}
+.gc-opt > :not(.gc-bar) {
+  position: relative;
+}
+.gc-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ember-soft);
+}
+.gc-opt .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ember);
+}
+.gc-ans button {
+  min-height: 36px;
+}
+
+.gc-ask a.btn {
+  text-decoration: none;
+  align-self: flex-start;
+}
+.gc-ask .grow {
+  text-align: left;
+}
+.gc-ask .gc-opt .grow {
+  font-size: 14px;
+}
+.bub.me .gc-ask span {
+  opacity: 1;
+}
+.gc-ask small {
+  font-size: 12px;
+}

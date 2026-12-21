@@ -98,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 5,
+      v: 6,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -125,8 +125,8 @@ export const TOURS = {
         {
           at: 'dash.todo',
           go: 'co.home',
-          t: 'Who needs you, one row a person',
-          s: 'Everything waiting about someone sits on their row, the most pressing first. The chips above keep one kind: check-ins, messages, clients to look at.',
+          t: 'Needs you, first on the page',
+          s: 'Everything waiting about someone sits on their row, the most pressing first, with Sales and money beside your clients. The chips above keep one kind.',
         },
         {
           at: 'dash.brief',
@@ -144,8 +144,8 @@ export const TOURS = {
         {
           at: 'dash.switch',
           go: 'co.home',
-          t: 'Coaching and Business',
-          s: 'Business turns this page to your figures: leads, new clients, who is active, who left and how fast you reply, each against a target you set. C and B switch on a computer.',
+          t: 'Today, This week and Numbers',
+          s: 'This week is your weekly review: who moved, how the business went, and one thing to do better. Numbers is every figure against your targets. T, W and N switch on a computer.',
         },
       ],
     },
@@ -630,7 +630,7 @@ export const TOURS = {
     },
     {
       id: 'co-money',
-      v: 1,
+      v: 2,
       t: 'Money',
       s: 'What each client pays, what came in, and who renews soon.',
       mins: 2,
@@ -638,16 +638,16 @@ export const TOURS = {
       area: 'money',
       steps: [
         {
-          at: 'money.typed',
+          at: 'money.live',
           go: 'co.money',
-          t: 'Payments you logged',
-          s: 'Fees, packs and sales you typed in, by the month. Ember holds no money: these are your own figures, marked Typed in.',
+          t: 'What is switched on',
+          s: 'Each way money reaches you, in a word. Payments you log count from day one; card payments say Live only once Stripe says your account can take them.',
         },
         {
-          at: 'biz.money',
+          at: 'money.figs',
           go: 'co.money',
-          t: 'Payments from clients',
-          s: 'Once you connect a payment account of your own, clients can pay you directly and it shows here. Nothing is sold inside the phone apps.',
+          t: 'Where it stands',
+          s: 'What came in this month, what is owed and who renews, counted from what you logged. This month ticks off what is due with one press each.',
         },
         {
           at: 'client.term',
@@ -665,7 +665,7 @@ export const TOURS = {
     },
     {
       id: 'co-ai',
-      v: 1,
+      v: 2,
       t: 'Ember AI',
       s: 'Ask it about your coaching; it prepares and you send.',
       mins: 2,
@@ -677,6 +677,24 @@ export const TOURS = {
           go: 'co.ai',
           t: 'Ask anything',
           s: 'About a client, your list, the pipeline or how Ember works. Each answer says what it was worked from, and nothing is sent or saved until you press.',
+        },
+        {
+          at: 'ai.day',
+          go: 'co.ai',
+          t: 'Your day',
+          s: 'What needs you today, check-ins first, then messages, then leads. Draft one, or Draft the lot: it says how many first, and every draft waits for you, unsent.',
+        },
+        {
+          at: 'ai.numbers',
+          go: 'co.ai',
+          t: 'Your numbers',
+          s: 'Last week as Coach Command counts it, and what moved. Ember AI’s read may only use those figures, and Review the month leaves you three changes to keep or leave.',
+        },
+        {
+          at: 'ai.call',
+          go: 'co.ai',
+          t: 'Posts from a call',
+          s: 'Paste a sales call you recorded elsewhere. Names come out on your device first, and the ideas are about the topic, never the person.',
         },
         {
           at: 'ai.meter',
@@ -736,6 +754,61 @@ export const TOURS = {
           go: 'co.team',
           t: 'How this works and Set up',
           s: 'How this works brings this back at any time. Set up beside it starts the team and invites your first coach, ticking each once it is done.',
+        },
+      ],
+    },
+    {
+      /* Community's Overview, on the sample chat and journey: while this chapter runs the Overview counts the samples
+         even for a coach with groups of their own (cmhData), so no member's chosen name is on the screen under a
+         card. No step presses anything. */
+      id: 'co-community',
+      v: 1,
+      t: 'Your community',
+      s: 'Group chats and journeys, and who in them is waiting on you.',
+      mins: 1,
+      needs: 'samples',
+      steps: [
+        {
+          at: 'cmy.home',
+          go: 'co.cmy',
+          t: 'Community in one place',
+          s: 'The Overview first, then your group chats and your challenges. What you are looking at is a sample chat and journey of your Sample clients: invented, and never sent.',
+        },
+        {
+          at: 'cmy.needs',
+          go: 'co.cmy',
+          t: 'Needs you',
+          s: 'A question unanswered after three hours, someone new to welcome, a report, travellers gone quiet. Welcome and Reply open the chat with the words started; you press Send.',
+        },
+        {
+          at: 'cmy.week',
+          go: 'co.cmy',
+          t: 'This week',
+          s: 'Four counts: who is in your chats, who wrote or reacted, your own posts and who is on a journey now. Counted from what people did, never from what they shared with you alone.',
+        },
+        {
+          at: 'cmy.groups',
+          go: 'co.cmy',
+          t: 'Your groups',
+          s: 'A line a chat and a journey, counted by Ember: how many took part and when you last posted. Tap one to open it.',
+        },
+        {
+          at: 'cmy.chats',
+          go: 'co.cmy',
+          t: 'Group chats',
+          s: 'Each client says yes first and picks the name the others see. Everyone writes, or only you write and they react. You can remove anything.',
+        },
+        {
+          at: 'cmy.journeys',
+          go: 'co.cmy',
+          t: 'Challenges',
+          s: 'A route your clients travel by keeping the habits you set, to a finish everyone can reach. Nobody is ranked.',
+        },
+        {
+          at: 'area.setup',
+          go: 'co.cmy',
+          t: 'Set up, always here',
+          s: 'A chat, clients asked in and a pinned welcome get it working, each ticked once it is saved. How this works beside it brings this tour back.',
         },
       ],
     },
@@ -914,6 +987,7 @@ export const TOUR_LEFT_OUT = {
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.team': 'The Team chapter opens the page by its own move, and the page names itself',
+    'nav.cmyhome': "Community's own chapter, Your community, opens the Overview by its move and lights the page itself",
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
     'nav.journeys':
       'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',

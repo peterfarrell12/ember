@@ -83,7 +83,16 @@ test('an offer is made safe, and a workspace keeps twelve at most', () => {
     pkg: 'p1',
     prog: 'g1',
     pay: '',
+    fee: null,
+    every: 'month',
   });
+  // the fee the client then pays, for Money (A1): a number above nought, and how often from the fixed list
+  assert.deepEqual((({ fee, every }) => ({ fee, every }))(slOfferClean({ n: 'Monthly', fee: '150', every: '4wk' })), {
+    fee: 150,
+    every: '4wk',
+  });
+  assert.equal(slOfferClean({ n: 'Odd', fee: 'x', every: 'daily' }).every, 'month');
+  assert.equal(slOfferClean({ n: 'Odd', fee: 'x' }).fee, null);
   assert.equal(slOfferClean({ n: '' }), null);
   const loose = slOfferClean({ n: 'Loose', value: 'lots', months: 99, inst: 0, dep: 5000 });
   assert.equal(loose.value, null);

@@ -501,7 +501,7 @@ try {
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
     assert.equal(await a.locator("#chipBell:not(.hide)").count(), 1);
     await a.click('nav.tabs .sb-i[data-tab="home"]');
-    assert.match(await text(a, "#main"), /Recent activity[\s\S]*To do[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription/i);
+    assert.match(await text(a, "#main"), /Needs you[\s\S]*Recent activity[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription/i);
     await shot(a, "desk-home", true);
     await a.click('nav.tabs .sb-i[data-tab="clients"]');
     await a.waitForSelector("table.ctab");

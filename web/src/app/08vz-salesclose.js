@@ -826,6 +826,16 @@ A.slxInvite = async (d, el) => {
       $('#ciPkg').value = o.pkg;
       CI.pkg = o.pkg;
     }
+    // the client's term and fee from the sale, for the coach to check (Money A1): the term names the sale
+    if (slxCash() && typeof CIT !== 'undefined') {
+      const st = saleTerm(o, { value: slMoneyNum(ed.value), plan: ed.plan });
+      CIT.fee = st.fee;
+      CIT.every = st.every;
+      CIT.len = st.len;
+      CI.sale = ed.id;
+      const box = $('#ciTerm');
+      if (box) box.outerHTML = ciTermHtml(); // drawn again with the sale's figures in it, open
+    }
     ciKeep();
     ciDraw();
   }, 400);
@@ -853,6 +863,8 @@ A.slxOweOpen = async ({ lead }) => {
    phone apps too. */
 function slxQueueRows() {
   if (!slOn() || SLS.sample || !slMoney()) return [];
+  // the owner on the web has these in Money's own rows (mnQueueRows), from the one list of what is owed
+  if (slOwner() && slxCash() && typeof mnQueueRows === 'function') return [];
   return slOwedGroups(SLS.owed || [], today())
     .filter(x => x.lateN)
     .map(x => ({
@@ -878,6 +890,8 @@ A.slOffers = () => {
     value: o.value == null ? '' : String(o.value),
     dep: o.dep == null ? '' : String(o.dep),
     months: o.months == null ? '' : String(o.months),
+    fee: o.fee == null ? '' : String(o.fee),
+    every: o.every || 'month',
   }));
   SLX.offOpen = SLX.off.length === 1 ? 0 : -1;
   if (libOn())
@@ -915,7 +929,9 @@ function slxOffDraw() {
                   n =>
                     `<option value="${n}" ${n === Number(o.inst) ? 'selected' : ''}>${n === 1 ? 'Paid in one' : n}</option>`,
                 )
-                .join('')}</select></label></div>`
+                .join('')}</select></label></div>
+              <div class="sl-two"><label class="f">Their fee once they start, if any<input class="inp" data-on="slxOffF" data-i="${i}" data-k="fee" inputmode="decimal" maxlength="10" value="${esc(o.fee || '')}" placeholder="None"></label><label class="f">Paid<select class="inp" data-on="slxOffF" data-i="${i}" data-k="every">${TERM_EVERY.map(([k, w]) => `<option value="${k}" ${k === (o.every || 'month') ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label></div>
+              <p class="tiny muted">The fee fills in their term in Money when you invite them from a sale. Leave it empty if the sale above is all they pay.</p>`
                   : ''
               }
               ${slxPayLinkOn() ? `<label class="f">Your payment link for it, if you have one<input class="inp" data-on="slxOffF" data-i="${i}" data-k="pay" type="url" maxlength="280" autocapitalize="none" value="${esc(o.pay || '')}" placeholder="https://"></label><p class="tiny muted">A link of your own, such as Stripe, PayPal or Revolut. Ember takes no payment: you copy it from the sale and paste it to them.</p>` : ''}
@@ -939,7 +955,19 @@ A.slxOffOpen = ({ i }) => {
   slxOffDraw();
 };
 A.slxOffAdd = () => {
-  SLX.off.push({ id: '', n: '', value: '', months: '', inst: 1, dep: '', pkg: '', prog: '', pay: '' });
+  SLX.off.push({
+    id: '',
+    n: '',
+    value: '',
+    months: '',
+    inst: 1,
+    dep: '',
+    pkg: '',
+    prog: '',
+    pay: '',
+    fee: '',
+    every: 'month',
+  });
   SLX.offOpen = SLX.off.length - 1;
   slxOffDraw();
   const f = $('#slxOff .slx-off.open input');
@@ -957,6 +985,8 @@ A.slxOffSave = async (d, el) => {
       return toast(`Write what “${o.n}” is worth as a number, such as 1800.`);
     if (String(o.dep).trim() && (slMoneyNum(o.dep) == null || slMoneyNum(o.dep) < 0))
       return toast(`Write the deposit of “${o.n}” as a number.`);
+    if (String(o.fee || '').trim() && (slMoneyNum(o.fee) == null || slMoneyNum(o.fee) < 0))
+      return toast(`Write the fee of “${o.n}” as a number, such as 150.`);
     if (String(o.pay || '').trim() && !slPayUrl(o.pay))
       return toast(`The payment link of “${o.n}” should start with https://`);
   }

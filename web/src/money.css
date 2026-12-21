@@ -1,0 +1,86 @@
+/* Money, round two (18 December 2026): the strip, the empty page's three ways to start, This month, Coming in and
+   the client's payment details. The rest of Money's styles sit in client.css with the term card. */
+#mnLive .mh-live {
+  margin-bottom: 0;
+}
+#mnLive button.mh-live-i {
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+#mnLive button.mh-live-i:hover {
+  border-color: var(--ink-3, var(--line));
+}
+#mnLive .mh-live-i .tiny {
+  color: var(--ink-2, var(--muted));
+}
+.mn-starts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.mn-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r, 14px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mn-start:hover {
+  border-color: var(--ink-3, var(--line));
+}
+.mn-weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--s2);
+}
+.mn-wk {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r, 14px);
+  min-width: 0;
+}
+.mn-wk.none b {
+  color: var(--ink-3, var(--muted));
+  font-weight: 500;
+}
+#mnMonthCard .grow {
+  min-width: 0;
+}
+.mn-month-opts .f {
+  flex: 1 1 140px;
+}
+#mnMonthL .mn-r b.tn {
+  white-space: nowrap;
+}
+.mn-howc {
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r, 14px);
+}
+@media (max-width: 700px) {
+  .mn-starts {
+    grid-template-columns: 1fr;
+  }
+}
+.mn-howck {
+  gap: var(--s2);
+  align-items: flex-start;
+}
+.mn-howck input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+}

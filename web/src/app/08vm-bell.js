@@ -111,6 +111,8 @@ function bellItems() {
     }
   }
   if (typeof slBellRows === 'function') out.push(...slBellRows());
+  // Money: a payment that looks missed, a term ending soon or passed with nothing recorded; never an amount
+  out.push(...mnBellRows());
   // a lead whose day to get back to them has come
   for (const l of leadsDue())
     out.push({
@@ -278,6 +280,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();
+  if (i.go === 'money') return A.mnOpen();
   if (i.go === 'team') return A.tmGo();
   if (i.go === 'plan') return A.payPlan();
   if (i.c) A.coClient({ id: i.c.id });

@@ -67,7 +67,7 @@ function coSidebar() {
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
   if (guided()) {
-    const cy = here === 'community' ? 'groups' : here,
+    const cy = here,
       one = (tab, icon, label, tour, cur) =>
         `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="${tour}" ${cur ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
       ck = coachingOn() || ckInbox().length ? due : 0,
@@ -96,9 +96,9 @@ function coSidebar() {
         [
           'community',
           'Community',
-          ['groups', 'journeys', 'casts'],
-          0,
-          `${areaOn('community') ? one('groups', 'users', 'Group chats', 'nav.community', cy === 'groups') + one('journeys', 'trophy', 'Challenges', 'nav.journeys', cy === 'journeys') : ''}
+          ['community', 'groups', 'journeys', 'casts'],
+          cmhCount(),
+          `${areaOn('community') ? `<button class="sb-i" data-act="tab" data-tab="community" data-tour="nav.cmyhome" ${cy === 'community' ? 'aria-current="page"' : ''}>${ic('grid')}<span>Overview</span>${cmhCount() ? `<b class="sb-n hot">${cmhCount()}</b>` : ''}</button>` + one('groups', 'users', 'Group chats', 'nav.community', cy === 'groups') + one('journeys', 'trophy', 'Challenges', 'nav.journeys', cy === 'journeys') : ''}
     ${coachingOn() ? item('casts', 'send', 'Broadcasts') : ''}
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}`,
         ],

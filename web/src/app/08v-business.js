@@ -103,33 +103,161 @@ You will tell me about any injury, illness or medical condition, and about anyth
 You train at your own pace and stop if something hurts or feels wrong.
 
 Either of us can end this at any time by telling the other.`;
+/* Money wave B6: up to five templates of the coach's own (CO.agreeTpl), each with {name}, {start}, {end} and {fee}
+   filled for the client (agrFill in business.js); the fee only on the web. What is sent is the words with the
+   fields filled, and once signed it is never changed: a new agreement is a new one to sign. An agreement's end
+   offers to set the term's end. Ember says it is not legal advice. */
+const AGS = { raw: '', start: '', end: '', tpl: '' };
+const agrVals = c => {
+  const t = typeof termOf === 'function' ? termOf(c) : null;
+  return {
+    name: c.name,
+    start: AGS.start ? longDate(AGS.start) : '',
+    end: AGS.end ? longDate(AGS.end) : '',
+    fee: t && t.fee && typeof trmCash === 'function' && trmCash() ? feeWords(t) : '',
+  };
+};
+function agrPreview(c) {
+  const f = agrFill(AGS.raw, agrVals(c)),
+    words = Object.fromEntries(AGR_FIELDS);
+  return `${f.left.length ? `<p class="small" id="agLeft"><span class="pill bad">To fill in</span> ${f.left.map(k => esc('{' + k + '}') + ' (' + esc(words[k]) + (k === 'fee' && !trmCash() ? ', filled on Ember on the web' : '') + ')').join(', ')}</p>` : ''}<div class="small ag-pv" id="agP" style="white-space:pre-wrap">${esc(f.text)}</div>`;
+}
+function agrTplHtml() {
+  const list = agrTpls(CO.agreeTpl);
+  return `<div class="two"><label class="f">Start from<select class="inp" id="agTpl" data-on="agTpl"><option value="">${AGS.tpl === '' ? 'As it is' : 'Ember’s starter'}</option>${list.map(t => `<option value="${esc(t.id)}" ${AGS.tpl === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select></label>${AGS.tpl ? `<button class="link small" data-act="agTplDrop" style="align-self:flex-end">Remove this template</button>` : ''}</div>`;
+}
 A.coAgree = () => {
   const c = getClient(CC),
-    rec = CO.clients[c.id] || {};
+    rec = CO.clients[c.id] || {},
+    t = typeof termOf === 'function' ? termOf(c) : null;
+  AGS.raw = (rec.agree && (rec.agree.raw || rec.agree.text)) || CO.agreeText || AGREE_START;
+  AGS.start = (rec.agree && rec.agree.start) || (t && t.starts_on) || today();
+  AGS.end = (rec.agree && rec.agree.end) || (t && t.ends_on) || '';
+  AGS.tpl = '';
+  const signed = c.link && ((CG.ck || {})[c.link] || []).some(k => k.kind === 'agree');
   openSheet(
-    `${sh('An agreement for ' + c.name.split(' ')[0])}<div class="sheet-b"><label class="f">The agreement<textarea class="inp" id="agT" rows="14" maxlength="6000">${esc((rec.agree && rec.agree.text) || CO.agreeText || AGREE_START)}</textarea></label><p class="tiny muted">${esc(c.name.split(' ')[0])} reads this in their app and signs by typing their name. The words are yours: what Ember starts you with is a plain starter, not legal advice. Have your insurer or a solicitor read your own version, and remember that a signature does not remove your duty of care.</p></div><div class="sheet-f"><button class="btn" data-act="coAgreeSend">Send it to sign</button></div>`,
+    `${sh('An agreement for ' + c.name.split(' ')[0])}<div class="sheet-b"><div id="agTplRow">${agrTplHtml()}</div>
+    <div class="two"><label class="f">Starts<input class="inp" type="date" id="agS" value="${esc(AGS.start)}" data-on="agF"></label><label class="f">Ends<input class="inp" type="date" id="agE" value="${esc(AGS.end)}" data-on="agF"></label></div>
+    <label class="f">The agreement<textarea class="inp" id="agT" rows="12" maxlength="6000" data-on="agF">${esc(AGS.raw)}</textarea></label>
+    <p class="tiny muted">Fields filled in for each client: ${AGR_FIELDS.map(f => esc('{' + f[0] + '}')).join(', ')}.</p>
+    <details class="ag-what"><summary class="small">What ${esc(c.name.split(' ')[0])} will read</summary><div id="agPw">${agrPreview(c)}</div></details>
+    <div class="row" style="gap:var(--s2);flex-wrap:wrap;align-items:flex-end"><label class="f grow">Save these words as a template<input class="inp" id="agTn" maxlength="40" placeholder="A name, like 12 weeks"></label><button class="btn sm ghost" data-act="agTplSave">Save</button></div>
+    <p class="tiny muted">${esc(c.name.split(' ')[0])} reads this in their app and signs by typing their name. ${signed ? 'What they already signed stays exactly as it was; this sends a new one to sign. ' : ''}The words are yours: what Ember starts you with is a plain starter, not legal advice. Have your insurer or a solicitor read your own version, and remember that a signature does not remove your duty of care.</p></div><div class="sheet-f"><button class="btn" data-act="coAgreeSend">Send it to sign</button></div>`,
     true,
   );
 };
+I.agF = () => {
+  const c = getClient(CC);
+  AGS.raw = $('#agT') ? $('#agT').value : AGS.raw;
+  AGS.start = $('#agS') ? $('#agS').value : AGS.start;
+  AGS.end = $('#agE') ? $('#agE').value : AGS.end;
+  if (c && $('#agPw')) $('#agPw').innerHTML = agrPreview(c);
+};
+I.agTpl = el => {
+  const t = agrTpls(CO.agreeTpl).find(x => x.id === el.value);
+  AGS.tpl = t ? t.id : '';
+  AGS.raw = t ? t.text : CO.agreeText || AGREE_START;
+  if ($('#agT')) $('#agT').value = AGS.raw;
+  $('#agTplRow').innerHTML = agrTplHtml();
+  I.agF();
+};
+A.agTplSave = () => {
+  const n = ($('#agTn').value || '').trim(),
+    list = agrTpls(CO.agreeTpl);
+  I.agF();
+  if (!n) return toast('Give the template a name.');
+  const same = list.find(t => t.n.toLowerCase() === n.toLowerCase());
+  if (!same && list.length >= AGR_TPL_MAX) return toast('You keep five templates at most. Remove one first.');
+  const t = agrTplClean({ id: same ? same.id : 'a' + Date.now().toString(36), n, text: AGS.raw });
+  if (!t) return toast('Write the agreement first.');
+  CO.agreeTpl = same ? list.map(x => (x.id === same.id ? t : x)) : [...list, t];
+  saveCO();
+  AGS.tpl = t.id;
+  $('#agTn').value = '';
+  $('#agTplRow').innerHTML = agrTplHtml();
+  toast(same ? 'Template updated' : 'Saved as a template');
+};
+A.agTplDrop = () => {
+  CO.agreeTpl = agrTpls(CO.agreeTpl).filter(t => t.id !== AGS.tpl);
+  saveCO();
+  AGS.tpl = '';
+  $('#agTplRow').innerHTML = agrTplHtml();
+  toast('Template removed. Agreements already sent are not changed.');
+};
 A.coAgreeSend = async () => {
-  const c = getClient(CC),
-    text = ($('#agT').value || '').trim().slice(0, 6000);
-  if (text.length < 40) return toast('Write the agreement first.');
-  if (!(await pushAssign(c.uid, 'agree', { text }))) return;
-  CO.agreeText = text; // the coach's own wording, ready for the next client
-  recOf(c.id).agree = { text, d: today() };
+  const c = getClient(CC);
+  I.agF();
+  const raw = AGS.raw.trim().slice(0, 6000);
+  if (raw.length < 40) return toast('Write the agreement first.');
+  const f = agrFill(raw, agrVals(c));
+  if (f.left.length) return toast('Fill in ' + f.left.map(k => '{' + k + '}').join(', ') + ' first, or take it out.');
+  if (!(await pushAssign(c.uid, 'agree', { text: f.text }))) return;
+  CO.agreeText = raw; // the coach's own wording, ready for the next client
+  recOf(c.id).agree = {
+    text: f.text,
+    raw,
+    d: today(),
+    ...(AGS.start ? { start: AGS.start } : {}),
+    ...(AGS.end ? { end: AGS.end } : {}),
+  };
   saveCO();
   cvLog(c.id, 'Sent an agreement to sign');
   closeSheet();
   renderClient();
   toast('Sent. You will see it here when they sign.');
 };
+/* an agreement that names its end offers to set the term to end then; nothing changes until the coach presses */
+function agrTermLine(c, rec) {
+  const end = rec.agree && rec.agree.end;
+  if (!end || typeof termOf !== 'function' || !trmCan(c)) return '';
+  const t = termOf(c);
+  if (t && (t.kind === 'rolling' || t.ends_on === end)) return '';
+  if (end <= today()) return '';
+  return `<p class="small" id="agTerm">The agreement runs to ${esc(longDate(end))}${t ? ', and the term ends ' + esc(trmFmt(t.ends_on)) : ''}. <button class="link small" data-act="agTerm">${t ? 'End the term then' : 'Set a term to match'}</button></p>`;
+}
+A.agTerm = async () => {
+  const c = getClient(CC),
+    rec = (c && CO.clients[c.id]) || {},
+    end = rec.agree && rec.agree.end;
+  if (!c || !end) return;
+  const t = termOf(c);
+  if (!t) {
+    A.trmEdit({ c: c.id });
+    const start = rec.agree.start || today(),
+      wk = Math.max(1, Math.round(daysBetween(start, end) / 7));
+    TRE.f = { ...TRE.f, starts_on: start, kind: 'weeks', len: wk };
+    if ($('#trmForm')) $('#trmForm').innerHTML = trmFormHtml(false);
+    return toast('Check the weeks and the fee, then save.');
+  }
+  if (end <= t.starts_on) return toast('The agreement ends before this term started.');
+  try {
+    await trmRpc('client_term_put', {
+      p: {
+        id: t.id,
+        starts_on: t.starts_on,
+        kind: t.kind,
+        len: t.len,
+        ends_on: end,
+        fee: t.fee,
+        currency: t.currency,
+        every: t.every,
+        note: t.note,
+        name: t.name,
+      },
+    });
+    await trmLoad(true);
+    toast('The term now ends ' + trmFmt(end));
+    renderClient();
+  } catch (e) {
+    toast('That did not save. Check your connection and try again.');
+  }
+};
 function cgAgreeCard(c) {
   if (c.kind !== 'live' || !c.link) return '';
   const rec = CO.clients[c.id] || {},
     signed = ((CG.ck || {})[c.link] || []).find(k => k.kind === 'agree'),
     who = signed && (signed.answers.find(a => a.q === 'Signed by') || {}).a;
-  return `<section class="card stack" id="cgAgree"><div class="between"><h2>Agreement</h2><button class="link" data-act="coAgree">${rec.agree ? 'Send a new one' : 'Write one'}</button></div><p class="small muted">${signed ? 'Signed by ' + esc(who || c.name) + ' ' + inDate(dkey(new Date(signed.created_at))) + '.' : rec.agree ? 'Sent ' + inDate(rec.agree.d) + '. Waiting for them to sign.' : 'What you each agree to, in your own words, signed in their app by typing their name.'}</p>${signed ? `<button class="btn sm ghost" data-act="cgCkOpen" data-id="${signed.id}" style="align-self:flex-start">Read what was signed</button>` : ''}</section>`;
+  return `<section class="card stack" id="cgAgree"><div class="between"><h2>Agreement</h2><button class="link" data-act="coAgree">${rec.agree ? 'Send a new one' : 'Write one'}</button></div><p class="small muted">${signed ? 'Signed by ' + esc(who || c.name) + ' ' + inDate(dkey(new Date(signed.created_at))) + '.' : rec.agree ? 'Sent ' + inDate(rec.agree.d) + '. Waiting for them to sign.' : 'What you each agree to, in your own words, signed in their app by typing their name.'}</p>${signed ? `<button class="btn sm ghost" data-act="cgCkOpen" data-id="${signed.id}" style="align-self:flex-start">Read what was signed</button>` : ''}${agrTermLine(c, rec)}</section>`;
 }
 /* the client: read it, type a name, sign */
 const agreeDue = () => coached() && P.co && P.co.agree && P.co.agree.text && P.agreeSent !== P.co.agree.v;
@@ -176,20 +304,31 @@ A.agreeSign = async () => {
   }
 };
 
-/* ---------- a pack of sessions that counts down ---------- */
+/* ---------- a pack of sessions that counts down (Money B3: dated uses, a price on the web, a last day) ---------- */
+const packOf = c => packClean((CO.clients[c.id] || {}).pack);
 function cgPackCard(c) {
   if (c.kind === 'me') return '';
-  const pk = (CO.clients[c.id] || {}).pack;
+  const pk = packOf(c),
+    st = pk && packState(pk, today()),
+    cash = typeof trmCash === 'function' && trmCash();
   return `<section class="card stack" id="cgPack"><div class="between"><h2>Sessions pack</h2><button class="link" data-act="coPack">${pk ? 'Change' : 'Set'}</button></div>${
-    pk
-      ? `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left</span></div><div class="bar ${pk.of - pk.used <= 1 ? 'ember' : ''}"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div><div class="row" style="gap:10px"><button class="btn sm" data-act="coPackUse" ${pk.used >= pk.of ? 'disabled' : ''}>${ic('check')} One done</button>${pk.used ? `<button class="link" data-act="coPackUndo">Take one back</button>` : ''}</div>`
-      : `<p class="small muted">For in-person or call sessions bought as a block: how many there are and how many are left. They see the count too.</p>`
+    pk && st
+      ? `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${Math.max(0, st.left)}</span><span class="muted small">of ${pk.of} sessions left${pk.exp ? ' · ' + (st.expired ? 'ran out ' : 'use by ') + esc(niceDate(pk.exp)) : ''}</span>${st.expired ? '<span class="pill bad">Past its date</span>' : st.soon ? '<span class="pill gold">Runs out soon</span>' : ''}</div><div class="bar ${st.low ? 'ember' : ''}"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div>${cash && pk.price ? `<p class="small muted" id="cgPackPrice">${esc(amountWords(pk.price, pk.cur))} a pack <span class="pill">Typed in</span></p>` : ''}${
+          pk.log.length
+            ? `<p class="tiny muted" id="cgPackLog">Used ${pk.log
+                .slice(-4)
+                .map(x => esc(niceDate(x)))
+                .join(', ')}${pk.log.length > 4 ? ' and ' + (pk.log.length - 4) + ' more' : ''}</p>`
+            : ''
+        }<div class="row" style="gap:10px;flex-wrap:wrap">${st.renew ? `<button class="btn sm" data-act="coPackRenew" id="cgPackRenew">${ic('plus')} Renew the pack</button>` : `<button class="btn sm" data-act="coPackUse">${ic('check')} One done</button>`}${pk.used ? `<button class="link" data-act="coPackUndo">Take one back</button>` : ''}</div>`
+      : `<p class="small muted">For in-person or call sessions bought as a block: how many there are, how many are left and when it runs out. They see the count and the date, never the price.</p>`
   }</section>`;
 }
 async function packSave(c, pk) {
-  const r = recOf(c.id);
-  if (c.kind === 'live' && c.link && !(await pushAssign(c.uid, 'pack', pk || { of: 0, used: 0 }))) return false;
-  if (pk) r.pack = pk;
+  const r = recOf(c.id),
+    p = packClean(pk);
+  if (c.kind === 'live' && c.link && !(await pushAssign(c.uid, 'pack', packForClient(p)))) return false;
+  if (p) r.pack = p;
   else delete r.pack;
   saveCO();
   renderClient();
@@ -197,34 +336,66 @@ async function packSave(c, pk) {
 }
 A.coPack = () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
+    pk = packOf(c),
+    cash = typeof trmCash === 'function' && trmCash();
   openSheet(
-    `${sh('Sessions pack for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="grid2"><label class="f">Sessions in the pack<input class="inp" id="pkOf" inputmode="numeric" value="${pk ? pk.of : 10}"></label><label class="f">Already done<input class="inp" id="pkUsed" inputmode="numeric" value="${pk ? pk.used : 0}"></label></div><p class="tiny muted">Set the pack to 0 to remove it. Ember only counts: paying for a pack happens where you take payment.</p></div><div class="sheet-f"><button class="btn" data-act="coPackSave">Save</button></div>`,
+    `${sh('Sessions pack for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="grid2"><label class="f">Sessions in the pack<input class="inp" id="pkOf" inputmode="numeric" value="${pk ? pk.of : 10}"></label><label class="f">Already done<input class="inp" id="pkUsed" inputmode="numeric" value="${pk ? pk.used : 0}"></label></div><label class="f">Use by <span class="muted">(optional)</span><input class="inp" type="date" id="pkExp" value="${esc((pk && pk.exp) || '')}"></label>${cash ? `<div class="grid2"><label class="f">Price of the pack <span class="muted">(optional, only you see it)</span><input class="inp" id="pkPrice" inputmode="decimal" maxlength="12" value="${pk && pk.price ? esc(String(pk.price)) : ''}"></label><label class="f">Currency<select class="inp" id="pkCur">${CURRENCIES.map(([k, s]) => `<option value="${k}" ${k === ((pk && pk.cur) || CO.trmCur || 'EUR') ? 'selected' : ''}>${esc(s + ' ' + k)}</option>`).join('')}</select></label></div>` : ''}<p class="tiny muted">Set the pack to 0 to remove it. The price is what you charge for it; money counts only when you log a payment for it.</p></div><div class="sheet-f"><button class="btn" data-act="coPackSave">Save</button></div>`,
   );
 };
 A.coPackSave = async () => {
   const of = clamp(r0(num($('#pkOf').value)), 0, 200),
     used = clamp(r0(num($('#pkUsed').value)), 0, of),
-    c = getClient(CC);
-  if (await packSave(c, of ? { of, used } : null)) closeSheet();
+    c = getClient(CC),
+    was = packOf(c),
+    price = $('#pkPrice') ? parseAmount($('#pkPrice').value.trim() || '0') : was && was.price,
+    exp = $('#pkExp').value;
+  if ($('#pkPrice') && $('#pkPrice').value.trim() && !(price > 0)) return toast('The price is not an amount.');
+  if (exp && exp < today() && !(was && was.exp === exp)) return toast('The last day is already past.');
+  const log = was ? was.log.slice(0, used) : [];
+  const pk = of
+    ? {
+        of,
+        used,
+        log,
+        exp,
+        from: (was && was.from) || today(),
+        price,
+        cur: $('#pkCur') ? $('#pkCur').value : was && was.cur,
+      }
+    : null;
+  if (await packSave(c, pk)) closeSheet();
 };
 A.coPackUse = async () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
+    pk = packOf(c);
   if (!pk || pk.used >= pk.of) return;
-  if (!(await packSave(c, { of: pk.of, used: pk.used + 1 }))) return;
-  toast(pk.of - pk.used - 1 ? pk.of - pk.used - 1 + ' left in the pack.' : 'That was the last one in the pack.');
+  if (!(await packSave(c, packUse(pk, today())))) return;
+  const left = pk.of - pk.used - 1;
+  toast(left ? left + ' left in the pack.' : 'That was the last one in the pack.');
 };
 A.coPackUndo = async () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
-  if (pk && pk.used > 0) await packSave(c, { of: pk.of, used: pk.used - 1 });
+    pk = packOf(c);
+  if (pk && pk.used > 0) await packSave(c, packUndo(pk));
 };
-/* the client's Coach space: how many are left */
+/* Renew: the same pack again from today, running for as long as the last one did; then Log a payment opens with
+   its price, for the coach to log when the money comes in. Nothing is counted until then. */
+A.coPackRenew = async () => {
+  const c = getClient(CC),
+    pk = packOf(c);
+  if (!pk) return;
+  const days = pk.exp && pk.from ? Math.max(1, Math.round((Date.parse(pk.exp) - Date.parse(pk.from)) / 864e5)) : 0;
+  if (!(await packSave(c, packRenew(pk, today(), days)))) return;
+  toast('A new pack of ' + pk.of + ' started today');
+  if (typeof trmCan === 'function' && trmCan(c) && trmCash())
+    A.trmPay({ c: c.id, amt: pk.price ? String(pk.price) : '', for: 'pack', cur: pk.cur || '' });
+};
+/* the client's Coach space: how many are left, and the last day where there is one */
 const packLine = () => {
-  const pk = coached() && P.co && P.co.pack;
-  return pk && pk.of
-    ? `<div class="grp">Your sessions</div><section class="card stack"><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:30px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left in your pack</span></div><div class="bar"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div></section>`
+  const pk = coached() && P.co && P.co.pack,
+    st = pk && pk.of ? packState(pk, today()) : null;
+  return pk && pk.of && st
+    ? `<div class="grp">Your sessions</div><section class="card stack" id="myPack"><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:30px;line-height:1">${Math.max(0, st.left)}</span><span class="muted small">of ${pk.of} sessions left in your pack${pk.exp ? ' · ' + (st.expired ? 'ran out ' : 'use by ') + esc(niceDate(pk.exp)) : ''}</span></div><div class="bar"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div></section>`
     : '';
 };
 

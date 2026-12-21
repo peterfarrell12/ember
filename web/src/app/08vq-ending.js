@@ -34,7 +34,7 @@ A.coEndAsk = () => {
   const first = esc(c.name.split(' ')[0]),
     paying = PAY.reqs.some(r => r.link_id === c.link && r.coach_id === Store.uid && stillPaying(r));
   openSheet(
-    `${sh('End coaching with ' + first + '?')}<div class="sheet-b" id="coEndBody"><p><b>What stops.</b> You no longer see anything ${first} shares, and can no longer message them or set anything for them. The habits, forms, meal plan and what you sent them leave their app.${paying ? ' What they pay you through Ember stops too: no more payments are taken.' : ''}</p><p><b>What ${first} keeps.</b> A programme, a rehab plan or targets they accepted stay in their app, with everything they logged. They are told on their Today that the coaching has ended.</p><p><b>What you keep.</b> ${first} moves to Former clients with the dates and your own notes, and no longer counts toward your plan.</p><p class="small muted">Anything paid for outside Ember is between you and ${first}. This cannot be undone: to coach them again, send a new invitation.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="coEndGo" data-id="${esc(c.id)}">End coaching</button></div>`,
+    `${sh('End coaching with ' + first + '?')}<div class="sheet-b" id="coEndBody"><p><b>What stops.</b> You no longer see anything ${first} shares, and can no longer message them or set anything for them. The habits, forms, meal plan and what you sent them leave their app.${paying ? ' What they pay you through Ember stops too: no more payments are taken.' : ''}</p><p><b>What ${first} keeps.</b> A programme, a rehab plan or targets they accepted stay in their app, with everything they logged. They are told on their Today that the coaching has ended.</p><p><b>What you keep.</b> ${first} moves to Former clients with the dates and your own notes, and no longer counts toward your plan.</p><p class="small muted">Anything paid for outside Ember is between you and ${first}. This cannot be undone: to coach them again, send a new invitation.</p>${trmWhyField(c)}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="coEndGo" data-id="${esc(c.id)}">End coaching</button></div>`,
   );
 };
 A.coEndGo = async ({ id }, el) => {
@@ -45,6 +45,7 @@ A.coEndGo = async ({ id }, el) => {
     const api = await cgApi();
     await api.end(c.link);
     payLinkEnded(c.link); // what was paid through Ember for that coaching stops with it
+    await trmWhyKeep(c); // why they left, once, on their term (08vy-money.js)
     const r = CO.clients[c.id];
     if (r) {
       r.lk = c.link;
