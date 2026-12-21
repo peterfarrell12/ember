@@ -22,7 +22,7 @@ const postsOf = async (ctx, gid) =>
 /** A second client of the same coach, made once: Cy, sharing every area, joined by an invitation. */
 async function cy(ctx) {
   if (ctx.c) return ctx.c;
-  const { a, admin, L, who, APP } = ctx;
+  const { a, admin, L, who, APP, assert } = ctx;
   const p = (who.cy = { tag: 'cy', email: `qa-cy-${Date.now()}@example.test`, name: 'Cy' });
   const { data, error } = await admin.auth.admin.createUser({ email: p.email, email_confirm: true });
   if (error) throw error;
@@ -44,9 +44,17 @@ async function cy(ctx) {
   await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
   const code = (await a.innerText('#ciOut .sq-code')).trim();
   await ctx.closeSheets(a);
+  // on a slow connection the invitation is read while they type their name: the box they are in keeps every letter
+  await c.route('**/rpc/coach_invite_info', async r => {
+    await new Promise(done => setTimeout(done, 1200));
+    await r.continue();
+  });
   await c.goto(APP + '#coach=' + code.toLowerCase());
   await c.waitForSelector('#cjBody', { timeout: 30000 });
-  await c.fill('#cjName', p.name);
+  await c.fill('#cjName', '');
+  await c.locator('#cjName').pressSequentially(p.name, { delay: 1500 });
+  assert.match(await c.innerText('#cjBody'), new RegExp(who.coach.name), 'the invitation was read while they typed');
+  assert.equal(await c.inputValue('#cjName'), p.name, 'the name typed as the invitation was read');
   await c.click('#cjGo');
   await c.click('[data-act="cgJoinNone"]');
   await c.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });

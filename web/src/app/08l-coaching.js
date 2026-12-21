@@ -760,10 +760,18 @@ function cjDraw() {
   const b = $('#cjBody');
   if (!b || !CJ) return;
   const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
+  // drawn again when the invitation has been read: whoever is typing keeps their place, and the phone its keyboard
+  const at = /** @type {HTMLInputElement} */ (document.activeElement),
+    typing = at && (at.id === 'cjName' || at.id === 'cjCode') ? [at.id, at.selectionStart, at.selectionEnd] : null;
   b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
     <label class="f"${CJ.link && CJ.from && !CJ.err ? ' hidden' : ''}>Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
     <div class="f"><span class="between">What your coach can see<button class="link" data-act="cgShareAll">Share all four</button></span><div class="stack" id="cjShare" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
+  const box = typing && /** @type {HTMLInputElement} */ ($('#' + typing[0]));
+  if (box && box.offsetParent) {
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(typing[1], typing[2]);
+  }
 }
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
