@@ -82,10 +82,10 @@ function slInOpen() {
   openSheet(
     `${sh('A chat shared into Sales')}<div class="sheet-b stack" id="slIn">
     <p class="small">Which of these two is the lead?</p>
-    <div class="seg" role="radiogroup" id="slInWho">${[a, b]
+    <div class="sl-picks" role="group" aria-label="Who is the lead" id="slInWho">${[a, b]
       .map(
         n =>
-          `<button type="button" role="radio" aria-checked="${n === pick}" class="${n === pick ? 'on' : ''}" data-act="slInWho" data-n="${esc(n)}">${esc(n)}</button>`,
+          `<button type="button" aria-pressed="${n === pick}" class="sl-pick" data-act="slInWho" data-n="${esc(n)}">${esc(n)}</button>`,
       )
       .join('')}</div>
     ${
@@ -99,11 +99,11 @@ function slInOpen() {
       <div class="stack" id="slInTo" role="radiogroup" aria-label="Whose page">${same
         .map(
           l =>
-            `<button type="button" role="radio" aria-checked="${SLI.to === l.id}" class="say ${SLI.to === l.id ? 'on' : ''}" data-act="slInTo" data-id="${esc(l.id)}"><span class="grow"><b>${esc(leadName(l))}</b><small>${esc(slStageName(l))}</small></span></button>`,
+            `<button type="button" role="radio" aria-checked="${SLI.to === l.id}" class="sl-in-to" data-act="slInTo" data-id="${esc(l.id)}"><span class="grow"><b>${esc(leadName(l))}</b><small>${esc(slStageName(l))}</small></span></button>`,
         )
         .join(
           '',
-        )}<button type="button" role="radio" aria-checked="${SLI.to === 'new'}" class="say ${SLI.to === 'new' ? 'on' : ''}" data-act="slInTo" data-id="new" id="slInNew"><span class="grow"><b>Someone new</b><small>${esc(pick)}, added to your pipeline</small></span></button></div>`
+        )}<button type="button" role="radio" aria-checked="${SLI.to === 'new'}" class="sl-in-to" data-act="slInTo" data-id="new" id="slInNew"><span class="grow"><b>Someone new</b><small>${esc(pick)}, added to your pipeline</small></span></button></div>`
         : ''
     }
     <p class="tiny muted">Read on this device, never by Ember AI. It goes on their timeline as your own record of what was said.</p></div>
@@ -213,7 +213,7 @@ A.slQaContact = async () => {
    brought in waits there with the rest until Save, like an offer typed by hand. On the web only, and the owner's. */
 const slStripeBtn = () =>
   slOwner() && slxCash() && !SLS.sample
-    ? `<button class="btn sm ghost" data-act="slStripeIn" id="slStripeIn" style="align-self:flex-start">${ic('download')} Bring in from Stripe</button><div id="slxStripe"></div>`
+    ? `<button class="btn sm ghost" data-act="slStripeIn" id="slStripeIn" style="align-self:flex-start">${ic('card')} Bring in from Stripe</button><div id="slxStripe"></div>`
     : '';
 const SL_STRIPE_WHY = {
   not_set_up: 'Stripe is not set up on Ember yet, so nothing can be brought in. Type your packages in by hand for now.',
@@ -246,7 +246,7 @@ function slStripeDraw() {
   if (!box || !SLI.rows) return;
   const rows = SLI.rows,
     n = Object.values(SLI.pick).filter(Boolean).length,
-    every = k => (k === 'full' ? 'paid once' : (TERM_EVERY.find(x => x[0] === k) || ['', ''])[1].toLowerCase());
+    every = k => (k === 'full' ? 'paid in one' : (TERM_EVERY.find(x => x[0] === k) || ['', ''])[1].toLowerCase());
   box.innerHTML = rows.length
     ? `<div class="slx-stripe stack" id="slxStripeList"><p class="small muted">Your prices on Stripe, as Stripe holds them. Each one you bring in gets a payment link on your own Stripe account; a lead who pays through it is marked paid by Stripe's own notice.</p>
       ${rows
@@ -284,5 +284,13 @@ A.slStripeGo = async (d, el) => {
   SLI.rows = null;
   SLX.offOpen = -1;
   slxOffDraw();
-  if (done) toast(`Brought in ${done}. Save to keep ${done === 1 ? 'it' : 'them'}.`, 'good');
+  const left = want.length - done;
+  if (done)
+    toast(
+      `Brought in ${done}. Save to keep ${done === 1 ? 'it' : 'them'}.` +
+        (left && SLX.off.length >= SL_OFFER_MAX
+          ? ` ${left} more did not fit: you can sell ${SL_OFFER_MAX} things at most.`
+          : ''),
+      'good',
+    );
 };

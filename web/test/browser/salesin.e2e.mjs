@@ -101,7 +101,9 @@ await step('a chat shared as text: choose who the lead is, and it goes on their 
   await pg.click('#slInWho [data-n="Ciara"]');
   await pg.waitForSelector('#slInNew');
   assert.match(await pg.innerText('#slIn'), /2 from Ciara, 1 from you/);
+  assert.equal(await pg.getAttribute('#slInWho [data-n="Ciara"]', 'aria-pressed'), 'true');
   await pg.click('#slInNew');
+  assert.equal(await pg.getAttribute('#slInNew', 'aria-checked'), 'true');
   await pg.click('#slInGo');
   await pg.waitForSelector('#slOne');
   const d = await db(pg),

@@ -152,3 +152,10 @@ test('a Stripe price as a package: as Stripe holds it, and one Ember cannot read
   assert.equal('sp' in slOfferClean({ n: 'Typed by hand', sp: 'nope' }), false);
   assert.equal(slOffersOf({ offers: [stripeOffer(once, '')] })[0].sp, 'price_abc123');
 });
+
+test('a long Stripe name is cut at a word, with an ellipsis', async () => {
+  const { cutName } = await import('../src/app/salesin.js');
+  const n = cutName('Twelve weeks of online coaching with a weekly check-in and a full nutrition plan');
+  assert.ok(n.length <= 60 && n.endsWith('…') && !/ \S{1,2}…$/.test(n), n);
+  assert.equal(cutName('Monthly coaching'), 'Monthly coaching');
+});

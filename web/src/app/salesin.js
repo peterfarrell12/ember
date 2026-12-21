@@ -203,6 +203,13 @@ export function stripeEvery(p) {
  * @param {{ id: string, name?: string, amount?: number | null, currency?: string, recurring?: { interval: string, count?: number } | null }} p
  * @param {{ sp?: string }[]} have the offers already kept
  */
+/** A name longer than an offer's 60 characters, cut at a word with "…" so it never stops mid-word. */
+export function cutName(n) {
+  if (n.length <= 60) return n;
+  const head = n.slice(0, 59);
+  const sp = head.lastIndexOf(' ');
+  return (sp > 30 ? head.slice(0, sp) : head).replace(/[\s,.;:-]+$/, '') + '…';
+}
 export function stripeRow(p, have = []) {
   const amount = Number(p && p.amount);
   const every = stripeEvery(p);
@@ -218,9 +225,7 @@ export function stripeRow(p, have = []) {
             : '';
   return {
     id: String((p && p.id) || ''),
-    n: String((p && p.name) || '')
-      .trim()
-      .slice(0, 60),
+    n: cutName(String((p && p.name) || '').trim()),
     amount: amount > 0 ? amount / 100 : null,
     cur: String((p && p.currency) || 'eur').toUpperCase(),
     every,
