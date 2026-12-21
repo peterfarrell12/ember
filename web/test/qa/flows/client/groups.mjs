@@ -48,7 +48,16 @@ async function cy(ctx) {
   await c.waitForSelector('#cjBody', { timeout: 30000 });
   await c.fill('#cjName', p.name);
   await c.click('#cjGo');
-  await c.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+  // Cy is not one of the two people a failed step photographs, so what their screen says is put in the error
+  await c
+    .waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 })
+    .catch(async () => {
+      const said = await c.evaluate(() =>
+        [...document.querySelectorAll('#cjBody .banner, .toast, #cjGo')].map(x => x.outerHTML.slice(0, 200)).join(' '),
+      );
+      const { data } = await admin.from('coach_links').select('status, client_id').eq('code', code);
+      throw new Error(`Cy could not join: ${said} | link ${JSON.stringify(data)} | ${c.qaErrors.join('; ')}`);
+    });
   await ctx.settle(c, 800);
   if (await c.locator('#tgBody').count()) await L.targets(c, 'Male');
   await L.saved(c);
