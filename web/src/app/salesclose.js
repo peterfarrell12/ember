@@ -97,6 +97,9 @@ export function slOfferClean(o) {
     pkg: String(o.pkg || '').slice(0, 60),
     prog: String(o.prog || '').slice(0, 60),
     pay: slPayUrl(o.pay),
+    // what the client then pays as a fee, for Money: a won sale fills in Add a client with it (A1)
+    fee: (f => (f != null && f > 0 ? f : null))(slMoneyNum(o.fee)),
+    every: OFFER_EVERY.includes(o.every) ? o.every : 'month',
     // the page a lead can open (round 4): off until the owner puts it on one; the price only if they show it
     ...(o.page ? { page: true } : {}),
     ...(o.page && o.price && value != null ? { price: true } : {}),
@@ -118,6 +121,8 @@ export function slOfferPoints(p) {
     .filter(Boolean)
     .slice(0, 6);
 }
+/** How often an offer's fee is paid: the keys of TERM_EVERY in terms.js. */
+export const OFFER_EVERY = ['week', '4wk', 'month', '3mo', '6mo', '12mo', 'full'];
 /**
  * A coach's own payment link (Stripe, PayPal, Revolut or any page of theirs): http or https only, nothing a
  * browser would run, else nothing. Ember opens it for nobody and takes no payment: it is copied and pasted.

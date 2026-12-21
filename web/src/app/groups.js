@@ -477,6 +477,8 @@ export const REACTS = ['heart', 'up', 'flame', 'tick', 'q'];
  */
 export function cleanRef(ref) {
   if (!ref || typeof ref !== 'object') return null;
+  if (ref.k === 'call') return cleanCall(ref);
+  if (ref.k === 'poll') return cleanPoll(ref);
   let url = '';
   try {
     const u = new URL(String(ref.url || ''));
@@ -495,6 +497,124 @@ export function cleanRef(ref) {
   };
 }
 
+const httpsOf = (/** @type {any} */ v) => {
+  try {
+    const u = new URL(String(v || ''));
+    return u.protocol === 'https:' ? u.href : '';
+  } catch {
+    return '';
+  }
+};
+const line = (/** @type {any} */ v, n = 80) =>
+  String(v || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
+
+/**
+ * A live call posted in a group: a title, when, how long, and an https link or a place. Ember starts no call:
+ * the link is the coach's own (Zoom, Meet, Teams), opened outside Ember, and its picture is never fetched.
+ * @param {any} ref
+ */
+export function cleanCall(ref) {
+  if (!ref || typeof ref !== 'object') return null;
+  const t = line(ref.t),
+    at = new Date(String(ref.at || '')),
+    mins = Math.round(Number(ref.mins));
+  if (!t || isNaN(at.getTime()) || !(mins >= 5 && mins <= 240)) return null;
+  const url = httpsOf(ref.url),
+    place = line(ref.place, 120);
+  return { k: 'call', t, at: at.toISOString(), mins, ...(url ? { url } : {}), ...(place ? { place } : {}) };
+}
+
+/** A poll: two to six options of a few words. The post's words are its question. @param {any} ref */
+export function cleanPoll(ref) {
+  if (!ref || typeof ref !== 'object' || !Array.isArray(ref.o)) return null;
+  const o = ref.o.map((/** @type {any} */ x) => line(x)).filter(Boolean);
+  return o.length >= 2 && o.length <= 6 && new Set(o.map(x => x.toLowerCase())).size === o.length
+    ? { k: 'poll', o }
+    : null;
+}
+
+/**
+ * Where a call stands for the screen: still to come (and how soon), on now, or over.
+ * @param {{ at: string, mins: number }} c
+ * @param {number} now
+ */
+export function callState(c, now) {
+  const a = new Date(c.at).getTime(),
+    b = a + c.mins * 60000;
+  if (now >= b) return 'over';
+  if (now >= a) return 'live';
+  return a - now <= 15 * 60000 ? 'soon' : 'ahead';
+}
+
+/** each option's share of the answers, whole percentages that add to 100 (largest remainder) @param {number[]} n */
+export function pollShares(n) {
+  const all = n.reduce((a, b) => a + b, 0);
+  if (!all) return n.map(() => 0);
+  const raw = n.map(x => (x * 100) / all),
+    out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  raw
+    .map((x, i) => [x - Math.floor(x), i])
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .forEach(([, i]) => {
+      if (left > 0 && n[i] > 0) {
+        out[i]++;
+        left--;
+      }
+    });
+  return out;
+}
+
+/**
+ * Hub's Community card for a member: the calls to come and the polls they have not answered, across the group
+ * chats they joined, most pressing first (a call on now or within 15 minutes, a poll, then calls further ahead),
+ * three at most. Only their own answers are known here; nothing about anyone else's.
+ * @param {any[]} asks rows of coach_group_asks_mine()
+ * @param {number} now
+ */
+export function hubAsks(asks, now) {
+  const rows = [];
+  for (const a of asks || []) {
+    if (!a || !a.group || !a.post) continue;
+    if (a.k === 'call') {
+      const c = cleanCall({ t: a.t, at: a.at, mins: a.mins, url: a.url });
+      if (!c) continue;
+      const st = callState(c, now);
+      if (st === 'over') continue;
+      rows.push({
+        k: 'call',
+        group: a.group,
+        post: a.post,
+        st,
+        at: c.at,
+        t: c.t,
+        g: String(a.gname || ''),
+        mine: a.mine == null ? null : Number(a.mine),
+        rank: st === 'live' || st === 'soon' ? 0 : 2,
+      });
+    } else if (a.k === 'poll' && a.mine == null)
+      rows.push({ k: 'poll', group: a.group, post: a.post, t: String(a.t || ''), g: String(a.gname || ''), rank: 1 });
+  }
+  return rows.sort((x, y) => x.rank - y.rank || String(x.at || '').localeCompare(String(y.at || ''))).slice(0, 3);
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** a weekly post's day and time in words: "Mondays at 09:00" @param {{ wd: number, tm: string }} r */
+export const rhythmWhen = r => `${DAY_NAMES[r.wd] || 'Monday'}s at ${String(r.tm || '09:00').slice(0, 5)}`;
+
+/** a weekly post as the coach types it, checked before it is saved; null when it cannot be saved @param {any} r */
+export function cleanRhythm(r) {
+  if (!r || typeof r !== 'object') return null;
+  const wd = Number(r.wd),
+    tm = String(r.tm || ''),
+    body = String(r.body || '').trim();
+  if (!(wd >= 0 && wd <= 6 && Number.isInteger(wd)) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(tm) || !body) return null;
+  return { wd, tm, body: body.slice(0, 2000), pin: !!r.pin, on: r.on !== false };
+}
+
 const REASONS = [
   'not_found',
   'name',
@@ -507,6 +627,11 @@ const REASONS = [
   'closed',
   'ref',
   'kind',
+  'past',
+  'choice',
+  'full',
+  'time',
+  'day',
 ];
 const fail = error => {
   const text = String((error && error.message) || '');
@@ -663,6 +788,24 @@ export function groupsApi(client) {
     },
     /** Coach: for each of their groups, { new, reports, last }. */
     unread: () => rpc('coach_groups_unread', {}),
+    /** Coach: Community's home, what needs them, the week in four counts and a line a group (community_home). */
+    home: () => rpc('community_home', {}),
+    rhythms: (groupId = null) => rpc('coach_group_rhythms_mine', { p_group: groupId }),
+    rhythmSave: (groupId, r, tz) =>
+      rpc('coach_group_rhythm_save', {
+        p_group: groupId,
+        p_id: r.id || null,
+        p_wd: r.wd,
+        p_tm: r.tm,
+        p_tz: tz,
+        p_body: r.body,
+        p_pin: !!r.pin,
+        p_on: r.on !== false,
+      }),
+    rhythmDel: id => rpc('coach_group_rhythm_delete', { p_id: id }),
+    vote: (postId, choice) => rpc('coach_group_vote', { p_post: postId, p_choice: choice }),
+    tallies: groupId => rpc('coach_group_tallies', { p_group: groupId }),
+    asksMine: () => rpc('coach_group_asks_mine', {}),
     /** A group's files, uploads and Library items: [{ id, name, mime, size, path, at, item }]. */
     files: groupId => rpc('coach_group_files_for', { p_group: groupId }),
     async fileAdd(row) {

@@ -167,6 +167,21 @@ export async function clear(pg) {
   await pg.reload();
   await pg.waitForSelector('.sb-i, .tabs');
   await settle(pg, 300);
+  await calm(pg);
+}
+
+/* a celebration card (a streak saved, a league moved) covers whatever is under it: it comes up when the day
+   turns during a long walk, so it is put away before a screen is looked at */
+export async function calm(pg) {
+  for (let i = 0; i < 4; i++) {
+    const b = pg.locator('#cele [data-act="celeNext"]');
+    if (!(await b.count())) return;
+    await b
+      .first()
+      .click({ force: true })
+      .catch(() => {});
+    await pg.waitForTimeout(250);
+  }
 }
 
 /* tap something on the screen the way a finger would reach it, without waiting on animations */

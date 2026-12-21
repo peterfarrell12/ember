@@ -37,7 +37,16 @@ const KIND_OF = {
   lead: 'biz', // a lead to get back to
   sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
   tm: 'look', // Team: a coach full or away, a move or hand-over waiting, spot checks
+  rev: 'biz', // the coach's own weekly review, from the review day until it is done
+  money: 'biz', // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js)
 };
+/* which area of Ember a queue item comes from, named on its row in Needs you */
+const AREA_OF = { pay: 'Money', app: 'Sales', lead: 'Sales', sl: 'Sales', rev: 'Your week' };
+/**
+ * The area a queue item comes from: Clients unless it is Sales, Money or the coach's own week.
+ * @param {string} id
+ */
+export const rowArea = id => AREA_OF[String(id).split(':')[0]] || 'Clients';
 /**
  * Which filter a queue item belongs under.
  * @param {string} id
@@ -192,7 +201,7 @@ export const dayGreeting = hour =>
 
 /** The cards a coach can arrange: id, name, and the column it sits in on a computer (0 the wider, left one). */
 export const DASH_CARDS = /** @type {const} */ ([
-  ['todo', 'To do', 0],
+  ['todo', 'Needs you', 0],
   ['week', 'This week, everyone', 0],
   ['today', 'Today and the fortnight', 1],
   ['wins', 'Wins', 1],

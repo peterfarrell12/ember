@@ -232,3 +232,89 @@
     display: none;
   }
 }
+
+/* ---------- the Ember AI page's agents (08vz-askday.js) ---------- */
+.ad-l {
+  display: flex;
+  flex-direction: column;
+}
+.ad-r {
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.ad-r:first-child {
+  border-top: 0;
+}
+.ad-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.ad-b {
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ad-d {
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.ad-dt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ad-since {
+  color: var(--ember-ink);
+}
+.ad-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--s2);
+}
+.ad-f {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ad-read,
+.ad-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ad-read ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.ad-st {
+  gap: var(--s2);
+  align-items: flex-start;
+}
+.ad-it.off {
+  opacity: 0.55;
+}
+@media (max-width: 380px) {
+  .ad-h {
+    flex-wrap: wrap;
+  }
+  .ad-b {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

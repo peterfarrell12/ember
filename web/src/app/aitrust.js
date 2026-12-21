@@ -112,3 +112,35 @@ export function aiFailWords(code, o = {}) {
   if (code === 'not_found') return 'That person is no longer in your pipeline, or is not yours to see.';
   return '';
 }
+
+/* The Ember AI page's agents (aiday.js), re-exported here so the joined app reaches them without a new module. */
+export {
+  DRAFT_DAYS,
+  DRAFT_MAX,
+  LOT_MAX,
+  DAY_MAX,
+  JOB_KINDS,
+  jobKind,
+  dayJobs,
+  keepDrafts,
+  lotPlan,
+  sinceLine,
+  jobsLine,
+  READS_MAX,
+  figRows,
+  readNums,
+  allNought,
+  figsLine,
+  movedMost,
+  monthPlanClean,
+  monthPlanSteps,
+  monthPlanLast,
+  CALL_TR_MAX,
+  CALL_TR_MIN,
+  AIDAY_WORDS,
+  callReady,
+  numbersReadCheck,
+  monthReviewCheck,
+  callContentCheck,
+  scrubNames,
+} from './aiday.js';
