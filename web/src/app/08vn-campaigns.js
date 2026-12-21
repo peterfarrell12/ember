@@ -53,6 +53,8 @@ function campStandRpc(st, name, a) {
     shape = c => ({ ...c, tested: !!c.testedV && c.testedV === ver(c), testedV: undefined });
   // follow-up sets (08vn-sets.js)
   if (name.startsWith('mkt_set')) return setStandRpc(st, name, a, { find, shape });
+  // addresses for other apps (08vz-mkcapture.js)
+  if (name.startsWith('mkt_hook')) return hookStandRpc(st, name, a);
   if (name === 'mkt_contacts') return st.people.map(p => ({ ...p, consents: undefined, sent: undefined }));
   if (name === 'mkt_contact') {
     const p = st.people.find(x => x.k === a.p_k) || {};

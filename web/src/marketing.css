@@ -653,3 +653,28 @@
   font-size: 13px;
   text-align: left;
 }
+
+/* Other apps: an address shown once, and what to send (08vz-mkcapture.js) */
+.mhk-once {
+  border-color: var(--accent, currentColor);
+}
+.mhk-url,
+.mhk-ex {
+  font:
+    12px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--sunk, rgba(127, 127, 127, 0.08));
+  padding: var(--s2);
+  border-radius: 8px;
+  margin: 0;
+}
+.mhk-how summary {
+  cursor: pointer;
+}
+.wp-qr-r select {
+  min-width: 0;
+}

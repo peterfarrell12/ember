@@ -116,6 +116,7 @@ import * as m113 from './pagedraft.js';
 import * as m114 from './sitepreview.js';
 import * as m115 from './pdfdoc.js';
 import * as m116 from './freebie.js';
+import * as m117 from './capture.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1937,4 +1938,16 @@ declare global {
   const freebieLine: typeof m116.freebieLine;
   const inkOn: typeof m116.inkOn;
   const freebiePages: typeof m116.freebiePages;
+  const QUIZ_MAX: typeof m117.QUIZ_MAX;
+  const QUIZ_MIN: typeof m117.QUIZ_MIN;
+  const QUIZ_STARTER: typeof m117.QUIZ_STARTER;
+  const quizResultsClean: typeof m117.quizResultsClean;
+  const quizQs: typeof m117.quizQs;
+  const quizWhy: typeof m117.quizWhy;
+  const quizResultOf: typeof m117.quizResultOf;
+  const HOOK_MAX: typeof m117.HOOK_MAX;
+  const hookUrl: typeof m117.hookUrl;
+  const HOOK_WORDS: typeof m117.HOOK_WORDS;
+  const HOOK_EXAMPLE: typeof m117.HOOK_EXAMPLE;
+  const hookLine: typeof m117.hookLine;
 }

@@ -648,6 +648,35 @@ try {
     assert.match(card, /Day 0[\s\S]*Day 3[\s\S]*Day 7/);
     assert.deepEqual(desk.qaErrors, []);
   });
+  await step('Capture has a quiz to start from, and an address for other apps shown once', async () => {
+    await mkt(desk, 'capture');
+    await desk.waitForSelector('#mkpWays .mp-way[data-k="quiz"]');
+    assert.equal(await desk.locator('#mkpWays .mp-way[data-k="apps"]').count(), 1);
+    // the quiz lives on the coach's page, so with no page yet the card leads to building one (the quiz editor
+    // itself is walked by qa:webpage on a local Supabase, and its rules by test/capture.test.mjs)
+    assert.equal(await desk.locator('#mkpWays .mp-way[data-k="quiz"] [data-act="mkpBuild"]').count(), 1);
+    assert.match(await desk.textContent('#mkpWays .mp-way[data-k="quiz"]'), /with their answers/);
+    // other apps: the key once, then never again
+    await desk.click('#mkpWays .mp-way[data-k="apps"] [data-act="mhkOpen"]');
+    await desk.waitForSelector('#mhkLabel');
+    await desk.fill('#mhkLabel', 'Zapier');
+    await desk.click('#mhkGo');
+    await desk.waitForSelector('#mhkUrl');
+    assert.match(await desk.textContent('#mhkUrl'), /^https:\/\/embertrain\.com\/_in\/[0-9a-f]{36}$/);
+    assert.match(await desk.textContent('#mhkOnce'), /cannot be shown again/);
+    assert.match(await desk.textContent('#mhkBody'), /Zapier[\s\S]*Nothing sent yet/);
+    await shot(desk, 'hooks-1280');
+    await act(desk, 'close');
+    await desk.click('#mkpWays .mp-way[data-k="apps"] [data-act="mhkOpen"]');
+    await desk.waitForSelector('#mhkBody .mhk-r');
+    assert.equal(await desk.locator('#mhkUrl').count(), 0, 'the key is not shown a second time');
+    await desk.click('#mhkBody [data-act="mhkSure"]');
+    assert.equal(await desk.locator('#mhkBody .mhk-r').count(), 1, 'the row asks once before removing');
+    await desk.click('#mhkBody [data-act="mhkDrop"]');
+    await desk.waitForFunction(() => !document.querySelector('#mhkBody .mhk-r'));
+    await act(desk, 'close');
+    assert.deepEqual(desk.qaErrors, []);
+  });
   await step('Campaigns says what Broadcasts is for', async () => {
     await mkt(desk, 'mail');
     await desk.click('.mk-subs [data-v="camps"]');
