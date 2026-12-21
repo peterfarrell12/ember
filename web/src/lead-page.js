@@ -903,12 +903,77 @@ async function formPage(key) {
   draw();
 }
 
+/* ---------- a package, as a lead reads it (Sales round 4, decision 6: web only) ---------- */
+const moneyOut = (n, cur) => {
+  try {
+    return new Intl.NumberFormat('en-IE', {
+      style: 'currency',
+      currency: cur,
+      maximumFractionDigits: Number(n) % 1 ? 2 : 0,
+    }).format(Number(n));
+  } catch (e) {
+    return String(n);
+  }
+};
+async function offerPage(slug, id) {
+  const pg = await rpc('sales_pub_offer', { p_slug: slug, p_offer: id || '' });
+  if (!pg || pg.error === 'not_found')
+    return plain('This page does not exist', 'Check the link, or ask for a new one.');
+  if (pg.error === 'no_offer')
+    return plain('This package is not here just now', `Ask ${pg.name || 'the coach'} about it, or for a new link.`);
+  if (pg.error) return plain((pg.name || 'This coach') + ' is not showing this here just now', 'Ask them about it.');
+  const o = pg.offer,
+    tag = q.get('from') || '';
+  document.title = `${o.n} with ${pg.name} · Ember`;
+  const go = (k, extra) =>
+    base + 'lead.html?' + new URLSearchParams({ [k]: slug, ...extra, ...(tag ? { from: tag } : {}) });
+  const facts = [
+    o.months ? `${o.months} ${o.months === 1 ? 'month' : 'months'}` : '',
+    o.price != null ? moneyOut(o.price, o.cur) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  show(
+    who(pg.name, pg.photo, 'A coaching package'),
+    card(
+      h('h2', { id: 'ldOffer' }, o.n),
+      facts ? h('p', { class: 'ld-price', id: 'ldFacts' }, facts) : null,
+      o.about ? h('p', null, o.about) : null,
+      o.points && o.points.length
+        ? h('ul', { class: 'ld-points', id: 'ldPoints' }, ...o.points.map(t => h('li', null, t)))
+        : null,
+      pg.book || pg.enquiry
+        ? h(
+            'div',
+            { class: 'ld-row' },
+            pg.book
+              ? h('a', { class: 'ld-btn', id: 'ldBook', href: go('b', { t: pg.book }) }, 'Book a call about it')
+              : null,
+            pg.enquiry
+              ? h(
+                  'a',
+                  { class: 'ld-btn' + (pg.book ? ' quiet' : ''), id: 'ldAsk', href: go('e', {}) },
+                  'Ask a question',
+                )
+              : null,
+          )
+        : h('p', { class: 'ld-small' }, `Ask ${pg.name} about it the way you got this link.`),
+      h(
+        'p',
+        { class: 'ld-small' },
+        `Written by ${pg.name}. Nothing is paid or agreed on this page: you talk it through with them first.`,
+      ),
+    ),
+  );
+}
+
 (async () => {
   try {
     if (q.get('c')) await callPage(q.get('c'));
     else if (q.get('f')) await formPage(q.get('f'));
     else if (q.get('e')) await enquirePage(q.get('e'));
     else if (q.get('b')) await bookPage(q.get('b'));
+    else if (q.get('o')) await offerPage(q.get('o'), q.get('p'));
     else plain('This link does not open anything', 'Check it, or ask for a new one.');
   } catch (e) {
     plain('This page could not be opened', 'Check your connection and try again.');

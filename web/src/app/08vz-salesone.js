@@ -281,6 +281,7 @@ function slGlance(l, one) {
   return `<section class="card stack sl-gl" id="slReach" data-tour="sales.reach"><h2>At a glance</h2>
     ${ways.length ? `<div class="sl-ways">${ways.map(x => `<a class="btn sm ${x === ways[0] ? '' : 'ghost'}" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-act="slChatWent" data-id="${esc(l.id)}" data-ch="${x.ch}">${esc(x.label)}</a>`).join('')}</div>` : `<p class="small muted">No way to reach them yet. <button class="link" data-act="slFocusDetails">Add their Instagram, phone or email</button></p>`}
     ${fit && !/hidden/.test(fit) ? fit : ''}
+    ${slbReadHtml(l, one)}
     ${facts.length ? `<dl class="sl-gl-f">${facts.map(([k, v]) => `<div><dt class="tiny muted">${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     <p class="tiny muted">Each button opens the other app. Ember sends nothing.</p>
     <div class="row" style="gap:12px;flex-wrap:wrap"><button class="link" data-act="slScripts" data-id="${esc(l.id)}">${ic('pen')} Use a script</button>${slAiReachBtn(l)}</div></section>`;
@@ -454,6 +455,7 @@ function slSetupPage() {
     <section class="card stack"><h2>Connected to</h2><div class="sl-su-rows">
       ${can ? `<button class="sl-su-r" data-act="slCallsEd" data-tab="pages"><span class="sl-su-t"></span><span class="sl-su-b"><b>Your lead's pages</b><span class="small muted">Booking and asking about coaching from a link</span></span>${ic('chev-r')}</button>` : ''}
       ${typeof A.mkOpen === 'function' ? `<button class="sl-su-r" data-act="mkOpen" data-sub="links"><span class="sl-su-t"></span><span class="sl-su-b"><b>Where leads come from</b><span class="small muted">Your page, tracked links and forms, in Marketing</span></span>${ic('chev-r')}</button>` : ''}
+      ${slgSetupRow()}
       ${!SLS.sample && slOwner() ? `<button class="sl-su-r" data-act="slSampleOn"><span class="sl-su-t"></span><span class="sl-su-b"><b>Try it with sample people</b><span class="small muted">Invented, marked Sample, never saved</span></span>${ic('chev-r')}</button>` : ''}
     </div></section></div>`;
 }

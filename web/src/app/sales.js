@@ -843,7 +843,7 @@ const refuse = code => {
 };
 /**
  * Answers as the sales_* functions do, from a list in memory. Nothing it holds is sent anywhere.
- * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string, adminState?: any }} seed
+ * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string, adminState?: any, stay?: any[], former?: any[] }} seed
  */
 export function salesLocal(seed) {
   const me = seed.me,
@@ -1445,6 +1445,15 @@ export function salesLocal(seed) {
     });
   };
   /** sales_why, counted the same way: lost reasons and objections on calls in the period, by their words */
+  /** sales_stay: the stand-in is handed its rows (seed.stay), since the clients' links are not in memory */
+  api.salesStay = async (ws, from, to, by = 'src') => {
+    if (!from || !to || to < from) refuse('bad_period');
+    if (!['', 'src', 'setter', 'closer'].includes(by)) refuse('bad_by');
+    const rows = (seed.stay || []).filter(r => (r.by || 'src') === (by || ''));
+    return { from, to, by, days: 90, rows: rows.map(({ by: _b, ...r }) => r) };
+  };
+  /** the coach's former clients (coach_former), handed in by the test */
+  api.former = async () => (seed.former || []).slice();
   api.salesWhy = async (ws, from, to) => {
     if (!from || !to || to < from) refuse('bad_period');
     const role = seed.role || 'owner',

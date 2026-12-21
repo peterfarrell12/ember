@@ -426,6 +426,9 @@ export const bookLink = (base, slug, type, tag) =>
   `${base}lead.html?b=${encodeURIComponent(slug)}${type ? '&t=' + encodeURIComponent(type) : ''}${tag ? '&from=' + encodeURIComponent(tag) : ''}`;
 export const enquireLink = (base, slug, tag) =>
   `${base}lead.html?e=${encodeURIComponent(slug)}${tag ? '&from=' + encodeURIComponent(tag) : ''}`;
+/** The package page a lead opens (Sales round 4): web only, and only for a package put on a page. */
+export const offerLink = (base, slug, id) =>
+  `${base}lead.html?o=${encodeURIComponent(slug)}&p=${encodeURIComponent(id)}`;
 export const callLink = (base, key) => `${base}lead.html?c=${encodeURIComponent(key)}`;
 export const formLink = (base, key) => `${base}lead.html?f=${encodeURIComponent(key)}`;
 
