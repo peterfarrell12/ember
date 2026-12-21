@@ -429,6 +429,171 @@ await step('your payment details: an http link is refused, an https one kept, an
 });
 await step('no errors on the third computer', async () => assert.deepEqual(m2.qaErrors, []));
 
+// wave C: card payments through Ember, stood in for by window.__termStand.pay and .srv (device-only mode)
+const m3 = await coachPage(br, s.url, { width: 1280 });
+let bk = '';
+await step('wave C: with card payments live, a client at risk is counted, and Stripe is read on a press', async () => {
+  await act(m3, 'coAdd');
+  await settle(m3, 300);
+  await m3.fill('#caN', 'Brian Kelly');
+  await act(m3, 'coAddGo');
+  await settle(m3, 400);
+  await act(m3, 'close');
+  await m3.click('.sb-i[data-tab="clients"]');
+  await settle(m3, 400);
+  bk = await m3.evaluate(() => {
+    const b = [...document.querySelectorAll('[data-act="coClient"][data-id]')].find(x =>
+      /Brian Kelly/.test(x.textContent),
+    );
+    return b ? b.getAttribute('data-id') : '';
+  });
+  assert.ok(bk, 'the client added by hand has a row');
+  await m3.evaluate(id => {
+    const d = new Date(),
+      day = n => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10),
+      ref = 'h:' + id,
+      calls = [];
+    window.__payCalls = calls;
+    const term = {
+      id: 'tB',
+      client_ref: ref,
+      name: 'Brian Kelly',
+      kind: 'months',
+      every: 'month',
+      fee: 99,
+      currency: 'EUR',
+      starts_on: day(-80),
+      ends_on: day(10),
+    };
+    const owe = {
+      k: 'fee',
+      id: 'tB',
+      client_ref: ref,
+      name: 'Brian Kelly',
+      due: day(-8),
+      amount: 99,
+      left: 99,
+      late: 99,
+      currency: 'EUR',
+    };
+    window.__termStand = {
+      srv: { set_up: true, connect: true, connected: true, ready: true },
+      pay: (action, body) => {
+        calls.push([action, body]);
+        if (action === 'request')
+          return { request: { code: 'abcDEF123', name: 'Coaching', amount: 9900, currency: 'eur', every: 'month' } };
+        if (action === 'refund') return { refund: { status: 'pending', amount: body.amount } };
+        return {
+          disputes: [
+            { amount: 9900, currency: 'eur', status: 'needs_response', reason: 'fraudulent', on: day(-2), by: day(5) },
+          ],
+          payouts: [{ amount: 15000, currency: 'eur', status: 'paid', on: day(-1) }],
+          balance: { available: [{ amount: 4000, currency: 'eur' }], pending: [] },
+        };
+      },
+      client_terms_mine: () => [term],
+      money_ledger: () => [
+        {
+          id: 'pi_1',
+          src: 'stripe',
+          kind: 'fee',
+          amount: 99,
+          currency: 'EUR',
+          paid_on: day(-40),
+          client_ref: ref,
+          who: 'Brian Kelly',
+          term_id: 'tB',
+        },
+        {
+          id: 'tp1aa',
+          src: 'typed',
+          kind: 'fee',
+          amount: 50,
+          currency: 'EUR',
+          paid_on: day(-70),
+          client_ref: ref,
+          who: 'Brian Kelly',
+          how: 'bank',
+          term_id: 'tB',
+        },
+      ],
+      money_owed: () => [owe],
+      money_owed_ahead: () => [owe],
+    };
+  }, bk);
+  await m3.click('.sb-i[data-tab="money"]');
+  await settle(m3, 900);
+  const risk = await m3.innerText('#mndRisk');
+  assert.match(risk, /Brian Kelly[\s\S]*A payment looks missed/);
+  assert.match(risk, /Nobody is told, and Ember AI is not asked/);
+  await m3.click('#mndStripe [data-act="mndMoney"]');
+  await settle(m3, 400);
+  const st = await m3.innerText('#mndStripe');
+  assert.match(st, /Disputed €99[\s\S]*Needs an answer/);
+  assert.match(st, /€150/);
+  assert.match(st, /Available €40/);
+});
+await step('wave C: a late fee is asked for by card from This month, and the link is shown to copy', async () => {
+  await m3.click('#mnMonthB');
+  await settle(m3, 300);
+  await m3.click('#mnMonthS [data-act="mndAskTerm"]');
+  await settle(m3, 400);
+  assert.match(await m3.inputValue('#mndUrl'), /abcDEF123/);
+  assert.match(await m3.innerText('#mndAskOut'), /Ember takes no cut[\s\S]*nothing in Ember is switched off/);
+  const calls = await m3.evaluate(() => window.__payCalls.filter(c => c[0] === 'request'));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].term, 'tB');
+  assert.equal(calls[0][1].amount, undefined, "the amount is the server's, never sent by the app");
+  await act(m3, 'close');
+  await settle(m3, 200);
+  await act(m3, 'close');
+  await settle(m3, 200);
+});
+await step('wave C: a card payment is given back in part; a typed one has a receipt, never a Give back', async () => {
+  assert.equal(await m3.locator('#mnPays [data-act="mndBack"]').count(), 1);
+  assert.equal(await m3.locator('#mnPays [data-act="mndReceipt"]').count(), 1);
+  await m3.click('#mnPays [data-act="mndBack"]');
+  await settle(m3, 300);
+  await m3.fill('#mndBackAmt', '120');
+  await act(m3, 'mndBackGo', { id: 'pi_1' });
+  await settle(m3, 200);
+  assert.match(await m3.innerText('#mndBackSay'), /no more than was paid/);
+  await m3.fill('#mndBackAmt', '40');
+  await act(m3, 'mndBackGo', { id: 'pi_1' });
+  await settle(m3, 300);
+  const back = await m3.evaluate(() => window.__payCalls.filter(c => c[0] === 'refund'));
+  assert.equal(back.length, 1);
+  assert.equal(back[0][1].id, 'pi_1');
+  assert.equal(back[0][1].amount, 4000);
+  const [dl] = await Promise.all([m3.waitForEvent('download'), m3.click('#mnPays [data-act="mndReceipt"]')]);
+  assert.match(dl.suggestedFilename(), /^receipt-R-TP1AA\.pdf$/);
+});
+await step("wave C: the client's term card offers Ask to pay by card", async () => {
+  await billing(m3, bk);
+  assert.equal(await m3.locator('#trmCard [data-act="mndAskTerm"]').count(), 1);
+  await act(m3, 'close');
+  await settle(m3, 300);
+});
+await step("wave C: without Stripe's yes nothing of it is drawn, and a term card says nothing of it", async () => {
+  await m3.evaluate(() => (window.__termStand.srv = { set_up: true, connect: false, connected: true, ready: true }));
+  await m3.click('.sb-i[data-tab="clients"]');
+  await settle(m3, 300);
+  await m3.click('.sb-i[data-tab="money"]');
+  await settle(m3, 800);
+  assert.equal(await m3.locator('#mndStripe').count(), 0);
+  assert.equal(await m3.locator('[data-act="mndBack"]').count(), 0);
+  assert.equal(await m3.locator('[data-act="mndAskTerm"]').count(), 0);
+  assert.equal(await m3.locator('#mnPays [data-act="mndReceipt"]').count(), 1, 'a receipt needs nothing switched on');
+  await billing(m3, bk);
+  assert.doesNotMatch(
+    await m3.innerText('#trmCard'),
+    /Card payments|Ask to pay/,
+    'the strip on Money says it once; a term card says nothing until it is live',
+  );
+  await act(m3, 'close');
+});
+await step('no errors on the wave C computer', async () => assert.deepEqual(m3.qaErrors, []));
+
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
 await step('on a phone at 320 in the dark the card fits and nothing runs off the screen', async () => {
   await billing(ph, 's2');

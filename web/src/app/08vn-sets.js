@@ -122,11 +122,12 @@ function mkSetsHtml() {
 function msCard(s, name, when, who) {
   const emails = s.emails || [],
     on = !!s.on,
-    days = s.days || [0, 1, 2, 3, 4];
+    days = s.days || [0, 1, 2, 3, 4],
+    at = setDays(emails);
   const rows = emails
     .map((e, i) => {
       const st = setEmailState(e);
-      return `<div class="ms-e" data-id="${esc(e.id)}"><button class="ms-e-b" data-act="msEmail" data-k="${s.k}" data-id="${esc(e.id)}"><span class="ms-e-n tn">${i + 1}</span><span class="ms-e-t"><b class="ell">${esc(e.subject || e.name || 'Not written yet')}</b><span class="tiny muted">${esc(setGapWords(e.gap, i))}</span></span>${mkPill(st)}</button>${
+      return `<div class="ms-e" data-id="${esc(e.id)}"><button class="ms-e-b" data-act="msEmail" data-k="${s.k}" data-id="${esc(e.id)}"><span class="ms-e-n tn">${i + 1}</span><span class="ms-e-t"><b class="ell">${esc(e.subject || e.name || 'Not written yet')}</b><span class="tiny muted">Day ${at[i]} · ${esc(setGapWords(e.gap, i))}</span></span>${mkPill(st)}</button>${
         on
           ? ''
           : `<label class="ms-gap"><select class="inp" data-on="msGap" data-k="${s.k}" data-id="${esc(e.id)}" aria-label="Days before email ${i + 1}">${SET_GAPS.filter(
@@ -148,12 +149,60 @@ function msCard(s, name, when, who) {
   return `<section class="card stack ms-card" id="ms-${s.k}" data-on="${on}">
     <div class="between ms-h"><div><h2>${esc(name)}</h2><p class="small muted">${esc(setLine(s))}</p></div>${stSwitch('msOn', on, 'Switch ' + name + (on ? ' off' : ' on'), `data-k="${s.k}" id="msOn-${s.k}"`)}</div>
     <p class="small">${esc(when)} ${esc(who)}</p>
+    ${!on && emails.length && (CO.setAi || {})[s.k] ? `<p class="banner mk-ai" id="msAi-${s.k}">${ic('spark')}<span><b>Drafted by Ember AI.</b> Read each email, make it yours and send yourself a test of each before you switch the set on.</span></p>` : ''}
     ${rows ? `<div class="ms-list">${rows}</div>` : ''}
+    ${!on && !emails.length && AI.sample ? `<button class="btn sm ember" data-act="msDraft" data-k="${s.k}" id="msDraft-${s.k}" style="align-self:flex-start">${ic('spark')} Write them with Ember AI</button><p class="tiny muted">Ember AI is given the words on your page, the words you never use and what this set is for. Nothing about a lead or a client. One request of your allowance.</p>` : ''}
     ${on ? '' : emails.length >= SET_MAX ? `<p class="tiny muted">${esc(SET_WORDS.full)}</p>` : `<button class="btn sm ghost" data-act="msAdd" data-k="${s.k}" style="align-self:flex-start">${ic('plus')} ${esc(SET_WORDS.add)}</button>`}
     ${emails.length ? `<div class="grp">When it sends</div>${when_}` : ''}
     <div class="between ms-f"><button class="link" data-act="msLog" data-k="${s.k}">${esc(SET_WORDS.who)}</button>${on ? `<span class="tiny muted">${esc(SET_WORDS.offSay)}</span>` : ''}</div>
   </section>`;
 }
+/* the whole set drafted by Ember AI, only on a press: saved as the set's emails, each still to be read and tested */
+A.msDraft = async ({ k, about }, el) => {
+  const s = msSet(k);
+  if (!s || s.on || (s.emails || []).length || MS.busy) return;
+  MS.busy = k;
+  const b = el || $('#msDraft-' + k);
+  if (b) ((b.disabled = true), (b.textContent = 'Writing…'));
+  let got = null,
+    err = null;
+  try {
+    if (typeof memLoad === 'function') await memLoad().catch(() => {});
+    got = setDraftCheck(
+      await AI.sample.json(
+        [
+          'set_draft',
+          {
+            set: setName(k) + ', ' + setDraftAbout(k),
+            about: String(about || '').slice(0, 120) || 'none',
+            page: mkPageWords(),
+            avoid: typeof mcAvoid === 'function' ? mcAvoid() : 'none',
+            n: '3',
+            tone: coTone() || '',
+          },
+        ],
+        { cache: false },
+      ),
+    );
+    if (!got) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
+    for (const e of got.emails)
+      await mkRpc('mkt_set_email_add', {
+        p_k: k,
+        p: { name: e.subject, subject: e.subject, preview: e.preview, gap: e.gap, blocks: e.blocks },
+      });
+    CO.setAi = { ...(CO.setAi || {}), [k]: 1 };
+    saveCO();
+  } catch (e) {
+    err = e;
+  }
+  MS.busy = '';
+  await msLoad(true);
+  if (err) return toast(/locked|too_many/.test(String(err && err.message)) ? SET_WORDS.locked : aiError(err));
+  toast(
+    `${got.emails.length} emails written${got.dropped.length ? ', with a promise or a claim left out' : ''}. Read each and send yourself a test before you switch it on.`,
+    'good',
+  );
+};
 A.msRetry = () => {
   MS.sets = undefined;
   render();
@@ -261,6 +310,10 @@ A.msOn = async ({ k }) => {
   } catch (e) {}
   MS.busy = '';
   if (r && r.on) {
+    if ((CO.setAi || {})[k]) {
+      delete CO.setAi[k];
+      saveCO();
+    }
     const why = readyLine(MK.ready);
     toast(why ? setName(k) + ' is on. ' + why : setName(k) + ' is on.', 'good');
   } else toast(setOnWhy(r));

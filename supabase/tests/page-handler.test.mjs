@@ -208,3 +208,93 @@ test("the download email carries only the link, the title and the names", () => 
   assert.doesNotMatch(m.text + m.html, /82 kg|<b>/);
   assert.equal(mailRender("magnet", "account", { link: "https://evil.example/x" }, { appUrl: "" }), null);
 });
+
+// round 3 of the Marketing rethink: a quiz's result after a form's send, and another app's send to an address
+import { hookLead } from "../functions/page/handler.js";
+function setup3({ hookFail, quizOut } = {}) {
+  const asked = [];
+  const raw = createHandler({
+    secret: "test-secret",
+    pageKey: KEY,
+    now: () => NOW,
+    enquire: async () => ({ ok: true }),
+    take: async (slug, code, p) => ({ ok: true, first: p.first, kind: code === "guide" ? "magnet" : "form" }),
+    quiz: async (slug, code, answers) => {
+      asked.push({ quiz: [slug, code, answers] });
+      return quizOut === undefined ? { t: "Start with your food", x: "Food first." } : quizOut;
+    },
+    hook: async (key, p, net) => {
+      asked.push({ hook: [key, p, net] });
+      if (hookFail) throw new Error(hookFail);
+      return { ok: true };
+    },
+  });
+  return { handle: (r) => raw({ key: KEY, ...r }), raw, asked };
+}
+
+test("a quiz's send comes back with the result the database counted", async () => {
+  const { handle, asked } = setup3();
+  const out = await handle({ method: "POST", body: { ...FORM, code: "focus", answers: ["Get stronger"] }, net: "" });
+  assert.deepEqual(out.body.result, { t: "Start with your food", x: "Food first." });
+  assert.deepEqual(asked[0].quiz, [FORM.slug, "focus", ["Get stronger"]]);
+});
+
+test("a form with no quiz, or a magnet, gives no result", async () => {
+  const none = setup3({ quizOut: null });
+  const a = await none.handle({ method: "POST", body: { ...FORM, code: "jan", answers: ["x"] }, net: "" });
+  assert.equal(a.body.result, undefined);
+  const mag = setup3();
+  const b = await mag.handle({ method: "POST", body: { ...FORM, code: "guide" }, net: "" });
+  assert.equal(b.body.result, undefined);
+  assert.equal(mag.asked.length, 0);
+});
+
+test("another app's send goes to hook with the lead read from its fields and a scrambled network", async () => {
+  const { handle, asked } = setup3();
+  const key = "0123456789abcdef0123456789abcdef0123";
+  const lead = {
+    full_name: "Aoife Mary Byrne",
+    email_address: "aoife@example.com",
+    phone_number: "+353 87 123 4567",
+    instagram: "@aoife.trains",
+    answers: [{ question: "Goal?", answer: "Strength" }, { q: "", a: "dropped" }, "not an object"],
+  };
+  const out = await handle({ method: "POST", body: { hook: key.toUpperCase(), lead }, net: "198.51.100.7" });
+  assert.equal(out.status, 200);
+  assert.deepEqual(out.body, { ok: true });
+  const [k, p, net] = asked[0].hook;
+  assert.equal(k, key);
+  assert.deepEqual(p, {
+    first: "Aoife",
+    last: "Mary Byrne",
+    email: "aoife@example.com",
+    phone: "+353 87 123 4567",
+    ig: "aoife.trains",
+    answers: [{ q: "Goal?", a: "Strength" }],
+  });
+  assert.match(net, /^[0-9a-f]{32}$/);
+  assert.notEqual(net, "198.51.100.7");
+});
+
+test("a send to an address: a bad key is gone, the database's refusals are said, and the Worker's key is needed", async () => {
+  const { handle, raw, asked } = setup3();
+  const bad = await handle({ method: "POST", body: { hook: "short", lead: {} }, net: "" });
+  assert.equal(bad.status, 404);
+  assert.equal(asked.length, 0);
+  const key = "a".repeat(36);
+  const noKey = await raw({ method: "POST", body: { hook: key, lead: { first: "A" } }, net: "", key: "wrong" });
+  assert.equal(noKey.status, 403);
+  for (const [why, status] of [["gone", 404], ["no_email", 422], ["too_many", 429], ["not_open", 503], ["boom", 500]]) {
+    const s = setup3({ hookFail: why });
+    const out = await s.handle({ method: "POST", body: { hook: key, lead: { first: "A" } }, net: "" });
+    assert.equal(out.status, status, why);
+    assert.equal(out.body.error, why === "boom" ? "failed" : why);
+  }
+});
+
+test("hookLead takes first and last as given, and cuts every field", () => {
+  const p = hookLead({ first_name: "x".repeat(90), last_name: "Ní Bhriain", email: "e@x.ie", answers: [] });
+  assert.equal(p.first.length, 40);
+  assert.equal(p.last, "Ní Bhriain");
+  assert.equal(p.answers, undefined);
+});

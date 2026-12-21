@@ -51,6 +51,7 @@
     "test:autosave": "vite build --logLevel error && node test/browser/autosave.e2e.mjs",
     "test:progtalk": "vite build --logLevel error && node test/browser/progtalk.e2e.mjs",
     "test:business": "vite build --logLevel error && node test/browser/business.e2e.mjs",
+    "test:call": "vite build --logLevel error && node test/browser/call.e2e.mjs",
     "test:team": "vite build --logLevel error && node test/browser/team.e2e.mjs",
     "test:money": "vite build --logLevel error && node test/browser/money.e2e.mjs",
     "test:clientlife": "vite build --logLevel error && node test/browser/clientlife.e2e.mjs",
@@ -81,6 +82,7 @@
     "qa:full": "node test/qa/run.mjs --full",
     "qa:client": "node test/qa/client.mjs",
     "qa:own": "node test/qa/own.mjs",
+    "qa:call": "node test/qa/call.mjs",
     "qa:sales": "node test/qa/sales.mjs",
     "qa:webpage": "node test/qa/webpage.mjs"
   },

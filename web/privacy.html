@@ -229,14 +229,27 @@
         can ask Ember AI to help draft a reply to you or sum up their notes; for that your first name and the notes are
         sent to the AI provider named above, with your surname, email address, phone number, account names and links
         taken out first, and nothing you paid or were quoted. A coach may record a call with you only if you agree.
-        Ember records nothing itself: where the coach pastes the words of a recorded call for Ember AI to draft notes
-        from, they are read once and not kept, and only the notes the coach saves stay. After a call the coach may send
-        you a link of their own to pay or to sign an agreement; it opens their own provider's page, and Ember takes no
-        payment and sees no card. These pages load nothing from any other site and set no cookie. They ask about your
-        goals, not your health, so please leave medical details out. The link you are given to move or cancel a call
-        opens that call for anyone who has it, so keep it to yourself. To see, correct or delete what a coach holds
-        about you, ask the coach, or write to us at
+        Ember records nothing itself unless you both agree on a call held in Ember (see below): where the coach pastes
+        the words of a recorded call for Ember AI to draft notes from, they are read once and not kept, and only the
+        notes the coach saves stay. After a call the coach may send you a link of their own to pay or to sign an
+        agreement; it opens their own provider's page, and Ember takes no payment and sees no card. These pages load
+        nothing from any other site and set no cookie. They ask about your goals, not your health, so please leave
+        medical details out. The link you are given to move or cancel a call opens that call for anyone who has it, so
+        keep it to yourself. To see, correct or delete what a coach holds about you, ask the coach, or write to us at
         <a href="mailto:hello@embertrain.com">hello@embertrain.com</a> and we will pass it on and see that it is done.
+      </p>
+      <p id="calls">
+        A coach and a client, or a coach and someone who booked a call, can hold a video call inside Ember. The picture
+        and sound go straight between the two devices. Where a direct connection is not possible they pass, encrypted,
+        through Cloudflare's relay, which cannot see or hear them. Ember keeps only that the call took place and when
+        each side was there, and the short messages the two browsers use to find each other, which are deleted within
+        six hours. Nothing of the call is recorded unless both of you tick that you agree, on the call itself, and
+        either of you can take that back at any time. Then only the sound is recorded, on the coach's device, and sent
+        when the call ends to Deepgram, which writes down the words in the EU and does not keep the sound or use it to
+        train its models. The words are shown to the coach once. They are kept only if the coach ticks Keep, with your
+        record at that coach, where a client can read them and remove them. Otherwise they are gone when the coach
+        closes the call. The coach can ask Ember AI to draft notes and a message from them; for that the words are sent
+        to the AI provider named above, read once and not kept.
       </p>
       <p>
         Each week your app also sends your coach a short summary of the week: averages for calories, protein, weight,
@@ -533,7 +546,10 @@
         </tr>
         <tr>
           <td>Cloudflare</td>
-          <td>Delivers the app's pages to your browser. It does not receive your diary</td>
+          <td>
+            Delivers the app's pages to your browser. It does not receive your diary. On a video call in Ember where the
+            two devices cannot connect directly, its relay passes the call on, encrypted, without seeing or hearing it
+          </td>
           <td>Worldwide</td>
         </tr>
         <tr>
@@ -551,6 +567,14 @@
             words, and whether it arrived
           </td>
           <td>Sent from Ireland; kept in the United States</td>
+        </tr>
+        <tr>
+          <td>Deepgram</td>
+          <td>
+            Writes down the words of a call held in Ember, only when both sides agree on the call. It receives the
+            call's sound and does not keep it or use it for training
+          </td>
+          <td>European Union</td>
         </tr>
         <tr>
           <td>Open Food Facts</td>

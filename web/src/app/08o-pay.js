@@ -32,6 +32,10 @@ const PAY_WHY = {
   stripe_refused: 'Stripe did not accept that. Try again, or check your Stripe account.',
   stripe_unreachable: 'Stripe did not answer. Try again in a minute.',
   session_expired: 'Sign in to Ember again first.',
+  bad_amount: 'That is more than is left to give back, or under the smallest amount.',
+  bad_currency: 'Card payments are in euro or sterling.',
+  given_back: 'All of this payment has been given back already.',
+  term_ending: 'This term ends today. Record what happened with it first.',
 };
 const payWhy = e => PAY_WHY[e && e.code] || 'That did not go through. Check your connection and try again.';
 const payDay = when => (when ? new Date(when).toLocaleDateString('en-IE', { day: 'numeric', month: 'long' }) : '');
@@ -111,7 +115,13 @@ function payState(r, who) {
     case 'cancelling':
       return ['', end ? 'Stops on ' + end + '. No more payments are taken.' : 'Stopping. No more payments are taken.'];
     case 'late':
-      return ['bad', 'The last payment did not go through'];
+      // C4: Stripe tries again by itself; nothing in Ember is switched off for anyone
+      return [
+        'bad',
+        who === 'coach'
+          ? 'The last payment did not go through. Stripe tries again over the next days; they keep everything in Ember.'
+          : 'The last payment did not go through. Stripe tries again over the next days, and nothing in Ember is switched off.',
+      ];
     case 'ended':
       return ['', 'Ended'];
     default:

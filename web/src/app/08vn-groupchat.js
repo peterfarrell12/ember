@@ -296,6 +296,9 @@ function gcDraw() {
   }
   const pins = $('#gcPins');
   if (pins) pins.innerHTML = gcPinsHtml(ms);
+  // a report can come in while the chat is open, or with the messages after it is drawn
+  const reps = $('#gcReps');
+  if (reps) reps.innerHTML = gcReportsBanner(g);
 }
 function gcPinsHtml(ms) {
   const p = ms.filter(m => m.pinned && new Date(m.at).getTime() <= Date.now()).pop();
@@ -914,7 +917,7 @@ function gcChatHtml(g, side) {
     gcPhotos();
   }, 0);
   const d = gcData(g);
-  return `<section class="card gc ${side === 'coach' ? 'gc-coach' : ''}" id="gc">${side === 'coach' ? gcReportsBanner(g) : ''}<div id="gcPins">${gcPinsHtml(d.msgs || [])}</div><div class="gc-b chat" id="gcBody" role="log" aria-label="Messages in ${esc(g.name)}"></div><div id="gcFoot"></div></section>`;
+  return `<section class="card gc ${side === 'coach' ? 'gc-coach' : ''}" id="gc">${side === 'coach' ? `<div id="gcReps">${gcReportsBanner(g)}</div>` : ''}<div id="gcPins">${gcPinsHtml(d.msgs || [])}</div><div class="gc-b chat" id="gcBody" role="log" aria-label="Messages in ${esc(g.name)}"></div><div id="gcFoot"></div></section>`;
 }
 /* the tabs on a phone, and the client's sheet */
 function gcTabs(tabs, cur) {

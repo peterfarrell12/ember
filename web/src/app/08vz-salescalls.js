@@ -74,7 +74,7 @@ function slcRow(c, grp) {
         ? `<button class="btn sm" data-act="slCallOpen" data-id="${esc(c.id)}">How did it go?</button><button class="btn sm ghost" data-act="slcWent" data-id="${esc(c.id)}" data-o="no_show">No show</button>`
         : off
           ? `<button class="btn sm ghost" data-act="slBook" data-lead="${esc(c.lead)}">Book again</button>`
-          : `${c.link ? `<a class="btn sm ${soon ? 'ember' : 'ghost'}" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${ic('video')} Join</a>` : ''}${soon ? `<button class="btn sm ghost" data-act="slCallOpen" data-id="${esc(c.id)}">Open</button>` : ''}<button class="icon-btn" data-act="slcMenu" data-id="${esc(c.id)}" aria-label="More for this call">${ic('more')}</button>`
+          : `${c.link ? `<a class="btn sm ${soon ? 'ember' : 'ghost'}" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${ic('video')} Join</a>` : callBtn('sales', SLS.sample ? '' : c.id, c.at, c.mins, 'Start')}${soon ? `<button class="btn sm ghost" data-act="slCallOpen" data-id="${esc(c.id)}">Open</button>` : ''}<button class="icon-btn" data-act="slcMenu" data-id="${esc(c.id)}" aria-label="More for this call">${ic('more')}</button>`
     }</div></div>`;
 }
 function slCalls() {
