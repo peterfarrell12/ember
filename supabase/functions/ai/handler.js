@@ -468,7 +468,7 @@ export function createHandler({
       .join('');
     if (req.task.check) {
       // a task with a check sends back only what passes it, as JSON, or says it did not work
-      const ok = req.task.check(firstJson(text));
+      const ok = req.task.check(firstJson(text), req.vars);
       if (!ok) return fail(422, 'invalid_json', 'Ember AI did not come back with anything usable. Try again.');
       return {
         status: 200,

@@ -22,13 +22,20 @@ const bkKeep = (k, v) => {
     localStorage.setItem('ember:' + k, String(v));
   } catch (e) {}
 };
-/* which half is open: the one last used on this device; Coaching the first time */
-const cmHalf = () => BK.half || (BK.half = bkLocal('cmHalf', 'c') === 'b' ? 'b' : 'c');
+/* which view is open: Today (c), This week (w) or Numbers (b), the one last used on this device; Today the first
+   time. The keys stay 'c' and 'b' from when the views were Coaching and Business, so a kept choice still lands. */
+const CM_VIEWS = /** @type {const} */ ([
+  ['c', 'Today'],
+  ['w', 'This week'],
+  ['b', 'Numbers'],
+]);
+const cmView = h => (h === 'b' || h === 'w' ? h : 'c');
+const cmHalf = () => BK.half || (BK.half = cmView(bkLocal('cmHalf', 'c')));
 /* the business switch is for whoever runs the business: a coach on their own Command (setters and closers come
    with the Sales roles; a coach in someone else's team keeps the Coaching half until My numbers) */
 const bkOn = () => !DEMO && isCoach();
 A.cmHalf = ({ h }) => {
-  BK.half = h === 'b' ? 'b' : 'c';
+  BK.half = cmView(h);
   bkKeep('cmHalf', BK.half);
   if (S.tab !== 'home') A.tab({ tab: 'home' });
   else render();
@@ -38,9 +45,10 @@ function cmSwitchHtml(phone = false) {
   const h = cmHalf(),
     b = (k, l) =>
       `<button role="tab" aria-selected="${h === k}" class="${h === k ? 'on' : ''}" data-act="cmHalf" data-h="${k}">${l}</button>`;
-  return `<div class="cm-sw${phone ? ' ph' : ''}" id="cmSwitch" role="tablist" aria-label="Coach Command" data-tour="dash.switch">${b('c', 'Coaching')}${b('b', 'Business')}</div>`;
+  return `<div class="cm-sw${phone ? ' ph' : ''}" id="cmSwitch" role="tablist" aria-label="Coach Command" data-tour="dash.switch">${CM_VIEWS.map(([k, l]) => b(k, l)).join('')}</div>`;
 }
-/* C and B on a computer, when nothing is being typed and nothing is open over the page ("g" then "c" is Clients) */
+/* T (or C), W and N (or B) on a computer, when nothing is being typed and nothing is open over the page ("g" then
+   "c" is Clients) */
 document.addEventListener('keydown', e => {
   const k = (e.key || '').toLowerCase(),
     prev = BK.lastKey,
@@ -50,8 +58,9 @@ document.addEventListener('keydown', e => {
   const el = /** @type {HTMLElement} */ (e.target),
     typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   if (typing || e.metaKey || e.ctrlKey || e.altKey || (prev === 'g' && soon)) return;
-  if ((k !== 'c' && k !== 'b') || !bkOn() || !coDesk() || S.tab !== 'home' || sheets.length) return;
-  A.cmHalf({ h: k });
+  const h = { c: 'c', t: 'c', w: 'w', n: 'b', b: 'b' }[k];
+  if (!h || !bkOn() || !coDesk() || S.tab !== 'home' || sheets.length) return;
+  A.cmHalf({ h });
 });
 
 /* ---------- the business's own settings and targets ----------
@@ -184,6 +193,7 @@ function bkSales(v, r) {
   return got && got.money ? moneyMerge(withSales, got.money, bkSet().cur) : withSales;
 }
 async function bkSalesAsk(key, r) {
+  if (!BK.sf) BK.sf = {};
   if (BK.sf[key] && BK.sf[key].busy) return;
   const was = BK.sf[key];
   BK.sf[key] = { ...(was || {}), busy: 1, at: (was && was.at) || 0 };
@@ -223,7 +233,8 @@ async function bkSalesAsk(key, r) {
   const changed =
     JSON.stringify([row, src, money]) !== JSON.stringify([was && was.row, was && was.src, was && was.money]);
   BK.sf[key] = { row, src, money, at: Date.now() };
-  if (changed && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
+  // Numbers draws the figures; This week and Today's glance say where they come from
+  if (changed && bkOn() && S.tab === 'home' && !sheets.length) render();
 }
 
 /* everything a screen needs for one period: the values, the period before, targets, grades */
