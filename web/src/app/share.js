@@ -24,16 +24,31 @@ export function sharedLink(text) {
   }
 }
 
+const SOCIAL_HOST =
+  /^https?:\/\/(www\.|m\.)?(instagram\.com|tiktok\.com|facebook\.com|linkedin\.com|x\.com|twitter\.com)\//i;
 /**
  * What was shared, as Ember will treat it: a link to read, or words to find a recipe in.
  * @param {{ url?: unknown, text?: unknown, title?: unknown, ld?: unknown } | null | undefined} got
- * @returns {{ kind: 'link', link: string, ld?: string } | { kind: 'text', text: string } | null}
+ * @returns {{ kind: 'link', link: string, ld?: string, said?: string } | { kind: 'text', text: string } | null}
  */
 export function shareIn(got) {
   if (!got) return null;
   const link = sharedLink(got.url) || sharedLink(got.text) || sharedLink(got.title);
   if (link)
-    return { kind: 'link', link, ...(typeof got.ld === 'string' && got.ld ? { ld: got.ld.slice(0, 200000) } : {}) };
+    return {
+      kind: 'link',
+      link,
+      ...(typeof got.ld === 'string' && got.ld ? { ld: got.ld.slice(0, 200000) } : {}),
+      // a person's profile shared from a social app: its words may name them, for Sales (salesin.js)
+      ...(SOCIAL_HOST.test(link) && (got.text || got.title)
+        ? {
+            said: [got.title, got.text]
+              .map(x => String(x == null ? '' : x).trim())
+              .join(' ')
+              .slice(0, 300),
+          }
+        : {}),
+    };
   const text = [got.title, got.text]
     .map(x => String(x == null ? '' : x).trim())
     .filter(Boolean)

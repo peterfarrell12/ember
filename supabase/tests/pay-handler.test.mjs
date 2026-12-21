@@ -101,6 +101,7 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
       // the one place the figures live (ember_plans, ember_settings), when the test gives it
       ...(plans ? { plans: async () => plans } : {}),
       ...(sellTo ? { salesFor: async (u) => sellTo.includes(u) } : {}),
+      salesStripePaid: async (ws, p) => void (t.salesPaid = [...(t.salesPaid || []), { ws, ...p }]),
       seenEvent: async (id) => t.events.has(id),
       markEvent: async (id) => void t.events.add(id),
     },
@@ -118,6 +119,18 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
       if (path.startsWith("/accounts/")) return reply(200, S.accounts[path.slice(10)] || {});
       if (path === "/account_links") return reply(200, { url: "https://connect.stripe.example/setup/" + body.account });
       if (path === "/checkout/sessions") return reply(200, { id: "cs_" + ++S.n, url: "https://checkout.stripe.example/c/cs_" + S.n });
+      // a coach's own account (Sales: their prices, a payment link each, and a lead's paid session)
+      const acct = init.headers && init.headers["Stripe-Account"];
+      if (acct && path === "/prices") return reply(200, { data: S.coachPrices || [] });
+      if (acct && path.startsWith("/prices/")) {
+        const p = (S.coachPrices || []).find((x) => x.id === path.slice(8));
+        return p ? reply(200, p) : reply(404, { error: { message: "No such price" } });
+      }
+      if (acct && path === "/payment_links") return reply(200, { id: "plink_" + ++S.n, url: "https://buy.stripe.example/" + body["line_items[0][price]"] });
+      if (acct && path.startsWith("/checkout/sessions/")) {
+        const cs = (S.sessions || {})[path.slice(19)];
+        return cs ? reply(200, cs) : reply(404, { error: { message: "No such session" } });
+      }
       if (path === "/prices") {
         const key = new URL(url).searchParams.get("lookup_keys[0]");
         return reply(200, { data: S.prices.filter((p) => p.lookup_key === key) });
@@ -736,4 +749,56 @@ test("the tiers, the free days and who is offered a plan are the database's", as
   const zs = last(z.t, "/checkout/sessions").body;
   assert.equal(zs["subscription_data[trial_period_days]"], undefined);
   assert.equal(zs.payment_method_collection, undefined);
+});
+
+test("Sales: a coach's own Stripe prices are listed, and each brought in gets a payment link on their own account", async () => {
+  const off = setup({ connect: false });
+  off.withAccount();
+  assert.equal((await post(off.h, "coach-token", { action: "stripe_prices" })).body.error.code, "connect_off");
+  const { h, t, withAccount } = setup({ feePercent: 0 });
+  assert.equal((await post(h, "coach-token", { action: "stripe_prices" })).body.error.code, "not_connected");
+  withAccount();
+  t.stripe.coachPrices = [
+    { id: "price_once12", active: true, unit_amount: 60000, currency: "eur", product: { name: "12-week transformation", active: true } },
+    { id: "price_month1", active: true, unit_amount: 15000, currency: "eur", recurring: { interval: "month", interval_count: 1 }, product: { name: "Monthly coaching", active: true } },
+    { id: "price_tipjar", active: true, unit_amount: null, currency: "eur", product: { name: "Tip", active: true } },
+    { id: "price_gone12", active: true, unit_amount: 100, currency: "eur", product: { name: "Old", active: false } },
+  ];
+  const listed = (await post(h, "coach-token", { action: "stripe_prices" })).body.prices;
+  assert.deepEqual(listed.map((p) => [p.id, p.name, p.amount]), [
+    ["price_once12", "12-week transformation", 60000],
+    ["price_month1", "Monthly coaching", 15000],
+    ["price_tipjar", "Tip", null],
+  ]);
+  assert.equal(last(t, "/prices").headers["Stripe-Account"], "acct_9", "read on the coach's own account");
+  const made = (await post(h, "coach-token", { action: "stripe_import", price: "price_month1" })).body;
+  assert.equal(made.url, "https://buy.stripe.example/price_month1");
+  const call = last(t, "/payment_links");
+  assert.equal(call.headers["Stripe-Account"], "acct_9");
+  assert.equal(call.body["metadata[ember]"], "sale");
+  assert.equal(call.body["metadata[ws]"], COACH);
+  assert.equal(call.body["subscription_data[metadata][ws]"], COACH);
+  assert.ok(call.headers["Idempotency-Key"].includes("price_month1"), "made once a price");
+  assert.equal((await post(h, "coach-token", { action: "stripe_import", price: "price_tipjar" })).body.error.code, "not_saleable");
+  assert.equal((await post(h, "coach-token", { action: "stripe_import", price: "nope" })).body.error.code, "bad_request");
+});
+
+test("Sales: a lead who pays through that link is written down only once Stripe says it is paid, for that coach", async () => {
+  const { h, t, notice, withAccount } = setup();
+  withAccount();
+  t.stripe.sessions = {
+    cs_lead: { id: "cs_lead", payment_status: "paid", amount_total: 60000, currency: "eur", created: Math.floor(NOW / 1000), customer_details: { email: "aoife@example.ie", name: "Aoife Brennan" }, line_items: { data: [{ price: { id: "price_once12" } }] } },
+    cs_wait: { id: "cs_wait", payment_status: "unpaid", amount_total: 60000, currency: "eur", customer_details: { email: "x@example.ie" }, line_items: { data: [] } },
+  };
+  const paid = (id, meta, account = "acct_9") => ev("checkout.session.completed", { id, metadata: meta, payment_status: "paid" }, account);
+  // another coach's name on it, or another account: nothing
+  await notice(paid("cs_lead", { ember: "sale", ws: OTHER }));
+  await notice(paid("cs_lead", { ember: "sale", ws: COACH }, "acct_someone_else"));
+  assert.equal(t.salesPaid, undefined);
+  // the notice says paid, but Stripe, asked again, does not
+  await notice(paid("cs_wait", { ember: "sale", ws: COACH }));
+  assert.equal(t.salesPaid, undefined);
+  await notice(paid("cs_lead", { ember: "sale", ws: COACH }));
+  assert.deepEqual(t.salesPaid, [{ ws: COACH, ref: "cs_lead", email: "aoife@example.ie", name: "Aoife Brennan", amount: 60000, currency: "eur", price: "price_once12", at: NOW }]);
+  assert.equal(last(t, "/checkout/sessions/cs_lead").headers["Stripe-Account"], "acct_9");
 });

@@ -87,6 +87,8 @@ export function slOfferClean(o) {
     months = Math.round(Number(o.months));
   return {
     id: /^[a-z0-9]{2,12}$/.test(String(o.id || '')) ? String(o.id) : 'o' + Math.random().toString(36).slice(2, 8),
+    // the Stripe price it was brought in as (salesin.js), which tells a lead's payment which offer it was
+    ...(/^price_[A-Za-z0-9]{6,60}$/.test(String(o.sp || '')) ? { sp: String(o.sp) } : {}),
     n,
     value: value != null && value >= 0 ? value : null,
     months: months >= 1 && months <= 36 ? months : null,

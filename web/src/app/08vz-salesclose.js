@@ -927,7 +927,8 @@ function slxOffDraw() {
             .join('')
         : `<p class="empty">No offers yet.</p>`
     }
-    ${SLX.off.length < SL_OFFER_MAX ? `<button class="btn sm ghost" data-act="slxOffAdd" id="slxOffAdd" style="align-self:flex-start">${ic('plus')} Add an offer</button>` : ''}`;
+    ${SLX.off.length < SL_OFFER_MAX ? `<button class="btn sm ghost" data-act="slxOffAdd" id="slxOffAdd" style="align-self:flex-start">${ic('plus')} Add an offer</button>` : ''}
+    ${SLX.off.length < SL_OFFER_MAX && typeof slStripeBtn === 'function' ? slStripeBtn() : ''}`;
 }
 I.slxOffF = el => {
   const o = SLX.off[+el.dataset.i];

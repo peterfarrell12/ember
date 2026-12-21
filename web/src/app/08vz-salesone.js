@@ -31,6 +31,7 @@ A.slQuick = () => {
     `${sh('Add a lead')}<div class="sheet-b stack" id="slQaForm">
     ${SLS.sample ? `<p class="banner">${ic('users')}<span>You are in the sample pipeline, so this person will not be saved.</span></p>` : ''}
     <label class="f">Who, and anything you know, in one line<textarea class="inp sl-qa-in" id="slQa" rows="2" maxlength="600" data-on="slQa" placeholder="Sarah Byrne @sarah.fit 087 123 4567 wants to lose 10kg, saw my story"></textarea></label>
+    ${typeof slContactBtn === 'function' ? slContactBtn() : ''}
     <div id="slQaChips" class="sl-qa-chips" aria-live="polite"></div>
     <p class="tiny muted">Read by rules on this device, not by Ember AI: an @ is Instagram, a number is a phone, an address is email, a word such as story, gym or referral is where they came from, #words are tags, and the rest is your first note. Enter adds them.</p></div>
     <div class="sheet-f"><button class="btn ghost" data-act="slQaFull" id="slQaFull">The full form</button><button class="btn ember" data-act="slQaGo" id="slQaGo" disabled>Add them</button></div>`,

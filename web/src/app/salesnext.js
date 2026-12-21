@@ -283,6 +283,28 @@ export function chatSplit(text, o = {}) {
   return { parts, them: parts.filter(p => p.dir === 'them').length, us: parts.filter(p => p.dir === 'us').length };
 }
 
+/**
+ * The two people in a pasted or shared chat, as they are named in it, in the order they first speak; empty
+ * when it does not read as a chat between exactly two people. Which of them is the lead is asked, never guessed.
+ * @param {string} text @returns {string[]}
+ */
+export function chatWho(text) {
+  /** @type {string[]} */
+  const seen = [];
+  let any = false;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.replace(CHAT_STAMP, '').match(CHAT_WHO);
+    if (m && !/\d/.test(m[1]) && !/^https?$/i.test(m[1].trim()) && m[1].trim().split(/\s+/).length <= 4) {
+      const who = m[1].trim();
+      if (!seen.some(x => x.toLowerCase() === who.toLowerCase())) seen.push(who);
+      any = true;
+    } else if (!any && !CHAT_STAMP.test(line)) return [];
+  }
+  return seen.length === 2 ? seen : [];
+}
+
 /* ---------- the end of the day, made by counting ---------- */
 /**
  * Whether the working day is over: past the hour the owner's working time ends, by the clock given.
