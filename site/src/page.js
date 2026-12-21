@@ -600,6 +600,23 @@ export function itemThanksHtml(it, out) {
   const key = /^[0-9a-f]{36}$/.test((out && out.key) || "") ? out.key : "";
   const first = (out && out.first) || "";
   const line = String(it.thanks || "").trim();
+  // a quiz's result: the one the answers chose most, counted by the database by the coach's own rules
+  const res = out && out.result && out.result.t ? out.result : null;
+  if (res)
+    return `${head({ title: `Your result · ${pg.name}`, desc: "", canonical: "", index: false, brand, image: "" })}
+<body class="done">
+<main>
+<section class="card thanks" role="status">
+  <p class="fine">${first ? esc(first) + ", your" : "Your"} result</p>
+  <h1>${esc(String(res.t).slice(0, 60))}</h1>
+  ${res.x ? `<p>${esc(String(res.x).slice(0, 400))}</p>` : ""}
+  ${line ? `<p>${esc(line)}</p>` : `<p>${esc(firstWord(pg.name) || pg.name)} has your answers and will be in touch.</p>`}
+  <p><a href="/${esc(slugOf(pg.slug))}">See ${esc(pg.name)}'s page</a></p>
+</section>
+</main>
+<footer><p>From ${esc(pg.name)}. Page hosted by <a href="${SITE}/">Ember Train</a>.</p></footer>
+</body>
+</html>`;
   return `${head({ title: `Thank you · ${pg.name}`, desc: "", canonical: "", index: false, brand, image: "" })}
 <body class="done">
 <main>

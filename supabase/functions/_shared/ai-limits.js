@@ -127,6 +127,7 @@ export const KIND_OF = {
   form_draft: 'builder',
   campaign_draft: 'draft',
   content_draft: 'draft',
+  set_draft: 'draft',
   lead_replies: 'sales',
   lead_summary: 'sales',
   call_notes: 'sales',
