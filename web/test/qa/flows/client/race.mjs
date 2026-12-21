@@ -45,7 +45,7 @@ export default [
       await fitness(ctx, b);
       await b.waitForSelector('#raceCard', { timeout: 20000 });
       const t = await ctx.text(b, '#raceCard');
-      assert.match(t, /8 weeks to go/);
+      assert.match(t, /8[\s|]+weeks to go/);
       assert.match(t, /Women/);
       assert.match(t, /1:30:00/);
       await ctx.snap(b, 'race.card', { all: true, name: 'Client: counting down to the race their coach set' });
