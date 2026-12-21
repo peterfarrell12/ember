@@ -461,3 +461,93 @@ test('how it works a step a line is numbered steps, the first download has room 
   assert.match(h, /<details class="more"><summary>More about you/);
   assert.match(h, /class="bar"/);
 });
+
+// ---------- round 3 of the Marketing rethink: a quiz's result, and another app's send ----------
+test("a quiz's result is the thank-you page, escaped, with no score", () => {
+  const it = {
+    kind: 'form',
+    page: { slug: 'aoife-fit', name: 'Aoife Brennan' },
+    code: 'focus',
+    title: 'Quiz',
+    thanks: '',
+  };
+  const h = itemThanksHtml(it, { first: 'Orla', result: { t: 'Start with <food>', x: 'Small changes first.' } });
+  assert.match(h, /Orla, your result/);
+  assert.match(h, /<h1>Start with &lt;food&gt;<\/h1>/);
+  assert.match(h, /Small changes first\./);
+  assert.match(h, /Aoife has your answers/);
+  assert.ok(!/score|\d+%/.test(h));
+  assert.doesNotMatch(itemThanksHtml(it, { first: 'Orla' }), /your result/);
+});
+
+test('another app posts to /_in/<key>: JSON or a form, sent on with the Worker key; anything else refused', async () => {
+  const key = 'abcdef0123456789abcdef0123456789abcd';
+  const w = env({ page: b => (b.hook === key ? { ok: true } : { error: 'gone' }) });
+  try {
+    const r = await w.go('/_in/' + key, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.9' },
+      body: JSON.stringify({
+        first_name: 'Aoife',
+        email: 'a@example.com',
+        answers: [{ q: 'Goal', a: 'Strength' }],
+        deep: { x: 1 },
+      }),
+    });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
+    const sent = w.calls.find(c => c.url.endsWith('/functions/v1/page'));
+    assert.equal(sent.headers['X-Ember-Page'], 'worker-key');
+    assert.equal(sent.headers['X-Ember-Net'], '198.51.100.9');
+    assert.deepEqual(sent.body.lead, {
+      first_name: 'Aoife',
+      email: 'a@example.com',
+      answers: [{ q: 'Goal', a: 'Strength' }],
+    });
+    const form = await w.go('/_in/' + key, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'first_name=Niamh&email=n%40example.com',
+    });
+    assert.equal(form.status, 200);
+    const gone = await w.go('/_in/' + 'f'.repeat(36), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(gone.status, 404);
+    assert.equal((await w.go('/_in/' + key)).status, 405);
+    assert.equal((await w.go('/_in/not-a-key', { method: 'POST', body: '{}' })).status, 404);
+    const text = await w.go('/_in/' + key, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'hi' });
+    assert.equal(text.status, 400);
+    const big = await w.go('/_in/' + key, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note: 'x'.repeat(20000) }),
+    });
+    assert.equal(big.status, 400);
+  } finally {
+    w.done();
+  }
+});
+
+test('another app is told to try again later while pages are not open, or too many came', async () => {
+  const key = 'abcdef0123456789abcdef0123456789abcd';
+  for (const [why, status] of [
+    ['not_open', 503],
+    ['too_many', 429],
+    ['no_email', 422],
+  ]) {
+    const w = env({ page: () => ({ error: why }) });
+    try {
+      const r = await w.go('/_in/' + key, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"first_name":"A"}',
+      });
+      assert.equal(r.status, status, why);
+    } finally {
+      w.done();
+    }
+  }
+});

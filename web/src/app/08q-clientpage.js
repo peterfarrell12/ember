@@ -767,6 +767,7 @@ function cvNotes(c, D) {
     log = (D.rec.log || []).slice(0, 20);
   return `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(D.first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : D.first + ': ') + lm.t) : 'Start the thread with ' + esc(D.me ? 'yourself' : D.first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
       ${cvContact(c, D)}
+      ${/^u:/.test(c.id) ? callWordsCard('client', c.id.slice(2)) : ''}
       <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" style="min-height:72px" placeholder="Only you see these"></textarea>
         <div class="row" style="gap:8px"><button class="btn sm" data-act="coSend" data-as="note">Save note</button>${dictBtn('#ccMsg')}</div>
         ${notes.map((m, i) => `<div class="entry" style="cursor:default"><span class="n" style="white-space:pre-wrap;font-weight:500">${esc(m.t)}</span><span class="k">${D.me ? '' : `<button class="link" data-act="cvPin" data-i="${i}">${D.rec.pin === m.t ? 'Pinned' : 'Pin'}</button>`}</span><span class="s">${niceDate(m.d)}</span></div>`).join('')}</section>

@@ -35,6 +35,7 @@ const KNOWN = new Set([
   "too_many",
   "sales_off",
   "gone",
+  "not_open",
 ]);
 const str = (v, n) =>
   String(v ?? "")
@@ -76,10 +77,47 @@ export function answersOf(v) {
   return v.slice(0, 5).map((a) => str(typeof a === "string" ? a : "", 400));
 }
 
+// what another app sends to a coach's address: a name and email, a phone, an Instagram name and up to five
+// question-and-answer pairs. Field names are read the way Zapier, Make and form builders tend to write them.
+const pick = (b, names) => {
+  for (const n of names) if (b[n] != null && b[n] !== "") return b[n];
+  return "";
+};
+export function hookLead(b) {
+  const name = str(pick(b, ["name", "full_name", "fullName"]), 80);
+  let first = str(pick(b, ["first", "first_name", "firstName", "given_name"]), 40);
+  let last = str(pick(b, ["last", "last_name", "lastName", "family_name", "surname"]), 40);
+  if (!first && name) {
+    const parts = name.split(/\s+/);
+    first = str(parts.shift(), 40);
+    if (!last) last = str(parts.join(" "), 40);
+  }
+  const p = {
+    first,
+    last,
+    email: str(pick(b, ["email", "email_address", "emailAddress", "Email"]), 120),
+    phone: str(pick(b, ["phone", "phone_number", "phoneNumber", "mobile"]), 24),
+    ig: str(pick(b, ["ig", "instagram", "instagram_handle"]), 40).replace(/^@/, ""),
+  };
+  // answers: a list of {q, a} (or {question, answer}); anything else is left out
+  const raw = Array.isArray(b.answers) ? b.answers : [];
+  const answers = [];
+  for (const x of raw.slice(0, 10)) {
+    if (!x || typeof x !== "object") continue;
+    const q = str(x.q ?? x.question, 120);
+    const a = str(x.a ?? x.answer, 400);
+    if (q && a && answers.length < 5) answers.push({ q, a });
+  }
+  if (answers.length) p.answers = answers;
+  return p;
+}
+
 export function createHandler({
   enquire,
   take,
   download,
+  hook,
+  quiz,
   secret,
   pageKey,
   now = () => Date.now(),
@@ -108,6 +146,29 @@ export function createHandler({
       } catch (e) {
         console.error("page: download failed", String(e?.message || ""));
         return { status: 500, body: { error: "failed" } };
+      }
+    }
+    // another app's send to a coach's address (embertrain.com/_in/<key>): the key is the coach's, 36 characters
+    if (b && typeof b.hook === "string") {
+      const k = b.hook.trim().toLowerCase();
+      if (!/^[0-9a-f]{36}$/.test(k) || !hook)
+        return { status: 404, body: { error: "gone" } };
+      const lead = hookLead(b.lead && typeof b.lead === "object" ? b.lead : {});
+      const day = new Date(now()).toISOString().slice(0, 10);
+      const nk = await netKey(str(net, 64), secret || "", day);
+      try {
+        await hook(k, lead, nk);
+        return { status: 200, body: { ok: true } };
+      } catch (e) {
+        const m = String(e?.message || "");
+        const code = [...KNOWN].find((x) => m.includes(x));
+        if (!code) console.error("page: hook failed", m);
+        // a status another app's retry rules read: gone stops, too many and not open yet are tried again later
+        return {
+          status:
+            code === "gone" ? 404 : code === "too_many" ? 429 : code === "not_open" ? 503 : code ? 422 : 500,
+          body: { error: code || "failed" },
+        };
       }
     }
     const slug = str(b?.slug, 40).toLowerCase();
@@ -159,6 +220,15 @@ export function createHandler({
           kind: out?.kind === "magnet" ? "magnet" : "form",
         };
         if (out?.key) res.key = String(out.key);
+        // a quiz's result, counted by the database from the answers; a quiz that cannot say gives none
+        if (res.kind === "form" && quiz && p.answers) {
+          try {
+            const r = await quiz(slug, code, p.answers);
+            if (r && r.t) res.result = { t: str(r.t, 60), x: str(r.x, 400) };
+          } catch (e) {
+            console.error("page: quiz result failed", String(e?.message || ""));
+          }
+        }
         return { status: 200, body: res };
       }
       const out = await enquire(slug, p, key);

@@ -5,6 +5,8 @@
 //   /<address>/<code>    one of the coach's lead magnets or forms on their own, and its send
 //   /_d/<key>            a magnet's download: the key (seven days) is turned into a six-hour link to the file
 //   /_c/<path>           a coach's cover picture, read from the page-covers bucket and served from here
+//   /_in/<key>           another app (Zapier, Make, a form builder) sending a lead to a coach's address: JSON
+//                        or a form post, sent on to the `page` server function; answers in JSON only
 //   /_k                  whether the key the form needs is in place here and in the project: three yes-or-no
 //                        answers for Ember's own switch-on list, never the key
 //   /sitemap.xml         Ember's sitemap, with each listed coach's page
@@ -91,6 +93,31 @@ const toFunction = (env, req, body) =>
     .then((r) => r.json().catch(() => ({ error: "failed" })))
     .catch(() => ({ error: "failed" }));
 
+// what another app posts to /_in/<key>: JSON, or a form's fields; at most 16 KB, and only plain values kept
+export async function hookBody(req) {
+  const len = Number(req.headers.get("Content-Length") || 0);
+  if (len > 16384) return null;
+  const type = (req.headers.get("Content-Type") || "").toLowerCase();
+  let b = null;
+  try {
+    const text = await req.text();
+    if (text.length > 16384) return null;
+    if (type.includes("application/json")) b = JSON.parse(text);
+    else if (type.includes("application/x-www-form-urlencoded"))
+      b = Object.fromEntries(new URLSearchParams(text));
+    else return null;
+  } catch (e) {
+    return null;
+  }
+  if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(b).slice(0, 40)) {
+    if (typeof v === "string" || typeof v === "number") out[k] = String(v).slice(0, 400);
+    else if (k === "answers" && Array.isArray(v)) out.answers = v.slice(0, 10);
+  }
+  return out;
+}
+
 async function readItem(env, slug, code, key) {
   const r = await rest(
     env,
@@ -146,6 +173,31 @@ export default {
           "Cache-Control": "public, max-age=3600",
         },
       });
+    }
+
+    if (parts[0] === "_in" && parts.length === 2) {
+      const json = (o, status) =>
+        new Response(JSON.stringify(o), {
+          status,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex",
+          },
+        });
+      if (req.method !== "POST") return json({ error: "method" }, 405);
+      const k = String(parts[1] || "").toLowerCase();
+      if (!/^[0-9a-f]{36}$/.test(k)) return json({ error: "gone" }, 404);
+      const lead = await hookBody(req);
+      if (!lead) return json({ error: "bad_request" }, 400);
+      const out = await toFunction(env, req, { hook: k, lead });
+      if (out && out.ok) return json({ ok: true }, 200);
+      const e = (out && out.error) || "failed";
+      // gone stops another app's retries; too many and not open yet are worth trying again later
+      return json(
+        { error: e },
+        e === "gone" ? 404 : e === "too_many" ? 429 : e === "not_open" ? 503 : e === "failed" ? 500 : 422,
+      );
     }
 
     if (url.pathname === "/_k") {

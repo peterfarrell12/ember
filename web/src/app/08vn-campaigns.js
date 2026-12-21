@@ -53,6 +53,8 @@ function campStandRpc(st, name, a) {
     shape = c => ({ ...c, tested: !!c.testedV && c.testedV === ver(c), testedV: undefined });
   // follow-up sets (08vn-sets.js)
   if (name.startsWith('mkt_set')) return setStandRpc(st, name, a, { find, shape });
+  // addresses for other apps (08vz-mkcapture.js)
+  if (name.startsWith('mkt_hook')) return hookStandRpc(st, name, a);
   if (name === 'mkt_contacts') return st.people.map(p => ({ ...p, consents: undefined, sent: undefined }));
   if (name === 'mkt_contact') {
     const p = st.people.find(x => x.k === a.p_k) || {};
@@ -675,7 +677,7 @@ function mkCamps() {
   const list = MK.camps,
     tpl = (CO.mailTpl || []).length;
   const ask = ptOn()
-    ? `<section class="card mk-ask" id="mkAsk"><label class="mk-ask-l" for="mkAskT">${ic('spark')} <b>Start one with Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mkAskT" rows="2" maxlength="400" placeholder="Say what this email is for. “Tell my leads I have three places from January, and ask them to book a call.”"></textarea><button class="btn ember" data-act="mkAskGo" id="mkAskGo">Draft it</button></div><p class="tiny muted">${esc(AI_NOTE)}</p></section>`
+    ? `<section class="card mk-ask" id="mkAsk"><label class="mk-ask-l" for="mkAskT">${ic('spark')} <b>Start one with Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mkAskT" rows="2" maxlength="400" placeholder="Say what this email is for. “Tell my leads I have three places from January, and ask them to book a call.”"></textarea><button class="btn ember" data-act="mkAskGo" id="mkAskGo">Draft it</button></div>${mkMomentsHtml()}<p class="tiny muted">${esc(AI_NOTE)}</p></section>`
     : '';
   // the other way round is said on Broadcasts
   const mkElse = `<p class="tiny muted" id="mkElse">Campaigns are emails to leads and contacts who agreed. For a message to your clients inside Ember, use <button class="link" data-act="tab" data-tab="casts">Broadcasts</button>.</p>`;
@@ -689,6 +691,40 @@ function mkCamps() {
     })
     .join('')}</div></section>${mkElse}`;
 }
+/* a campaign can start from a moment: a few words put in the box for the coach to change, nothing asked yet */
+function mkMoments() {
+  const free = ((typeof WPD !== 'undefined' && WPD.items && WPD.items.magnets) || []).find(m => m.live),
+    rec = ((typeof LIB !== 'undefined' && LIB.items) || []).find(x => x.kind === 'recipe'),
+    mo = new Date(Date.now() + 20 * 864e5).toLocaleDateString('en-IE', { month: 'long' });
+  return [
+    free && [
+      'free',
+      'Tell your list about your new freebie',
+      `Tell my list about my free download, “${String(free.title).slice(0, 60)}”, what is in it, and ask them to get it from my page.`,
+    ],
+    [
+      'spots',
+      `Fill your ${mo} spots`,
+      `Tell my leads I am taking on new clients for ${mo}, and ask them to book a first call.`,
+    ],
+    rec && [
+      'recipe',
+      'Share this week’s recipe',
+      `Share my recipe “${String(rec.title).slice(0, 60)}” with my list: why I like it, and a line inviting them to reply.`,
+    ],
+  ].filter(Boolean);
+}
+const mkMomentsHtml = () =>
+  `<div class="chips mk-moments" id="mkMoments">${mkMoments()
+    .map(([k, t]) => `<button class="chip-b" data-act="mkMoment" data-k="${k}">${esc(t)}</button>`)
+    .join('')}</div>`;
+A.mkMoment = ({ k }) => {
+  const m = mkMoments().find(x => x[0] === k),
+    t = /** @type {HTMLTextAreaElement} */ ($('#mkAskT'));
+  if (!m || !t) return;
+  t.value = m[2];
+  t.focus();
+};
 A.mkNew = (d, el) => {
   openSheet(
     `${sh('New campaign')}<div class="sheet-b stack" id="mkNewList">${MK.nextAud ? `<p class="small" id="mkNewFor"><b>For:</b> ${esc(mkAudWords(MK.nextAud, { stages: mkStages(), srcWords: mkSrcName }))}. You can change who it goes to before anything is sent.</p>` : ''}<button class="mk-pick" data-act="mkNewGo" data-from="blank"><b>Blank</b><span class="small muted">Start from an empty page</span></button>

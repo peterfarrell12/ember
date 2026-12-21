@@ -103,7 +103,33 @@ const aiStand = () => {
     const json = cap.json;
     cap.json = async (input, o) => {
       const p = String(input);
+      if (/^You help a fitness and nutrition coach write a short series of follow-up emails/.test(p)) {
+        window.__msPrompt = p;
+        return {
+          emails: [
+            {
+              subject: 'Here it is',
+              preview: 'Your download',
+              blocks: [{ t: 'p', x: 'Hi {first_name}, here it is.' }],
+              gap: 0,
+            },
+            {
+              subject: 'One idea',
+              preview: 'A tip',
+              blocks: [{ t: 'p', x: 'Hi {first_name}, one idea to try.' }],
+              gap: 3,
+            },
+            {
+              subject: 'Shall we talk?',
+              preview: 'A call',
+              blocks: [{ t: 'p', x: 'Hi {first_name}, reply if you want a call.' }],
+              gap: 4,
+            },
+          ],
+        };
+      }
       if (!/^You help a fitness and nutrition coach plan what to post/.test(p)) return json(input, o);
+      if (/Plan five posts/.test(p)) window.__mcWeekPrompt = p;
       window.__mcPrompt = p;
       return {
         ideas: [
@@ -570,6 +596,87 @@ try {
       assert.deepEqual(desk.qaErrors, []);
     },
   );
+  await step(
+    'Plan my week: counts only go to Ember AI, each idea lands on its own day, and a piece becomes an email',
+    async () => {
+      await mkt(desk, 'content');
+      await desk.waitForSelector('#mcWeek');
+      const before = await desk.locator('.mc-row').count();
+      await desk.click('#mcWeek');
+      await desk.waitForSelector('#mcIdeas .mc-idea');
+      const p = await desk.evaluate(() => window.__mcWeekPrompt);
+      assert.match(p, /Plan five posts for this week/);
+      assert.doesNotMatch(p, /Quinn|@|€/);
+      assert.match(await desk.textContent('.sheet-h h3'), /Your week/);
+      await desk.click('#mcIdeas [data-act="mcWeekAll"]');
+      await desk.waitForFunction(() => document.querySelectorAll('#mcIdeas .mk-ok').length === 2);
+      await act(desk, 'close');
+      assert.equal(await desk.locator('.mc-row').count(), before + 2);
+      // a planned idea has a day: none of the new ones is under "No day yet"
+      assert.equal(await desk.locator('.mc-week[data-k="none"] .mc-row').count(), 1);
+      await desk.locator('.mc-row', { hasText: 'A walk counts' }).first().click();
+      await desk.waitForSelector('#mcEmail');
+      await desk.click('#mcEmail');
+      await desk.waitForFunction(() => {
+        const c = (window.__campStand.camps || []).find(x => x.subject === 'Ten minutes is a start.');
+        return (
+          c && JSON.stringify(c.blocks).includes('{first_name}') && JSON.stringify(c.blocks).includes('{page_link}')
+        );
+      });
+      // it opened in the campaign editor, to be checked and tested like any other
+      await desk.waitForSelector('[data-act="mkEdBack"]');
+      await desk.click('[data-act="mkEdBack"]');
+      await desk.waitForSelector('#mkSeg');
+      assert.deepEqual(desk.qaErrors, []);
+    },
+  );
+  await step('a campaign can start from a moment, and a follow-up set can be written by Ember AI', async () => {
+    await mkt(desk, 'mail');
+    await desk.click('.mk-subs [data-v="camps"]');
+    await desk.waitForSelector('#mkMoments .chip-b');
+    await desk.click('#mkMoments [data-k="spots"]');
+    assert.match(await desk.inputValue('#mkAskT'), /taking on new clients for \w+/);
+    await desk.click('.mk-subs [data-v="sets"]');
+    await desk.waitForSelector('#msDraft-download');
+    await desk.click('#msDraft-download');
+    await desk.waitForFunction(() => document.querySelectorAll('#ms-download .ms-e').length === 3);
+    const p = await desk.evaluate(() => window.__msPrompt);
+    assert.match(p, /After a download/);
+    assert.doesNotMatch(p, /Quinn|@|€/);
+    const card = await desk.textContent('#ms-download');
+    assert.match(card, /Drafted by Ember AI/);
+    assert.match(card, /Day 0[\s\S]*Day 3[\s\S]*Day 7/);
+    assert.deepEqual(desk.qaErrors, []);
+  });
+  await step('Capture has a quiz to start from, and an address for other apps shown once', async () => {
+    await mkt(desk, 'capture');
+    await desk.waitForSelector('#mkpWays .mp-way[data-k="quiz"]');
+    assert.equal(await desk.locator('#mkpWays .mp-way[data-k="apps"]').count(), 1);
+    // the quiz lives on the coach's page, so with no page yet the card leads to building one (the quiz editor
+    // itself is walked by qa:webpage on a local Supabase, and its rules by test/capture.test.mjs)
+    assert.equal(await desk.locator('#mkpWays .mp-way[data-k="quiz"] [data-act="mkpBuild"]').count(), 1);
+    assert.match(await desk.textContent('#mkpWays .mp-way[data-k="quiz"]'), /with their answers/);
+    // other apps: the key once, then never again
+    await desk.click('#mkpWays .mp-way[data-k="apps"] [data-act="mhkOpen"]');
+    await desk.waitForSelector('#mhkLabel');
+    await desk.fill('#mhkLabel', 'Zapier');
+    await desk.click('#mhkGo');
+    await desk.waitForSelector('#mhkUrl');
+    assert.match(await desk.textContent('#mhkUrl'), /^https:\/\/embertrain\.com\/_in\/[0-9a-f]{36}$/);
+    assert.match(await desk.textContent('#mhkOnce'), /cannot be shown again/);
+    assert.match(await desk.textContent('#mhkBody'), /Zapier[\s\S]*Nothing sent yet/);
+    await shot(desk, 'hooks-1280');
+    await act(desk, 'close');
+    await desk.click('#mkpWays .mp-way[data-k="apps"] [data-act="mhkOpen"]');
+    await desk.waitForSelector('#mhkBody .mhk-r');
+    assert.equal(await desk.locator('#mhkUrl').count(), 0, 'the key is not shown a second time');
+    await desk.click('#mhkBody [data-act="mhkSure"]');
+    assert.equal(await desk.locator('#mhkBody .mhk-r').count(), 1, 'the row asks once before removing');
+    await desk.click('#mhkBody [data-act="mhkDrop"]');
+    await desk.waitForFunction(() => !document.querySelector('#mhkBody .mhk-r'));
+    await act(desk, 'close');
+    assert.deepEqual(desk.qaErrors, []);
+  });
   await step('Campaigns says what Broadcasts is for', async () => {
     await mkt(desk, 'mail');
     await desk.click('.mk-subs [data-v="camps"]');

@@ -58,6 +58,7 @@ export const MODULES = [
   'addclient.js',
   'terms.js',
   'moneyday.js',
+  'moneycards.js',
   'payimport.js',
   'packages.js',
   'groups.js',
@@ -80,6 +81,8 @@ export const MODULES = [
   'widgets.js',
   'contextread.js',
   'context.js',
+  'callroom.js',
+  'callui.js',
   'share.js',
   'photoread.js',
   'depthmeasure.js',
@@ -132,6 +135,9 @@ export const MODULES = [
   'webpage.js',
   'pagedraft.js',
   'sitepreview.js',
+  'pdfdoc.js',
+  'freebie.js',
+  'capture.js',
 ];
 
 export const numbered = dir =>

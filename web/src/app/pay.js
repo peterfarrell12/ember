@@ -52,13 +52,15 @@ export function toMinor(text) {
 export const PAY_EVERY = /** @type {const} */ ({ once: 'One payment', week: 'Every week', month: 'Every month' });
 /**
  * The terms in words: "€120 a month, first 7 days free", "£90, one payment".
- * @param {{ amount: number, currency: string, every: string, trial_days?: number }} o
+ * @param {{ amount: number, currency: string, every: string, every_n?: number, trial_days?: number }} o
  */
 export function termsWords(o) {
   const m = money(o.amount, o.currency);
   if (o.every === 'once') return m + ', one payment';
+  const n = Math.round(Number(o.every_n)) > 1 ? Math.round(Number(o.every_n)) : 1,
+    unit = o.every === 'week' ? 'week' : o.every === 'year' ? 'year' : 'month';
   return (
-    m + (o.every === 'week' ? ' a week' : ' a month') + (o.trial_days > 0 ? `, first ${o.trial_days} days free` : '')
+    m + (n > 1 ? ` every ${n} ${unit}s` : ` a ${unit}`) + (o.trial_days > 0 ? `, first ${o.trial_days} days free` : '')
   );
 }
 /**

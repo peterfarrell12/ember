@@ -12515,6 +12515,10 @@ button.hbg-n:hover > :first-child {
 .gc .chat-f {
   border-radius: 0;
 }
+#gcReps {
+  display: flex;
+  flex-direction: column;
+}
 .gc .gc-reps {
   margin: 10px 12px 0;
   text-align: left;

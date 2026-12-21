@@ -1268,6 +1268,7 @@ export function coachingApi(client, userId) {
         closes: f.closes || null,
         cap: f.cap || null,
         live: !!f.live,
+        quiz: f.quiz || null,
       };
       const q = f.id
         ? client.from('coach_page_forms').update(row).eq('id', f.id)
