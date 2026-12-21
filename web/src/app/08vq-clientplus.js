@@ -36,7 +36,7 @@ function chPkgStrip(c) {
     })
     .join(
       '',
-    )}${runs.length > 2 ? `<span class="small muted">and ${runs.length - 2} more under Set up, Package</span>` : ''}</div>`;
+    )}${runs.length > 2 ? `<span class="small muted">and ${runs.length - 2} more under Set up, Phase</span>` : ''}</div>`;
 }
 
 /* ---------- on a computer: half-width cards packed into two columns by height ----------

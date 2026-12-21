@@ -603,9 +603,9 @@ A.slChatWent = ({ id, ch }) => {
 };
 
 /* ---------- the pipeline: a column a stage ---------- */
-// Coaching (after Won) folds too: they are clients now, worked from Clients, not the pipeline
-const slFolds = c =>
-  c.kind === 'lost' || c.kind === 'nurture' || c.sub === 'coach' || (c.sub === 'inv' && !c.rows.length && !c.more);
+// Invited and Coaching (after Won) fold too: they wait on the client (Today's Stuck card says who), or are
+// clients now, worked from Clients, not the pipeline
+const slFolds = c => c.kind === 'lost' || c.kind === 'nurture' || c.sub === 'coach' || c.sub === 'inv';
 A.slFold = ({ k }) => {
   SLS.unfold[k] = !SLS.unfold[k];
   render();
@@ -617,19 +617,19 @@ function slBoard() {
     desk = slDesk();
   if (!desk && !cols.some(c => c.k === SLS.col)) SLS.col = (cols.find(c => c.rows.length) || cols[0]).k;
   const col = c =>
-    `<div class="sl-col k-${c.kind} ${c.rows.length ? '' : 'none'}" data-stage="${esc(c.k)}" data-sl-drop="${esc(c.drop || c.k)}">
+    `<div class="sl-col k-${c.kind} ${c.rows.length ? '' : 'none'}" data-stage="${esc(c.k)}"${c.sub && c.sub !== 'pay' ? '' : ` data-sl-drop="${esc(c.drop || c.k)}"`}>
       <div class="sl-col-h"><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span><span class="tn muted">${c.total}</span>${desk && slFolds(c) ? `<button class="icon-btn sl-col-f" data-act="slFold" data-k="${esc(c.k)}" aria-expanded="true" aria-label="Fold ${esc(c.n)} away">${ic('chev-r')}</button>` : ''}</div>
       <span class="tiny muted sl-col-s">${esc(slaColWords(c))}${slMoney() && c.value && !slFolds(c) ? ` · ${esc(moneyWords(c.value, slCur()))} ${moneyMark(c.kind).toLowerCase()}` : ''}</span>
-      <div class="sl-col-b">${c.rows.map(slCard).join('') || `<span class="sl-col-e tiny muted">${desk ? 'Drop someone here' : 'No one here'}</span>`}</div>
+      <div class="sl-col-b">${c.rows.map(slCard).join('') || `<span class="sl-col-e tiny muted">${desk && (!c.sub || c.sub === 'pay') ? 'Drop someone here' : 'No one here'}</span>`}</div>
       ${c.more ? `<button class="link sl-col-m" data-act="slOpen" data-stage="${esc(c.drop || c.k)}">${c.more} more, older than 30 days</button>` : ''}
     </div>`;
   // on a computer the columns nobody is working (Coaching, Lost, Not now) are folded to a strip each until opened,
   // so the stages in play have the width; a card can still be dropped on one
   const shut = c => slFolds(c) && !SLS.unfold[c.k],
     folded = c =>
-      `<button class="sl-col sl-fold k-${c.kind}" data-act="slFold" data-k="${esc(c.k)}" data-stage="${esc(c.k)}" data-sl-drop="${esc(c.drop || c.k)}" aria-expanded="false" aria-label="${esc(c.n)}: ${c.total}. Show them"><span class="tn muted">${c.total}</span><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span></button>`;
+      `<button class="sl-col sl-fold k-${c.kind}" data-act="slFold" data-k="${esc(c.k)}" data-stage="${esc(c.k)}"${c.sub && c.sub !== 'pay' ? '' : ` data-sl-drop="${esc(c.drop || c.k)}"`} aria-expanded="false" aria-label="${esc(c.n)}: ${c.total}. Show them"><span class="tn muted">${c.total}</span><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span></button>`;
   if (desk)
-    return `<div class="sl-board" id="slBoard" data-tour="sales.board" style="grid-template-columns:${cols.map(c => (shut(c) ? '48px' : 'minmax(148px, 1fr)')).join(' ')}">${cols.map(c => (shut(c) ? folded(c) : col(c))).join('')}</div>`;
+    return `<div class="sl-board" id="slBoard" data-tour="sales.board" style="grid-template-columns:${cols.map(c => (shut(c) ? '48px' : 'minmax(140px, 1fr)')).join(' ')}">${cols.map(c => (shut(c) ? folded(c) : col(c))).join('')}</div>`;
   // on a phone: the stages as a strip with their counts, and one column at a time
   return `<div id="slBoard" data-tour="sales.board"><div class="sl-strip" role="tablist" aria-label="Stages">${cols
     .map(

@@ -183,7 +183,7 @@ try {
     const t = (await pg.innerText('.sheet >> nth=-1')).replace(/\s+/g, ' ');
     assert.match(
       t,
-      /New.*Training.*A programme.*A workout.*Nutrition.*A recipe.*A meal plan.*Learning.*A package.*A guide/i,
+      /New.*Training.*A programme.*A workout.*Nutrition.*A recipe.*A meal plan.*Learning.*A phase.*A guide/i,
     );
     await pg.click('.sheet >> nth=-1 >> [data-act="close"]');
   });

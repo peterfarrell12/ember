@@ -773,7 +773,7 @@ const GC_KIND = {
   menu: ['book', 'A menu'],
   file: ['label', 'A file'],
   video: ['play', 'A video'],
-  package: ['flag', 'A package'],
+  package: ['flag', 'A phase'],
 };
 function gcFilesHtml(g) {
   const coach = GQ.side === 'coach';

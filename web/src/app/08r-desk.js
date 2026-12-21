@@ -975,7 +975,7 @@ const CK_GO = [
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
-  ['learn', 'Learning: packages and the vault', 'book'],
+  ['learn', 'Learning: phases and the vault', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Phases', 'cal'],

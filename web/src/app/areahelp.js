@@ -380,7 +380,7 @@ export function clientsSetup(f) {
     {
       k: 'pkg',
       part: 'yours',
-      t: 'A package every new client starts',
+      t: 'A phase every new client starts',
       s: 'Lessons, habits and forms laid out by day, started for each client the day they join.',
       done: !!st.pkg,
       go: 'Choose one',

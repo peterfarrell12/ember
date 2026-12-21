@@ -99,6 +99,9 @@ await step("a won lead's page: the track from the yes to their first fortnight, 
   for (const w of ['Said yes', 'Invited', 'First fortnight']) assert.match(t, new RegExp(w));
   assert.equal(await desk.getAttribute('#slTrack .sla-s[data-k="yes"]', 'class'), 'sla-s done');
   assert.match(t, /Stuck/);
+  // no sale yet: not paid, and the next step is the invitation, as the lead's next move says
+  assert.doesNotMatch(await desk.getAttribute('#slTrack .sla-s[data-k="paid"]', 'class'), /done/);
+  assert.match(await desk.getAttribute('#slTrack .sla-s[data-k="inv"]', 'class'), /now/);
   await shot(desk, 'salesafter-track-1440');
 });
 
@@ -106,21 +109,38 @@ await step('the board: Won is Paying, Invited and Coaching, each person once', a
   await act(desk, 'slHome');
   await open(desk, 'board');
   await desk.waitForSelector('[data-stage$=":pay"]');
+  // Invited and Coaching fold to a strip on a computer, as Lost and Not now do: they wait on the client
+  assert.match(await desk.getAttribute('[data-stage$=":inv"]', 'aria-label'), /Invited: 1/);
+  await desk.click('[data-stage$=":inv"]');
+  await desk.waitForSelector('.sl-col[data-stage$=":inv"]');
   const col = async k => desk.innerText(`[data-stage$=":${k}"]`);
   assert.match(await col('pay'), /Pauline/);
   assert.match(await col('pay'), /Ian/);
   assert.match(await col('inv'), /Orla/);
-  // Coaching is folded to a strip on a computer, as Lost and Not now are: they are clients now
   assert.match(await desk.getAttribute('[data-stage$=":coach"]', 'aria-label'), /Coaching: 1/);
   await desk.click('[data-stage$=":coach"]');
   await desk.waitForSelector('.sl-col[data-stage$=":coach"]');
   assert.match(await col('coach'), /Conor/);
   assert.doesNotMatch(await col('pay'), /Orla|Conor/);
-  assert.equal(
-    await desk.getAttribute('[data-stage$=":inv"]', 'data-sl-drop'),
-    await desk.getAttribute('[data-stage$=":pay"]', 'data-sl-drop'),
-  );
+  // only Paying takes a dropped card (it is the Won stage); Invited and Coaching follow the invitation
+  assert.equal(await desk.getAttribute('[data-stage$=":pay"]', 'data-sl-drop'), 'won');
+  assert.equal(await desk.getAttribute('[data-stage$=":inv"]', 'data-sl-drop'), null);
   await shot(desk, 'salesafter-board-1440');
+});
+
+await step('the board at 1280: every column in view, the paid lead first in Stuck', async () => {
+  const lap = await coachPage(br, s.url, { width: 1280, init: seed(world) });
+  await open(lap, 'board');
+  await lap.waitForSelector('#slBoard');
+  assert.ok(
+    await lap.evaluate(
+      () => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1,
+    ),
+  );
+  await open(lap);
+  await lap.waitForSelector('#slStuck .sla-row');
+  assert.equal(await lap.getAttribute('#slStuck .sla-row', 'data-lead'), 'lead-p');
+  await lap.context().close();
 });
 
 await step('Your packages: the word, Invite when paid ticked, and what a package starts', async () => {
@@ -131,7 +151,7 @@ await step('Your packages: the word, Invite when paid ticked, and what a package
   assert.match(t, /Your packages/);
   assert.match(t, /Add a package/);
   assert.ok(await desk.isChecked('#slxOff input[data-k="inv"]'));
-  assert.match(t, /Starts .*invitation ready to send once paid/);
+  assert.match(t, /Their invitation is ready for you to send once it is paid/);
   await shot(desk, 'salesafter-packages-1440');
   await act(desk, 'close');
 });

@@ -455,7 +455,7 @@ function lbEverything() {
       (desk
         ? lbHead('Library', 'Everything you make once and give to many clients', find + (ask ? '' : make))
         : `<div class="between lbx-ph"><h2 class="sec-h">Library</h2>${ask ? '' : make}</div>${find}`) + ask,
-    foot = `${libOn() ? '' : `<p class="tiny muted">Recipes, meal plans, packages and guides are kept with your account and go to clients who have their own. Programmes, workouts and exercises work on this device too.</p>`}${desk || guided() ? '' : lbReach()}${feedbackOn() ? `<button class="link" data-act="feedback" style="align-self:flex-start">Send feedback about the Library</button>` : ''}`;
+    foot = `${libOn() ? '' : `<p class="tiny muted">Recipes, meal plans, phases and guides are kept with your account and go to clients who have their own. Programmes, workouts and exercises work on this device too.</p>`}${desk || guided() ? '' : lbReach()}${feedbackOn() ? `<button class="link" data-act="feedback" style="align-self:flex-start">Send feedback about the Library</button>` : ''}`;
   if (q)
     return `${head}<div id="lbFound">${lbRowsHtml(lbFind(q), { empty: 'Nothing in your library matches that.' })}</div>${foot}`;
   if (!desk) {
@@ -542,7 +542,7 @@ A.lbNew = ({ s } = {}) => {
     ${
       libOn()
         ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${guided() && AI.sample ? row('mrOpen', 'A meal plan from a file', 'A plan you already use, opened in the planner as you wrote it') : ''}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}${row('skEdit', 'A supplement stack', 'Doses, brands, links and your codes, for a time of day')}</div>
-    <div class="grp">Learning</div><div class="list">${row('pkgNew', 'A package', 'Lessons, habits, workouts and forms laid out by day')}${row('libNew', 'A guide', 'Written here, with headings and lists', 'data-kind="guide"')}${row('libNew', 'A link', 'A page, a video or a file that lives somewhere else', 'data-kind="link"')}${row('libNew', 'A checklist', 'Lines for the client to tick off', 'data-kind="list"')}${row('libNew', 'A file', 'A PDF or a picture you upload, up to 25 MB', 'data-kind="file"')}${row('libNew', 'A video', 'One you upload, up to 200 MB', 'data-kind="video"')}</div>`
+    <div class="grp">Learning</div><div class="list">${row('pkgNew', 'A phase', 'Lessons, habits, workouts and forms laid out by day')}${row('libNew', 'A guide', 'Written here, with headings and lists', 'data-kind="guide"')}${row('libNew', 'A link', 'A page, a video or a file that lives somewhere else', 'data-kind="link"')}${row('libNew', 'A checklist', 'Lines for the client to tick off', 'data-kind="list"')}${row('libNew', 'A file', 'A PDF or a picture you upload, up to 25 MB', 'data-kind="file"')}${row('libNew', 'A video', 'One you upload, up to 200 MB', 'data-kind="video"')}</div>`
         : ''
     }
     ${guided() || coachingOn() ? `<div class="grp">Also yours</div><div class="list">${guided() ? row('lbNewHabit', 'A habit', 'Saved once, assigned to anyone') : ''}${coachingOn() ? row('cfForms', 'A form', 'A consultation, a check-in or a form for one day') : ''}</div>` : ''}</div>`,

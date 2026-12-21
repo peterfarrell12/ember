@@ -88,7 +88,7 @@ function slaStuckRows() {
   return won
     .map(l => ({ l, t: slaTrackOf(l) }))
     .filter(x => x.t.stuck)
-    .sort((a, b) => b.t.days - a.t.days);
+    .sort((a, b) => (b.t.stuck === 'paid') - (a.t.stuck === 'paid') || b.t.days - a.t.days);
 }
 function slaStuckCard() {
   if (!slOwner() && SLS.role !== 'closer') return '';
@@ -98,7 +98,7 @@ function slaStuckCard() {
     .slice(0, 6)
     .map(({ l, t }) => {
       const w = stuckWords(t.stuck, (l.first || '').trim() || 'Someone', t.days);
-      return `<div class="sla-row" data-lead="${esc(l.id)}"><button class="sla-who" data-act="slLeadOpen" data-id="${esc(l.id)}"><b class="ell">${esc(w.head)}</b><span class="tiny muted">${esc(w.why)}</span></button>${
+      return `<div class="sla-row" data-lead="${esc(l.id)}"><button class="sla-who" data-act="slLeadOpen" data-id="${esc(l.id)}"><b>${esc(w.head)}</b><span class="tiny muted">${esc(w.why)}</span></button>${
         t.stuck === 'inv' || t.stuck === 'paid'
           ? SLS.ws === Store.uid && coachingOn()
             ? `<button class="btn sm" data-act="slInvite" data-id="${esc(l.id)}">Invite</button>`

@@ -2905,6 +2905,29 @@ button.sl-jr-s:focus-visible {
 .sla-why {
   color: var(--warn, #b4541a);
 }
+/* dark: the warning colour lifted to 4.5:1 on the card */
+:root[data-theme='dark'] .sla-stuck,
+:root[data-theme='dark'] .sla-why {
+  color: #f0a070;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sla-stuck,
+  :root:not([data-theme='light']) .sla-why {
+    color: #f0a070;
+  }
+}
+/* a narrow phone: the next step's button goes under its label rather than squeezing it */
+@media (max-width: 400px) {
+  .sla-s > .btn {
+    margin-left: 32px;
+  }
+  .sla-n {
+    flex-basis: calc(100% - 42px);
+  }
+  .sla-row {
+    flex-wrap: wrap;
+  }
+}
 .sla-rows {
   display: grid;
   gap: 6px;

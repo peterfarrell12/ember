@@ -609,7 +609,7 @@ function chPlan(c, D) {
     out.push(
       row(
         runs.length === 1 ? 'Phase' : 'Phases',
-        `<b>${esc(runs[0].title || 'A package')}</b>${runs.length > 1 ? ' and ' + (runs.length - 1) + ' more' : ''}${runs[0].paused ? ' · paused' : ''}`,
+        `<b>${esc(runs[0].title || 'A phase')}</b>${runs.length > 1 ? ' and ' + (runs.length - 1) + ' more' : ''}${runs[0].paused ? ' · paused' : ''}`,
         cvTabs(c).some(t => t[0] === 'files') ? 'data-act="ccTab" data-t="files"' : 'data-act="fnNone"',
       ),
     );

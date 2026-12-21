@@ -9,17 +9,20 @@ test('a lead not won has no track', () => {
   assert.deepEqual(wonTrack({ kind: 'offer' }, null, { today }).steps, []);
 });
 
-test('the track: yes done, the package next, the agreement only when used', () => {
+test("the track: yes done, the invitation next (as the lead's next move says), the agreement only when used", () => {
   const t = wonTrack(won(), null, { today });
   assert.deepEqual(
     t.steps.map(s => s.k),
     WON_STEPS.filter(s => !s.opt).map(s => s.k),
   );
   assert.equal(t.steps[0].st, 'done');
-  assert.equal(t.next, 'pkg');
+  assert.equal(t.next, 'inv');
+  // no sale is not paid
+  assert.equal(t.steps.find(s => s.k === 'paid').st, 'todo');
+  assert.equal(wonTrack(won(), {}, { today, paidState: 'agreed' }).steps.find(s => s.k === 'paid').st, 'todo');
   const a = wonTrack(won(), { offer: 'X', agr: { sent: '2027-01-16' } }, { today, paidState: 'paid' });
   assert.ok(a.steps.some(s => s.k === 'agr'));
-  assert.equal(a.next, 'agr');
+  assert.equal(a.steps.find(s => s.k === 'agr').st, 'todo');
 });
 
 test('paying never holds up the invitation; part paid says so', () => {
@@ -84,7 +87,7 @@ test('what a package starts, in words', () => {
       { pkg: 'p1', prog: 'g1', fee: 150, inv: true },
       { pkgName: () => 'Ignite', progName: () => 'Strength 3-day' },
     ),
-    'Starts the phase Ignite, the programme Strength 3-day, their fee in Money and an invitation ready to send once paid.',
+    'Starts the phase Ignite, the programme Strength 3-day and their fee in Money. Their invitation is ready for you to send once it is paid.',
   );
 });
 

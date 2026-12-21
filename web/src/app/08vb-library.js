@@ -14,7 +14,7 @@ const LIB_KINDS = {
   list: ['check', 'A checklist', 'Lines for the client to tick off'],
   file: ['upload', 'A file', 'A PDF or a picture you upload, up to 25 MB'],
   video: ['play', 'A video', 'One you upload, up to 200 MB'],
-  package: ['cal', 'A package', ''], // under Packages (08vl-packages.js)
+  package: ['cal', 'A phase', ''], // under Packages (08vl-packages.js)
   // these three live under Recipes and menus (08vd-recipes.js); they are here so anything can draw their icon
   recipe: ['fork', 'A recipe', ''],
   book: ['book', 'A recipe book', ''],

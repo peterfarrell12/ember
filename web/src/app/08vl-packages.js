@@ -150,7 +150,7 @@ function pkgSampleRun(c) {
     id: 'sample',
     title: 'Ignite phase',
     sample: true,
-    body: { about: 'A sample package', every: 2, cover: 'ember', steps },
+    body: { about: 'A sample phase', every: 2, cover: 'ember', steps },
     start: addDays(today(), -(7 + (seed % 4))),
     paused: null,
     done:
@@ -194,8 +194,8 @@ function pkgPage() {
   return `${libHead(
     'Phases',
     list.length
-      ? pkgPlural(list.length, 'package') + '. A phase of coaching, built once and started for anyone'
-      : 'A phase of coaching, built once and started for anyone',
+      ? pkgPlural(list.length, 'phase') + '. Coaching laid out by day, built once and started for anyone'
+      : 'Coaching laid out by day, built once and started for anyone',
     `<button class="btn sm ghost" data-act="pkgExamples">${ic('copy')} From an example</button><button class="btn sm ember" data-act="pkgNew">${ic('plus')} New phase</button>`,
   )}
     <div id="pkgList">${
@@ -205,7 +205,7 @@ function pkgPage() {
     }</div>
     ${
       courses.length
-        ? `<div class="grp">Courses in your vault</div><section class="card stack">${courses.map(f => `<div class="between small"><span>${esc(courseName(f))}</span><button class="link" data-act="pkgFromCourse" data-f="${esc(f)}">Turn into a package</button></div>`).join('')}<p class="tiny muted">A package keeps the lessons' order and pace, and adds a start date, the calendar and Today. The course keeps working as it is until you remove it.</p></section>`
+        ? `<div class="grp">Courses in your vault</div><section class="card stack">${courses.map(f => `<div class="between small"><span>${esc(courseName(f))}</span><button class="link" data-act="pkgFromCourse" data-f="${esc(f)}">Turn into a phase</button></div>`).join('')}<p class="tiny muted">A phase keeps the lessons' order and pace, and adds a start date, the calendar and Today. The course keeps working as it is until you remove it.</p></section>`
         : ''
     }
     <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm ghost" data-act="vidUpload" style="width:auto">${ic('upload')} Upload a lesson video</button></div>
@@ -253,7 +253,7 @@ function pkgViewPage(id) {
           '',
         )}</div><div class="row tiny muted pk-lg"><span><u class="d"></u>Done</span><span><u class="r"></u>Reached the day, not done</span></div>`
     : '<p class="small muted">No steps yet.</p>';
-  return `<div class="stack pk-view"><button class="link" data-act="pkgView" data-id="" style="align-self:flex-start">${ic('chev-l')} Library / Packages</button>
+  return `<div class="stack pk-view"><button class="link" data-act="pkgView" data-id="" style="align-self:flex-start">${ic('chev-l')} Library / Phases</button>
     ${pkgCoverHtml(b, it.title, { cls: 'hero', inner: `<span class="pk-cv-s">${esc(pkgSummary(b))}</span>` })}
     ${b.about ? `<p>${esc(b.about)}</p>` : ''}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" style="width:auto" data-act="pkgDup" data-id="${id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" style="width:auto" data-act="pkgEdit" data-id="${id}">${ic('pen')} Edit</button><button class="btn sm ember" style="width:auto" data-act="pkgStartFor" data-id="${id}">${ic('users')} Assign</button>${behind.length ? `<button class="btn sm ghost" style="width:auto" data-act="pkgNudgeAll" data-id="${id}">${ic('chat')} Message the ${behind.length} behind</button>` : ''}</div>
@@ -341,7 +341,7 @@ A.pkgDup = ({ id }) => {
 
 /* ---------- the coach: building a package ---------- */
 A.pkgNew = () => {
-  if (!libOn()) return toast('Sign in and invite a client first: packages are kept with your account.');
+  if (!libOn()) return toast('Sign in and invite a client first: phases are kept with your account.');
   pkgEditor({ id: '', title: '', body: { about: '', every: 2, steps: [] } });
 };
 A.pkgEdit = ({ id }) => {
@@ -372,7 +372,7 @@ function pkgEditor(it) {
     <div class="sheet-f row" style="gap:8px">${
       asFor('pkg')
         ? `${asStatusHtml('pkg')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
-        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the package'}</button>`
+        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the phase'}</button>`
     }</div>`,
     true,
   );
@@ -448,16 +448,16 @@ function pkgDraw() {
           .map(x => `<option value="${x.id}" ${ed.welcome === x.id ? 'selected' : ''}>${esc(x.title)}</option>`)
           .join(
             '',
-          )}</select><small class="muted">Shown at the top of their package. Upload one under Packages.</small></label>
+          )}</select><small class="muted">Shown at the top of their phase. Upload one under Phases.</small></label>
         <label class="f">When it ends<select class="inp" id="pkN" data-on="pkgNext"><option value="">Nothing follows</option>${others.map(x => `<option value="${x.id}" ${ed.next === x.id ? 'selected' : ''}>Start ${esc(x.title)} the next day</option>`).join('')}</select></label>
       </div></details>
       ${ed.id ? pkgWhoCard(ed.id) : ''}
     </div>
     <div class="pk-ed-main stack" style="gap:10px">
       <div class="between"><b>${esc(pkgSummary({ steps, wk: ed.wk }))}</b><span class="tiny muted">${pkgPlural(steps.length, 'step')} of ${PKG_MAX_STEPS}</span></div>
-      <div class="pk-board" aria-label="Each day of the package">${Array.from({ length: weeks }, (_, w) => week(w)).join('')}</div>
+      <div class="pk-board" aria-label="Each day of the phase">${Array.from({ length: weeks }, (_, w) => week(w)).join('')}</div>
       <div class="row tiny muted pk-lg">${['lesson', 'workout', 'form', 'note'].map(k => `<span><i class="k-${k}"></i>${PK_NAME[k]}</span>`).join('')}<span><u></u>Habit running</span></div>
-      <p class="tiny muted">A client sees each step on its day and can catch up on any they missed. Changes reach everyone on the package from now on; what they already did stays done.</p>
+      <p class="tiny muted">A client sees each step on its day and can catch up on any they missed. Changes reach everyone on the phase from now on; what they already did stays done.</p>
     </div></div>`;
   b.scrollTop = at;
   pkgPhotosSoon();
@@ -494,7 +494,7 @@ function pkgDrag(box) {
     if (!s) return;
     pkgKeep();
     if (e.altKey || e.ctrlKey) {
-      if (PKG.ed.steps.length >= PKG_MAX_STEPS) return toast('A package holds up to ' + PKG_MAX_STEPS + ' steps.');
+      if (PKG.ed.steps.length >= PKG_MAX_STEPS) return toast('A phase holds up to ' + PKG_MAX_STEPS + ' steps.');
       PKG.ed.steps.push({ ...s, id: stepId(), d });
     } else s.d = d;
     id = '';
@@ -528,7 +528,7 @@ A.pkgCoverUp = async () => {
     const path = await (await cgApi()).fileUp(file, file.type.split('/')[1].replace('jpeg', 'jpg'), file.type);
     PKG.ed.photo = path;
     pkgDraw();
-    toast('Your picture is the cover. Clients on the package see it.', 'good');
+    toast('Your picture is the cover. Clients on the phase see it.', 'good');
   } catch (e) {
     toast(cgWhy(e));
   }
@@ -571,7 +571,7 @@ A.pkgStage = ({ w }) => {
   const d = +w * 7,
     st = (PKG.ed.stages || []).find(x => x.d === d);
   openSheet(
-    `${sh('A stage from week ' + (+w + 1))}<div class="sheet-b"><label class="f">Its name<input class="inp" id="psN" maxlength="40" value="${esc(st ? st.n : '')}" placeholder="Foundations"></label><p class="tiny muted">It runs until the next stage you name. Clients see it on their package.</p></div>
+    `${sh('A stage from week ' + (+w + 1))}<div class="sheet-b"><label class="f">Its name<input class="inp" id="psN" maxlength="40" value="${esc(st ? st.n : '')}" placeholder="Foundations"></label><p class="tiny muted">It runs until the next stage you name. Clients see it on their phase.</p></div>
     <div class="sheet-f">${st ? `<button class="btn ghost" style="width:auto" data-act="pkgStageGo" data-w="${w}" data-x="1">Remove</button>` : ''}<button class="btn" data-act="pkgStageGo" data-w="${w}">Keep it</button></div>`,
   );
 };
@@ -601,7 +601,7 @@ const pkgDayFor = k =>
 /* ---------- one step: added or changed, each kind with what it needs ---------- */
 A.pkgAdd = ({ k }) => {
   pkgKeep();
-  if (PKG.ed.steps.length >= PKG_MAX_STEPS) return toast('A package holds up to ' + PKG_MAX_STEPS + ' steps.');
+  if (PKG.ed.steps.length >= PKG_MAX_STEPS) return toast('A phase holds up to ' + PKG_MAX_STEPS + ' steps.');
   if (k === 'lesson' && PKG.at == null) return A.pkgAddLessons();
   pkgStepSheet(k, null);
 };
@@ -630,7 +630,7 @@ async function pkgStepSheet(k, s) {
       PKG.ed.wk,
     )
       .filter(([key]) => key !== v.w)
-      .map(([key, x]) => `<option value="k:${esc(key)}">${esc(x.t)} (in this package)</option>`)
+      .map(([key, x]) => `<option value="k:${esc(key)}">${esc(x.t)} (in this phase)</option>`)
       .join('')}${mine
       .slice(0, 20)
       .map(
@@ -659,16 +659,16 @@ async function pkgStepSheet(k, s) {
   } else if (k === 'form') {
     const forms = await formsLoad().catch(() => []),
       starters = Object.entries(FORM_STARTERS).filter(([fk]) => fk !== 'screen');
-    body = `<label class="f">Which form<select class="inp" id="pfF">${s ? `<option value="keep">${esc(v.t || 'Form')} (as it is)</option>` : ''}${forms.map(f => `<option value="${esc(f.id)}">${esc(f.title)}</option>`).join('')}${starters.map(([fk, f]) => `<option value="starter:${fk}">Ember's starter: ${esc(f.title)}</option>`).join('')}</select></label><p class="tiny muted">The questions go with the package as they are now. Answers come to you like a check-in, and never take the place of one.</p>`;
+    body = `<label class="f">Which form<select class="inp" id="pfF">${s ? `<option value="keep">${esc(v.t || 'Form')} (as it is)</option>` : ''}${forms.map(f => `<option value="${esc(f.id)}">${esc(f.title)}</option>`).join('')}${starters.map(([fk, f]) => `<option value="starter:${fk}">Ember's starter: ${esc(f.title)}</option>`).join('')}</select></label><p class="tiny muted">The questions go with the phase as they are now. Answers come to you like a check-in, and never take the place of one.</p>`;
   } else if (k === 'habit') {
     body = `<label class="f">The habit<input class="inp" id="phT" maxlength="80" value="${esc(v.t || '')}" placeholder="30 g of protein at breakfast" autocomplete="off"></label>
       <label class="f">Why, optional<input class="inp" id="phW" maxlength="140" value="${esc(v.why || '')}" placeholder="Keeps you full until lunch"></label>
       <label class="f">For how many days<input class="inp tn" id="phL" type="number" inputmode="numeric" min="1" max="${PKG_HABIT_MAX}" value="${v.len || 14}"></label>
       <p class="tiny muted">It joins their habits on Overview for those days, to tick each day.</p>`;
   } else if (k === 'note') {
-    body = `<label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come.">${esc(v.t || '')}</textarea></label><p class="tiny muted">It shows in their package on its day.</p>`;
+    body = `<label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come.">${esc(v.t || '')}</textarea></label><p class="tiny muted">It shows in their phase on its day.</p>`;
   } else if (k === 'message') {
-    body = `<label class="f">The message<textarea class="inp" id="pmT" rows="4" maxlength="600" placeholder="Day 3: how did the first workout feel? Reply here and tell me.">${esc(v.t || '')}</textarea></label><p class="tiny muted">On its day it waits in your To do for each client on the package, ready to send in one tap. You can change it before it goes. Nothing is sent by itself.</p>`;
+    body = `<label class="f">The message<textarea class="inp" id="pmT" rows="4" maxlength="600" placeholder="Day 3: how did the first workout feel? Reply here and tell me.">${esc(v.t || '')}</textarea></label><p class="tiny muted">On its day it waits in your To do for each client on the phase, ready to send in one tap. You can change it before it goes. Nothing is sent by itself.</p>`;
   } else if (k === 'menu') {
     const menus = (LIB.items || []).filter(x => x.kind === 'menu');
     body = menus.length
@@ -732,7 +732,7 @@ A.pkgStepSave = async ({ k, id }) => {
       if (same) s.w = same[0];
       else {
         if (Object.keys(ed.wk).length >= PKG_MAX_WK)
-          return toast('A package holds up to ' + PKG_MAX_WK + ' different workouts. Use one already in it.');
+          return toast('A phase holds up to ' + PKG_MAX_WK + ' different workouts. Use one already in it.');
         s.w = stepId();
         ed.wk[s.w] = { t: t.slice(0, 80), its };
       }
@@ -758,7 +758,7 @@ A.pkgStepSave = async ({ k, id }) => {
       Object.assign(s, { fid: v.slice(0, 40), t: (f.title || 'Form').slice(0, 80), qs: clone(f.qs.slice(0, 30)) });
     }
     if (ed.steps.filter(x => x.k === 'form' && x.id !== s.id).length >= 6)
-      return toast('A package holds up to six forms.');
+      return toast('A phase holds up to six forms.');
   } else if (k === 'habit') {
     s.t = ($('#phT').value || '').trim().slice(0, 80);
     if (!s.t) return toast('Say what the habit is.');
@@ -801,7 +801,7 @@ A.pkgAddLessons = () => {
         ? `<div class="stack" style="gap:6px">${its
             .map(
               it =>
-                `<button class="chk" data-act="pkgPick" data-id="${it.id}" aria-pressed="false" ${have.has(it.id) ? 'disabled' : ''}><span class="tb"></span><span style="min-width:0"><span class="ell" style="display:block">${esc(it.title)}</span><small class="muted ell" style="display:block;font-weight:400">${have.has(it.id) ? 'In this package already' : esc(libSub(it))}</small></span><span class="pill tn" id="pkN${it.id}" hidden></span></button>`,
+                `<button class="chk" data-act="pkgPick" data-id="${it.id}" aria-pressed="false" ${have.has(it.id) ? 'disabled' : ''}><span class="tb"></span><span style="min-width:0"><span class="ell" style="display:block">${esc(it.title)}</span><small class="muted ell" style="display:block;font-weight:400">${have.has(it.id) ? 'In this phase already' : esc(libSub(it))}</small></span><span class="pill tn" id="pkN${it.id}" hidden></span></button>`,
             )
             .join('')}</div>`
         : `<p class="empty">Your vault is empty. Upload a video, write a lesson here, or add a link or a guide in the vault.</p>`
@@ -866,11 +866,11 @@ function pkgBodyOf(ed) {
 A.pkgSave = async () => {
   pkgKeep();
   const ed = PKG.ed;
-  if (!ed.title) return toast('Give the package a name.');
+  if (!ed.title) return toast('Give the phase a name.');
   if (!ed.steps.length) return toast('Add at least one step.');
   const body = pkgBodyOf(ed);
   if (JSON.stringify(body).length > 29000)
-    return toast('That is too much for one package. Split it in two, and set the second to follow the first.');
+    return toast('That is too much for one phase. Split it in two, and set the second to follow the first.');
   const go = $('#pkGo');
   go.disabled = true;
   try {
@@ -980,13 +980,13 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
     // from a client's page or a calendar day: choose the package first
     const list = pkgList();
     if (!list.length)
-      return toast('Make a package first, under Library, Packages.', '', {
+      return toast('Make a phase first, under Library, Phases.', '', {
         label: 'Phases',
         act: 'tab',
         data: { tab: 'pkgs' },
       });
     return openSheet(
-      `${sh('Start a package')}<div class="sheet-b">${list.map(p => `<button class="act" data-act="pkgStartFor" data-id="${p.id}" data-c="${esc(c || '')}" data-date="${esc(date || '')}">${ic('cal')}<span>${esc(p.title)}<small>${esc(pkgSummary(p.body))}</small></span></button>`).join('')}</div>`,
+      `${sh('Start a phase')}<div class="sheet-b">${list.map(p => `<button class="act" data-act="pkgStartFor" data-id="${p.id}" data-c="${esc(c || '')}" data-date="${esc(date || '')}">${ic('cal')}<span>${esc(p.title)}<small>${esc(pkgSummary(p.body))}</small></span></button>`).join('')}</div>`,
     );
   }
   const cs = libClients(),
@@ -1015,7 +1015,7 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
             .join(', then ')}, each starting the day after the one before ends.</p>`
         : ''
     }
-    <p class="tiny muted">Each client gets the package from their own start, and its lessons arrive in their library on their day.</p></div>
+    <p class="tiny muted">Each client gets the phase from their own start, and its lessons arrive in their library on their day.</p></div>
     <div class="sheet-f"><button class="btn ember" data-act="pkgStartGo" id="pkSGo">Start it</button></div>`,
   );
 };
@@ -1094,7 +1094,7 @@ A.pkgClientMenu = ({ id, c }) => {
     `${sh(cl.name + ': ' + r.title)}<div class="sheet-b"><p class="small">${esc(pkgWhere(r, p))}${p.late ? '. ' + p.late + ' past their day and not marked done.' : '.'}</p>
     <label class="f">Day 1 is<input class="inp" type="date" id="pkMv" value="${esc(r.start)}"></label>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="pkgMove">Move the start</button>${p.paused ? `<button class="btn sm ghost" data-act="pkgPause" data-on="">Resume</button>` : p.started && !p.ended ? `<button class="btn sm ghost" data-act="pkgPause" data-on="1">Pause</button>` : ''}<button class="btn sm ghost" data-act="pkgOwn">${own ? 'Their own copy' : 'Change it for ' + esc(cl.name.split(' ')[0])}</button><button class="btn sm ghost" data-act="pkgNudgeIt">Message them</button></div>
-    <p class="tiny muted">Pausing stops new steps from arriving; resuming picks up on the day they were on. A package that follows this one moves with it. Stopping takes the package away; lessons they already have stay in their library.</p></div>
+    <p class="tiny muted">Pausing stops new steps from arriving; resuming picks up on the day they were on. A phase that follows this one moves with it. Stopping takes the phase away; lessons they already have stay in their library.</p></div>
     <div class="sheet-f"><button class="btn ghost" data-act="pkgStop" id="pkStop">Stop it for ${esc(cl.name.split(' ')[0])}</button></div>`,
   );
 };
@@ -1157,7 +1157,7 @@ A.pkgStop = async () => {
     $('#pkStop').dataset.sure = '1';
     const f = pkgFollowers(cl, id).filter(r => !pkgProgress(r, today()).started);
     return toast(
-      'This takes the package away from ' +
+      'This takes the phase away from ' +
         cl.name.split(' ')[0] +
         (f.length ? ', and ' + pkgPlural(f.length, 'package') + ' set to follow it' : '') +
         '.',
@@ -1185,7 +1185,7 @@ A.pkgNudgeIt = () => {
   closeAll();
   chatWith(
     cl.id,
-    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Overview.`,
+    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the phase'}? Your next steps are waiting on Overview.`,
   );
 };
 /* their own copy: leave steps out for them, or put one on another day */
@@ -1198,14 +1198,14 @@ A.pkgOwn = () => {
     m = pkgModsClean(r.mods, b);
   PKG.own = { skip: [...m.skip], at: { ...m.at } };
   openSheet(
-    `${sh(cl.name.split(' ')[0] + "'s own copy")}<div class="sheet-b"><p class="small muted">Changes here are for ${esc(cl.name.split(' ')[0])} alone; everyone else keeps the package as it is. To add something just for them, put it on a day in their calendar.</p>
+    `${sh(cl.name.split(' ')[0] + "'s own copy")}<div class="sheet-b"><p class="small muted">Changes here are for ${esc(cl.name.split(' ')[0])} alone; everyone else keeps the phase as it is. To add something just for them, put it on a day in their calendar.</p>
     <section class="card" style="padding:2px 14px">${b.steps
       .map(
         s =>
           `<div class="pk-s"><button class="tick sm" data-act="pkgOwnTog" data-id="${s.id}" aria-pressed="${!m.skip.includes(s.id)}" aria-label="Keep ${esc(pkgStepTitle(s, b, pkgTitleOf))}">${ic('check')}</button><span class="cal-ic sm">${ic(PK_ICON[s.k])}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(pkgStepTitle(s, b, pkgTitleOf))}</b><small class="muted">${PK_NAME[s.k]}${m.at[s.id] != null ? ' · moved for them' : ''}</small></span><label class="pk-day"><span class="tiny muted">Day</span><input class="inp tn" type="number" inputmode="numeric" min="1" max="${PKG_MAX_DAY + 1}" value="${(m.at[s.id] != null ? m.at[s.id] : s.d) + 1}" data-on="pkgOwnDay" data-id="${s.id}" data-d="${s.d}"></label></div>`,
       )
       .join('')}</section></div>
-    <div class="sheet-f">${m.skip.length || Object.keys(m.at).length ? `<button class="btn ghost" style="width:auto" data-act="pkgOwnSave" data-x="1">Back to the package as it is</button>` : ''}<button class="btn" data-act="pkgOwnSave">Keep their copy</button></div>`,
+    <div class="sheet-f">${m.skip.length || Object.keys(m.at).length ? `<button class="btn ghost" style="width:auto" data-act="pkgOwnSave" data-x="1">Back to the phase as it is</button>` : ''}<button class="btn" data-act="pkgOwnSave">Keep their copy</button></div>`,
     true,
   );
 };
@@ -1225,7 +1225,7 @@ A.pkgOwnSave = ({ x }) => {
   const m = x ? null : PKG.own;
   pkgDates(
     { mods: m && (m.skip.length || Object.keys(m.at).length) ? m : null },
-    x ? 'They have the package as it is again.' : 'Kept. Only they see these changes.',
+    x ? 'They have the phase as it is again.' : 'Kept. Only they see these changes.',
   );
 };
 /* message the clients who are behind, in the coach's own words */
@@ -1316,8 +1316,8 @@ function cvPackages(c) {
             return `<${sample ? 'div' : 'button'} class="pk-run" ${sample ? '' : `data-act="pkgClientMenu" data-id="${r.id}" data-c="${c.id}"`}><span class="pk-run-cv">${pkgCoverHtml(r.body, '', { cls: 'xs' })}</span><span class="grow" style="min-width:0"><span class="between small"><b class="ell">${esc(r.title)}</b><span class="tn muted">${esc(pkgWhere(r, p))}</span></span><span class="bar ${p.done === p.of && p.of ? 'good' : ''}" style="margin-top:6px;display:block"><i style="width:${pc}%"></i></span>${p.paused ? '<span class="pill" style="margin-top:6px">Paused</span>' : p.behind ? `<span class="pill gold" style="margin-top:6px">${p.late} past their day, not done</span>` : ''}${refl ? `<span class="pill" style="margin-top:6px">${pkgPlural(refl, 'reflection')} sent</span>` : ''}</span></${sample ? 'div' : 'button'}>`;
           })
           .join('')
-      : `<p class="small muted">A phase of coaching laid out by day. Start one and each step shows on their Today and in their calendar on its day.</p>`
-  }${sample ? '<p class="tiny muted">A sample package on a sample client, so you can see how one looks. Nothing here is real or sent.</p>' : '<p class="tiny muted">You see which steps they marked done, and reflections only when they choose to send them.</p>'}</section>`;
+      : `<p class="small muted">Coaching laid out by day. Start one and each step shows on their Today and in their calendar on its day.</p>`
+  }${sample ? '<p class="tiny muted">A sample phase on a sample client, so you can see how one looks. Nothing here is real or sent.</p>' : '<p class="tiny muted">You see which steps they marked done, and reflections only when they choose to send them.</p>'}</section>`;
 }
 /* a client's package steps on a day, for their Calendar section */
 function cvPkgDay(c, k) {
@@ -1432,7 +1432,7 @@ function pkgSpaceHtml(bare, q) {
   const runs = pkgMine().filter(r => !q || (r.title || '').toLowerCase().includes(q));
   if (!runs.length) return '';
   pkgPhotosSoon();
-  return `${bare ? '' : '<div class="grp">Your packages</div>'}${runs
+  return `${bare ? '' : '<div class="grp">Your phases</div>'}${runs
     .map(r => {
       const p = pkgProgress(r, today());
       return `<button class="pk-mine" data-act="pkgJourney" data-pkg="${r.id}">${pkgCoverHtml(r.body, r.title, { cls: 'sm' })}<span class="pk-mine-b"><span class="small">${esc(p.started ? (p.ended ? 'All its days are open' : pkgDayWord(p.day) + ' of ' + p.len) : 'Starts ' + inDate(r.start))}${p.paused ? ' · paused by your coach' : ''}</span><span class="bar ${p.done === p.of && p.of ? 'good' : ''}" style="display:block;margin-top:6px"><i style="width:${p.of ? Math.round((p.done / p.of) * 100) : 0}%"></i></span><small class="muted">${p.done} of ${p.of} done${p.late ? ' · ' + p.late + ' to catch up on' : ''}</small></span>${ic('chev-r')}</button>`;
@@ -1514,7 +1514,7 @@ function pkgJourneyDraw() {
     r = pkgMine().find(x => x.id === PKG.jr);
   if (!box) return;
   if (!r) {
-    box.innerHTML = `${sh('Your package')}<div class="sheet-b"><p class="empty">Your coach has taken this package back.</p></div>`;
+    box.innerHTML = `${sh('Your phase')}<div class="sheet-b"><p class="empty">Your coach has taken this phase back.</p></div>`;
     return;
   }
   const b = pkgClean(r.body),
@@ -1595,11 +1595,11 @@ function pkgPlanFor(k) {
 A.pkgStep = ({ pkg, step }) => {
   const r = pkgMine().find(x => x.id === pkg),
     x = r && pkgSteps(r, today()).find(y => y.step.id === step);
-  if (!x) return toast('That is no longer in your package.');
+  if (!x) return toast('That is no longer in your phase.');
   if (x.wait) return toast('This opens once the lesson before it is done.');
   if (!x.open) return toast('This opens ' + inDate(x.date) + '.');
   const s = x.step;
-  libMark(pkg); // the package was opened
+  libMark(pkg); // the phase was opened
   if (PKG_CAL.includes(s.k)) return A.calGo({ id: pkgCalId(pkg, s.id) });
   if (s.k === 'habit') return toast('It is in your habits on Overview, to tick each day.');
   if (s.k === 'form') return pkgFormOpen(r, x);
@@ -1775,7 +1775,7 @@ A.vidUpload = async ({ pk } = {}) => {
   if (!VID_TYPES[file.type]) return toast('That kind of video cannot be uploaded. Use MP4, MOV or WebM.');
   if (file.size > PKG_VID_MAX)
     return toast('That video is over 200 MB. Export it at 720p, or share it as a link in the vault.');
-  if (pk) closeSheet(); // the list of lessons; the package editor stays open beneath
+  if (pk) closeSheet(); // the list of lessons; the phase editor stays open beneath
   PKG.vid = { file, secs: await vidLength(file), pk: !!pk };
   openSheet(
     `${sh('Upload a video')}<div class="sheet-b"><div class="row" style="gap:12px;align-items:center"><span class="av sm">${ic('play')}</span><div style="min-width:0"><b class="ell" style="display:block">${esc(file.name)}</b><span class="small muted">${ktSize(file.size)}${PKG.vid.secs ? ' · ' + vidMins(PKG.vid.secs) : ''}</span></div></div>
@@ -1787,7 +1787,7 @@ A.vidUpload = async ({ pk } = {}) => {
     )}"></label>
     <label class="f">A line about it, optional<input class="inp" id="viN" maxlength="200" placeholder="Six minutes. Watch it before your first session."></label>
     <label class="f">Folder, optional<input class="inp" id="viF" maxlength="40" placeholder="Mindset"></label>
-    <p class="tiny muted">${pk ? 'It goes into this package and your vault. Clients on the package get it on its day.' : 'It goes into your vault, sent to nobody yet. Put it in a package, or send it from the vault.'} Only you and the clients it is sent to can play it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
+    <p class="tiny muted">${pk ? 'It goes into this phase and your vault. Clients on the phase get it on its day.' : 'It goes into your vault, sent to nobody yet. Put it in a phase, or send it from the vault.'} Only you and the clients it is sent to can play it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
     <div class="sheet-f"><button class="btn" data-act="vidSave" id="viGo">Upload</button></div>`,
     true,
   );
@@ -1882,7 +1882,7 @@ A.vidDel = async () => {
   const it = PKG.vEd;
   if (!$('#viDel').dataset.sure) {
     $('#viDel').dataset.sure = '1';
-    return toast('This removes the video for your clients too, and from any package.', '', {
+    return toast('This removes the video for your clients too, and from any phase.', '', {
       label: 'Delete it',
       act: 'vidDel',
     });

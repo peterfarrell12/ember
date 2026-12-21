@@ -51,7 +51,10 @@ export function wonTrack(l, sale, f) {
       yes: true,
       pkg: !!(sale && String(sale.offer || '').trim()),
       // a sale with no amount agreed counts as settled: there is nothing to pay through Ember's record
-      paid: paid === 'paid' || paid === 'agreed',
+      // (only once there is a package or a value: no sale at all is not "paid")
+      paid:
+        paid === 'paid' ||
+        (paid === 'agreed' && !!(sale && (String(sale.offer || '').trim() || Number(sale.value) > 0))),
       agr: !!agr.signed,
       inv: !!(l.code || l.link),
       in: !!l.link,
@@ -69,7 +72,8 @@ export function wonTrack(l, sale, f) {
   // the step to do now: the first not done, except that paying and the agreement never hold up the invitation
   // (a coach may invite before the money is in), so once invited the next is acceptance
   const open = steps.filter(s => s.st !== 'done');
-  let now = open[0];
+  // the same rule as the lead's next move (nextMove): until they are invited, inviting them is next
+  let now = !done.inv ? steps.find(s => s.k === 'inv') : open[0];
   if (now && (now.k === 'paid' || now.k === 'agr' || now.k === 'pkg') && done.inv)
     now = open.find(s => !['pkg', 'paid', 'agr'].includes(s.k)) || now;
   if (now) now.st = now.st === 'part' ? 'part' : 'now';
@@ -151,12 +155,13 @@ export function startsWords(o, names = {}) {
     o.pkg ? 'the phase ' + (nm(names.pkgName, o.pkg) || 'you chose') : '',
     o.prog ? 'the programme ' + (nm(names.progName, o.prog) || 'you chose') : '',
     o.fee ? 'their fee in Money' : '',
-    o.inv ? 'an invitation ready to send once paid' : '',
   ].filter(Boolean);
-  if (!parts.length) return '';
+  const inv = o.inv ? 'Their invitation is ready for you to send once it is paid.' : '';
+  if (!parts.length) return inv;
   return (
     'Starts ' +
     (parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]) +
-    '.'
+    '.' +
+    (inv ? ' ' + inv : '')
   );
 }

@@ -207,8 +207,8 @@ export const TOURS = {
         {
           at: 'client.pkg',
           go: 'co.client',
-          t: 'Their package, at a glance',
-          s: 'A package they are on sits under the header: the day they are on, the steps done and the next to come. Press it for the rest.',
+          t: 'Their phase, at a glance',
+          s: 'A phase they are on sits under the header: the day they are on, the steps done and the next to come. Press it for the rest.',
         },
         {
           at: 'client.areas',
@@ -405,7 +405,7 @@ export const TOURS = {
           at: 'lib.new',
           go: 'co.library',
           t: 'Everything else',
-          s: 'Recipes, meal plans, packages of lessons, guides and files, each made from its own form.',
+          s: 'Recipes, meal plans, phases of lessons, guides and files, each made from its own form.',
         },
         {
           at: 'lib.find',
@@ -529,7 +529,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 3,
+      v: 4,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -581,7 +581,7 @@ export const TOURS = {
           at: 'area.setup',
           go: 'co.sales',
           t: 'Set up, always here',
-          s: 'Your booking, what you sell, your stages, scripts and questions in one place, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
+          s: 'Your booking, your packages, your stages, scripts and questions in one place, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
         },
       ],
     },
@@ -831,7 +831,7 @@ export const TOURS = {
           at: 'add.form',
           go: 'co.add',
           t: 'One screen, on the call',
-          s: 'Their name and email, the day their check-in is due, and a programme, a package and start photos if you know them. They get a link that names you and choose what you can see.',
+          s: 'Their name and email, the day their check-in is due, and a programme, a phase and start photos if you know them. They get a link that names you and choose what you can see.',
         },
         {
           at: 'add.next',
