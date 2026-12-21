@@ -41,7 +41,7 @@ declare
   k text;
   k2 text;
   lead public.coach_leads;
-  ev jsonb;
+  ev text;
 begin
   update public.ember_settings set value = 'true'::jsonb where key = 'pages_public';
 
@@ -106,8 +106,8 @@ begin
   assert lead.id is not null and lead.src = 'other' and lead.src_tag = 'app-zapier', 'a lead tagged with the address: ' || row_to_json(lead)::text;
   assert lead.ig = 'aoife.trains', 'the Instagram name is kept';
   select string_agg(e.body::text, ' ') into ev from public.coach_lead_events e where e.lead_id = lead.id;
-  assert position('Getting stronger' in ev::text) > 0, 'the answer is kept: ' || ev::text;
-  assert position('knee' in ev::text) = 0 and position('medical' in ev::text) = 0, 'the health answer is not: ' || ev::text;
+  assert position('Getting stronger' in ev) > 0, 'the answer is kept: ' || ev;
+  assert position('knee' in ev) = 0 and position('medical' in ev) = 0, 'the health answer is not: ' || ev;
   assert (select n from public.coach_hooks where label = 'Zapier' and coach_id = ws_) = 1, 'the address counts it';
 
   -- refused: no name, no email, an unknown key, a removed address, and everything while pages are off
