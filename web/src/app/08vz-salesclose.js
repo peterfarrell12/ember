@@ -895,7 +895,7 @@ function slxOffDraw() {
   const cash = slxCash(),
     pk = libOn() && LIB.items ? pkgList() : [],
     progs = coachingOn() ? ciProgs() : [];
-  box.innerHTML = `<p class="small muted">Each offer is something a lead can say yes to. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the package and programme they start on. Nothing here is shown to a lead.</p>
+  box.innerHTML = `<p class="small muted">Each offer is something a lead can say yes to. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the package and programme they start on. Nothing here is shown to a lead unless you put an offer on a page of its own.</p>
     ${
       SLX.off.length
         ? SLX.off
@@ -921,6 +921,7 @@ function slxOffDraw() {
               ${slxPayLinkOn() ? `<label class="f">Your payment link for it, if you have one<input class="inp" data-on="slxOffF" data-i="${i}" data-k="pay" type="url" maxlength="280" autocapitalize="none" value="${esc(o.pay || '')}" placeholder="https://"></label><p class="tiny muted">A link of your own, such as Stripe, PayPal or Revolut. Ember takes no payment: you copy it from the sale and paste it to them.</p>` : ''}
               ${pk.length ? `<label class="f">The package they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="pkg"><option value="">None chosen</option>${pk.map(x => `<option value="${esc(x.id)}" ${x.id === o.pkg ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
               ${progs.length ? `<label class="f">The programme they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="prog"><option value="">Decide later</option>${progs.map(([id, n, k]) => `<option value="${esc(id)}" ${id === o.prog ? 'selected' : ''}>${esc(n)} · ${k}</option>`).join('')}</select></label>` : ''}
+              ${slxOffPageHtml(o, i, cash)}
               <button class="link sl-del" data-act="slxOffDrop" data-i="${i}" style="align-self:flex-start">${ic('trash')} Remove this offer</button></div>`
                 : `<button class="slx-off" data-act="slxOffOpen" data-i="${i}"><b class="ell">${esc(o.n || 'An offer with no name yet')}</b><span class="tiny muted">${esc([cash && slMoneyNum(o.value) != null ? slxEur(slMoneyNum(o.value)) : '', slOfferLine({ ...o, value: slMoneyNum(o.value), months: Number(o.months) || null, inst: Number(o.inst) || 1, dep: slMoneyNum(o.dep) })].filter(Boolean).join(' · '))}</span>${ic('chev-r')}</button>`,
             )
@@ -932,8 +933,30 @@ function slxOffDraw() {
 }
 I.slxOffF = el => {
   const o = SLX.off[+el.dataset.i];
-  if (o) o[el.dataset.k] = el.value;
+  if (o) o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  if (o && el.type === 'checkbox') slxOffDraw();
 };
+/* the page a lead can open (round 4): web only, behind Ember's switch; nothing is paid or agreed on it */
+function slxOffPageHtml(o, i, cash) {
+  if (!slxCash()) return '';
+  const st = SLC.state,
+    saved = o.id && (SLS.settings.offers || []).some(x => x.id === o.id && x.page),
+    url = saved && st && st.slug ? offerLink(slcBase(), st.slug, o.id) : '';
+  if (st == null && !SLX.stAsk) {
+    SLX.stAsk = true;
+    slcState().then(() => slxOffDraw());
+  }
+  return `<div class="stack slx-pg"><label class="row" style="gap:8px"><input type="checkbox" data-on="slxOffF" data-i="${i}" data-k="page" ${o.page ? 'checked' : ''}> <span class="small">Put it on a page a lead can open</span></label>
+    ${
+      o.page
+        ? `<label class="f">A line about it<textarea class="inp" data-on="slxOffF" data-i="${i}" data-k="about" maxlength="400" rows="2" placeholder="Who it is for and what changes">${esc(o.about || '')}</textarea></label>
+      <label class="f">What it includes, one a line<textarea class="inp" data-on="slxOffF" data-i="${i}" data-k="points" rows="4" placeholder="A plan written for you each week&#10;A check-in every Sunday">${esc(Array.isArray(o.points) ? o.points.join('\n') : o.points || '')}</textarea></label>
+      ${cash ? `<label class="row" style="gap:8px"><input type="checkbox" data-on="slxOffF" data-i="${i}" data-k="price" ${o.price ? 'checked' : ''}> <span class="small">Show what it costs</span></label>` : ''}
+      <p class="tiny muted">The page shows its name, how many months, your line and these points, with your booking page and enquiry form. Never the deposit, the payments or your payment link.</p>
+      ${url ? `<div class="bz-link" id="slxOffLink"><span class="ell small">${esc(url.replace(/^https?:\/\//, ''))}</span><button class="btn sm ghost" data-act="slcLinkCopy" data-u="${esc(url)}">${ic('copy')} Copy</button></div>` : st && !st.live ? `<p class="tiny muted">Lead pages are not open yet, so its link is not shown.</p>` : !saved ? `<p class="tiny muted">Save to get its link.</p>` : ''}`
+        : ''
+    }</div>`;
+}
 A.slxOffOpen = ({ i }) => {
   SLX.offOpen = +i;
   slxOffDraw();

@@ -97,7 +97,26 @@ export function slOfferClean(o) {
     pkg: String(o.pkg || '').slice(0, 60),
     prog: String(o.prog || '').slice(0, 60),
     pay: slPayUrl(o.pay),
+    // the page a lead can open (round 4): off until the owner puts it on one; the price only if they show it
+    ...(o.page ? { page: true } : {}),
+    ...(o.page && o.price && value != null ? { price: true } : {}),
+    ...(String(o.about || '').trim() ? { about: String(o.about).trim().slice(0, 400) } : {}),
+    ...(slOfferPoints(o.points).length ? { points: slOfferPoints(o.points) } : {}),
   };
+}
+/** What a package includes, as a lead reads it: up to six short lines, from a list or one line each. */
+export function slOfferPoints(p) {
+  const list = Array.isArray(p) ? p : String(p || '').split(/\n/);
+  return list
+    .filter(x => typeof x === 'string')
+    .map(x =>
+      x
+        .replace(/^\s*[-*•]\s*/, '')
+        .trim()
+        .slice(0, 120),
+    )
+    .filter(Boolean)
+    .slice(0, 6);
 }
 /**
  * A coach's own payment link (Stripe, PayPal, Revolut or any page of theirs): http or https only, nothing a

@@ -1475,6 +1475,7 @@ declare global {
   const freshBookings: typeof m97.freshBookings;
   const bookLink: typeof m97.bookLink;
   const enquireLink: typeof m97.enquireLink;
+  const offerLink: typeof m97.offerLink;
   const callLink: typeof m97.callLink;
   const formLink: typeof m97.formLink;
   const callWords: typeof m97.callWords;
@@ -1507,6 +1508,7 @@ declare global {
   const slAddMonths: typeof m98.slAddMonths;
   const SL_OFFER_MAX: typeof m98.SL_OFFER_MAX;
   const slOfferClean: typeof m98.slOfferClean;
+  const slOfferPoints: typeof m98.slOfferPoints;
   const slPayUrl: typeof m98.slPayUrl;
   const slRecUrl: typeof m98.slRecUrl;
   const slPayWords: typeof m98.slPayWords;

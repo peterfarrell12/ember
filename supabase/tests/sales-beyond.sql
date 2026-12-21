@@ -70,5 +70,44 @@ begin
 end;
 $$;
 
+-- the package page a lead opens: only a package put on a page, its price only where shown, nothing else of it
+insert into public.coach_pages (coach_id, slug, name) values ('00000000-0000-0000-0000-000000000cd0', 'stay-coach', 'Coach Stay');
+insert into public.coach_sales_settings (ws, body) values ('00000000-0000-0000-0000-000000000cd0', '{}'::jsonb)
+  on conflict (ws) do nothing;
+update public.coach_sales_settings set body = body || jsonb_build_object(
+  'cur', 'EUR',
+  'pub', jsonb_build_object('on', true, 'form', true),
+  'offers', jsonb_build_array(
+    jsonb_build_object('id', 'o1', 'n', '12 weeks', 'value', 499, 'dep', 100, 'inst', 3, 'months', 3, 'pay', 'https://pay.example.com/x',
+      'page', true, 'about', 'Twelve weeks, one to one.', 'points', jsonb_build_array('A plan each week', '', 'Check-ins', 7)),
+    jsonb_build_object('id', 'o2', 'n', 'Monthly', 'value', 150, 'page', true, 'price', true),
+    jsonb_build_object('id', 'o3', 'n', 'Hidden', 'value', 99)))
+ where ws = '00000000-0000-0000-0000-000000000cd0';
+
+do $$
+declare
+  r jsonb;
+begin
+  set local role anon;
+  r := public.sales_pub_offer('stay-coach', 'o1');
+  assert r ->> 'name' = 'Coach Stay', 'the coach is named';
+  assert r #>> '{offer,n}' = '12 weeks' and (r #>> '{offer,months}')::int = 3, 'the package and its months';
+  assert r #> '{offer,points}' = '["A plan each week", "Check-ins"]'::jsonb, 'only the words written as points';
+  assert r #> '{offer,price}' = 'null'::jsonb, 'no price unless the owner chose to show it';
+  assert r::text not like '%pay.example%' and r::text not like '%"dep"%' and r::text not like '%inst%', 'no payment link, deposit or instalments';
+  assert (r ->> 'enquiry')::boolean, 'the enquiry form is on';
+  r := public.sales_pub_offer('stay-coach', 'o2');
+  assert (r #>> '{offer,price}')::numeric = 150 and r #>> '{offer,cur}' = 'EUR', 'a price shown by choice';
+  assert public.sales_pub_offer('stay-coach', 'o3') ->> 'error' = 'no_offer', 'a package not put on a page is not there';
+  assert public.sales_pub_offer('nobody-here', 'o1') ->> 'error' = 'not_found', 'no such page';
+  reset role;
+  update public.ember_settings set value = 'false'::jsonb where key = 'sales_public';
+  set local role anon;
+  assert public.sales_pub_offer('stay-coach', 'o1') ->> 'error' = 'off', 'Ember''s switch closes it';
+  reset role;
+  update public.ember_settings set value = 'true'::jsonb where key = 'sales_public';
+end;
+$$;
+
 select 'all checks passed' as result;
 rollback;

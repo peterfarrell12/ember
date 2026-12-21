@@ -126,6 +126,87 @@ await step("a setter's morning: their own list and reply time, no money, no form
   await ph.close();
 });
 
+await step('a package put on a page: its line, what it includes, the price only if shown, and its link', async () => {
+  const pg = await coachPage(br, s.url, {
+    width: 1440,
+    init: seed({
+      leads: 'people',
+      live: true,
+      slug: 'coach-test',
+      settings: { offers: [{ id: 'o12', n: '12 weeks of coaching', value: 499, months: 3, inst: 1, dep: 100 }] },
+    }),
+  });
+  watch(pg);
+  await open(pg);
+  await act(pg, 'slOffers');
+  await pg.waitForSelector('#slxOff .slx-off.open');
+  await pg.check('#slxOff input[data-k="page"]');
+  await pg.fill('#slxOff textarea[data-k="about"]', 'One to one, for people starting again.');
+  await pg.fill('#slxOff textarea[data-k="points"]', '- A plan written for you each week\n\nA check-in every Sunday');
+  assert.match(await pg.innerText('#slxOff'), /Save to get its link/);
+  await pg.check('#slxOff input[data-k="price"]');
+  await act(pg, 'slxOffSave');
+  const o = (await db(pg)).settings.offers[0];
+  assert.equal(o.page, true);
+  assert.equal(o.price, true);
+  assert.equal(o.about, 'One to one, for people starting again.');
+  assert.deepEqual(o.points, ['A plan written for you each week', 'A check-in every Sunday']);
+  await act(pg, 'slOffers');
+  await pg.waitForSelector('#slxOff .slx-off.open');
+  await pg.waitForSelector('#slxOffLink');
+  assert.match(await pg.innerText('#slxOffLink'), /lead\.html\?o=coach-test&p=o12/);
+  await shot(pg, 'salesbeyond-offer-1440');
+  await pg.close();
+});
+
+const leadStand = () => {
+  window.__leadStand = async (name, a) => {
+    if (name !== 'sales_pub_offer') throw new Error('not expected: ' + name);
+    if (a.p_offer !== 'o12') return { error: 'no_offer', name: 'Cillian McCahey' };
+    return {
+      name: 'Cillian McCahey',
+      photo: '',
+      offer: {
+        id: 'o12',
+        n: '12 weeks of coaching',
+        about: 'One to one, for people starting again.',
+        points: ['A plan written for you each week', 'A check-in every Sunday'],
+        months: 3,
+        price: 499,
+        cur: 'EUR',
+      },
+      book: 'intro',
+      enquiry: true,
+    };
+  };
+};
+for (const [width, theme] of [
+  [390, 'light'],
+  [320, 'dark'],
+]) {
+  await step(`a lead opens the package page at ${width}: what it is, what it costs, and a call to book`, async () => {
+    const ctx = await br.newContext({ viewport: { width, height: 760 }, colorScheme: theme });
+    await ctx.addInitScript(leadStand);
+    const lp = await ctx.newPage();
+    watch(lp);
+    await lp.goto(s.url.replace(/index\.html$/, '') + 'lead.html?o=coach-test&p=o12&from=bio');
+    await lp.waitForSelector('#ldOffer');
+    assert.equal(await lp.innerText('#ldOffer'), '12 weeks of coaching');
+    assert.match(await lp.innerText('#ldFacts'), /3 months · €499/);
+    assert.equal(await lp.locator('#ldPoints li').count(), 2);
+    assert.match(await lp.getAttribute('#ldBook', 'href'), /lead\.html\?b=coach-test&t=intro&from=bio$/);
+    assert.match(await lp.getAttribute('#ldAsk', 'href'), /lead\.html\?e=coach-test&from=bio$/);
+    assert.match(await lp.innerText('#lead'), /Nothing is paid or agreed on this page/);
+    const wide = await lp.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    assert.equal(wide, false);
+    await shot(lp, `salesbeyond-offerpage-${width}`);
+    await lp.goto(s.url.replace(/index\.html$/, '') + 'lead.html?o=coach-test&p=gone');
+    await lp.waitForSelector('#lead .ld-card');
+    assert.match(await lp.innerText('#lead'), /This package is not here just now/);
+    await ctx.close();
+  });
+}
+
 await step('no page errors', async () => {
   assert.deepEqual(errors, []);
 });

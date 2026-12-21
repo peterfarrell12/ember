@@ -48,3 +48,51 @@ end;
 $$;
 revoke all on function public.sales_stay(uuid, date, date, text) from public, anon;
 grant execute on function public.sales_stay(uuid, date, date, text) to authenticated;
+
+-- The package page a lead opens (decision 6: web only, behind sales_public): lead.html?o=<page address>&p=<package id>.
+-- Only a package the owner put on a page (body.offers[].page), with its own line and points, how many months, and
+-- its price only where the owner chose to show it (offers[].price). Never the deposit, the instalments, the payment
+-- link, the package it starts or anything of a lead. Its buttons are the coach's own booking page and enquiry form.
+create or replace function public.sales_pub_offer(p_slug text, p_offer text) returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  pg public.coach_pages;
+  st jsonb;
+  o jsonb;
+  book text;
+begin
+  select * into pg from public.coach_pages p where p.slug = lower(btrim(coalesce(p_slug, '')));
+  if pg.coach_id is null then return jsonb_build_object('error', 'not_found'); end if;
+  if not public.sales_pub_on(pg.coach_id) then return jsonb_build_object('error', 'off', 'name', pg.name); end if;
+  st := public.sales_settings(pg.coach_id);
+  select x into o
+    from jsonb_array_elements(case when jsonb_typeof(st -> 'offers') = 'array' then st -> 'offers' else '[]'::jsonb end) x
+   where x ->> 'id' = coalesce(p_offer, '') and coalesce(x ->> 'page', '') = 'true'
+   limit 1;
+  if o is null then return jsonb_build_object('error', 'no_offer', 'name', pg.name); end if;
+  select t ->> 'id' into book
+    from jsonb_array_elements(case when jsonb_typeof(st #> '{calls,types}') = 'array'
+           then st #> '{calls,types}' else '[]'::jsonb end) with ordinality as w(x, i),
+         lateral (select public.sales_call_type(pg.coach_id, x ->> 'id') as t) z
+   where t is not null and (t ->> 'pub')::boolean
+   order by i limit 1;
+  return jsonb_build_object(
+    'name', pg.name, 'photo', pg.photo,
+    'offer', jsonb_build_object(
+      'id', o ->> 'id', 'n', left(coalesce(o ->> 'n', ''), 60),
+      'about', left(coalesce(o ->> 'about', ''), 400),
+      'points', coalesce((select jsonb_agg(left(p #>> '{}', 120) order by i)
+                            from jsonb_array_elements(case when jsonb_typeof(o -> 'points') = 'array'
+                                   then o -> 'points' else '[]'::jsonb end) with ordinality as q(p, i)
+                           where jsonb_typeof(p) = 'string' and btrim(p #>> '{}') <> '' and i <= 6), '[]'::jsonb),
+      'months', case when (o ->> 'months') ~ '^[0-9]{1,2}$' then (o ->> 'months')::int end,
+      'price', case when coalesce(o ->> 'price', '') = 'true' and (o ->> 'value') ~ '^[0-9]+(\.[0-9]{1,2})?$'
+                    then (o ->> 'value')::numeric end,
+      'cur', coalesce(nullif(st ->> 'cur', ''), 'EUR')),
+    'book', book,
+    'enquiry', coalesce(st #>> '{pub,form}', '') = 'true');
+end;
+$$;
+revoke all on function public.sales_pub_offer(text, text) from public;
+grant execute on function public.sales_pub_offer(text, text) to anon, authenticated;

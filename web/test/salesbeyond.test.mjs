@@ -140,3 +140,20 @@ test("a setter's morning never says money", () => {
   );
   for (const s of t) assert.doesNotMatch(s, /€|£|\$/);
 });
+
+test('a package on a page keeps its line and points, and its price only when shown', async () => {
+  const { slOfferClean, slOfferPoints } = await import('../src/app/salesclose.js');
+  const { offerLink } = await import('../src/app/salescalls.js');
+  assert.deepEqual(slOfferPoints('- One\n\n• Two\n' + 'x'.repeat(200)), ['One', 'Two', 'x'.repeat(120)]);
+  assert.equal(slOfferPoints(Array.from({ length: 9 }, (_, i) => 'p' + i)).length, 6);
+  const off = slOfferClean({ id: 'o1', n: 'Plan', value: '300', page: false, price: true, about: 'Hi', points: 'a' });
+  assert.equal(off.page, undefined);
+  assert.equal(off.price, undefined, 'a price is shown only on a page');
+  const on = slOfferClean({ id: 'o1', n: 'Plan', value: '', page: true, price: true });
+  assert.equal(on.page, true);
+  assert.equal(on.price, undefined, 'nothing to show without a figure');
+  assert.equal(
+    offerLink('https://app.embertrain.com/', 'ann b', 'o1'),
+    'https://app.embertrain.com/lead.html?o=ann%20b&p=o1',
+  );
+});
