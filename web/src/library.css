@@ -947,3 +947,15 @@ th:has(> .sr) {
 .lbm-what + label {
   margin-top: var(--s2);
 }
+/* a hint in a one-line box stays on its line, and the marker and Save sit under each other when there is no room */
+.pk-talk textarea::placeholder,
+#feTalk textarea::placeholder {
+  white-space: nowrap;
+}
+#pkFoot {
+  flex-wrap: wrap;
+}
+#pkFoot #pkGo {
+  flex: 1 1 170px;
+  white-space: nowrap;
+}

@@ -119,7 +119,7 @@ function phTalkHtml() {
           'Six weeks back into training',
           'Four weeks of habits, light on training',
         ],
-    ph: has ? 'Move the photos to the last day' : 'Four weeks for someone new: a lesson every second day',
+    ph: has ? 'Ask for a change' : 'Four weeks for someone new: a lesson every second day',
     note: `Sent to Ember AI: your words, this phase, and the titles of your lessons, workouts, forms and meal plans. Nothing about any client.${ed.id ? '' : ' Nothing is saved until you save the phase.'}`,
   })}</div>`;
 }

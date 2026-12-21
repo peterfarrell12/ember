@@ -254,7 +254,7 @@ const closeAllSheets = async pg => {
 };
 const fits = pg =>
   pg.evaluate(() => {
-    const els = [document.querySelector('#main'), ...document.querySelectorAll('.sheet')].filter(Boolean);
+    const els = [document.querySelector('#main'), ...document.querySelectorAll('.sheet, .sheet-b')].filter(Boolean);
     return els.every(m => m.scrollWidth <= m.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1;
   });
 
@@ -459,6 +459,23 @@ try {
       await ph.waitForSelector('#mpTalkLast');
       assert.equal(await fits(ph), true, 'the planner fits');
       await shot(ph, `${w}-${scheme}-plan`);
+    });
+    await step(`a phone, ${w} wide, ${scheme}: a phase and a form, changed by talking`, async () => {
+      await closeAllSheets(ph);
+      await shelf(ph, 'pkgs');
+      await ask(ph, 'Two weeks for someone new');
+      await ph.waitForSelector('#pkTalkLast');
+      await ph.fill('#pkTalkIn', 'A weigh-in every Monday and drop the water habit');
+      await ph.press('#pkTalkIn', 'Enter');
+      await ph.waitForFunction(() => /habit is gone/.test((document.querySelector('#pkTalkLast') || {}).textContent));
+      assert.equal(await fits(ph), true, 'the phase fits');
+      await shot(ph, `${w}-${scheme}-phase`, false);
+      await closeAllSheets(ph);
+      await libTab(ph);
+      await ask(ph, 'A daily check-in on mood');
+      await ph.waitForSelector('#feTitle');
+      assert.equal(await fits(ph), true, 'the form fits');
+      await shot(ph, `${w}-${scheme}-form`, false);
     });
     await ph.context().close();
   }

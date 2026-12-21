@@ -29,7 +29,7 @@ function feTalkHtml() {
     hints: has
       ? ['Make it shorter', 'Warmer wording', 'Ask about sleep and stress']
       : ['Hunger, stress and what got in the way', 'Five quick questions', 'Goals, history and what they enjoy'],
-    ph: has ? 'Ask about digestion instead of energy' : 'What it is for, and anything it must ask',
+    ph: has ? 'Ask for a change' : 'What it is for, and anything it must ask',
     note: 'Sent to Ember AI: your words and this form, with your writing style if you have described it. No client’s details or answers. Nothing is saved until you save the form.',
   })}</div>`;
 }
