@@ -29,7 +29,11 @@ no framework, no third-party scripts, fonts or trackers. It is served by its own
   test:site` in `web/`) and `npm run test:site` in `supabase/` (the database's side).
 - **Pictures** are real screens of the app on sample clients and a sample diary, labelled Example on the page. To
   take them again, run the app in device-only mode with the prototype's test seed (see `web/test/browser/desk.e2e.mjs`)
-  and save light and dark versions as `img/<name>.webp` and `img/<name>-dark.webp`.
+  and save light and dark versions as `img/<name>.webp` and `img/<name>-dark.webp`. Command, Business, Clients and
+  the two phones (`me-overview`, `workout`) were taken that way at twice the size; Sales, Marketing, Ember AI, Team,
+  the check-in review and the challenge are cropped from the browser tests' own pictures (`SHOTS=dir npm run
+  test:sales` and the rest) and have a light version only. The eight areas sit in one set of tabs (`#hub`); without
+  scripts every area is shown one after another.
 - **Wording** is a first draft for Cillian to edit. The consent line beside the waitlist box is the owner's to
   approve; its last sentence ("We also note which link brought you here"), the Playbook's lines and the two
   sentences added to the privacy notice's waitlist section were drafted on 15 December 2026 for him to check.
