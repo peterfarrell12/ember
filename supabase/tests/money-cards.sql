@@ -1,4 +1,4 @@
--- Money, wave C (20270420100000_money_cards.sql): who may take card payments (testers), what an Ask to pay reads
+-- Money, wave C (20270506100000_money_cards.sql): who may take card payments (testers), what an Ask to pay reads
 -- (a term's fee, a plan part's amount left), a part paid by card is that part paid in the ledger and the schedule,
 -- and a won sale starting the client's term when they accept (the seams pass's gap $2).
 -- Runs in one transaction and rolls everything back.
