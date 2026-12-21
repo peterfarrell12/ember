@@ -529,7 +529,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 4,
+      v: 5,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -562,20 +562,20 @@ export const TOURS = {
         {
           at: 'sales.journey',
           go: 'co.salesLead',
-          t: 'Where they are',
-          s: 'Every stage they have been through and how long each took. Tap a stage ahead to move them there.',
-        },
-        {
-          at: 'sales.move',
-          go: 'co.salesLead',
-          t: 'The next move',
-          s: 'The one thing to do now, worked out by rules from what is on their page: reply, book the call, get ready for it, or follow up. Ember sends nothing to a lead by itself.',
+          t: 'Where they are, and what is next',
+          s: 'Every stage they have been through and how long each took; tap a stage ahead to move them. Under it is the one thing to do now, worked out by rules. Ember sends nothing to a lead by itself.',
         },
         {
           at: 'sales.timeline',
           go: 'co.salesLead',
           t: 'One conversation',
           s: 'What you and they said reads down like a chat, with calls and moves between. It is your own record and the lead never sees it.',
+        },
+        {
+          at: 'sales.track',
+          go: 'co.salesWon',
+          t: 'After a yes',
+          s: 'Someone who said yes has a track: their package, paid, invited, accepted, handed over and their first fortnight. The next step has its button, and Ember sends nothing until you press it.',
         },
         {
           at: 'area.setup',

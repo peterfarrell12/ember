@@ -1,12 +1,13 @@
-// Supabase Edge Function entry point for `instagram` (Sales round 4: a coach's Instagram messages, behind the
+// Supabase Edge Function entry point for `instagram` (Sales round 4: a coach's Instagram messages and comments, behind the
 // owner's switch ig_inbox). The logic is in handler.js, the database's half in
-// supabase/migrations/20270503100000_sales_instagram.sql.
+// supabase/migrations/20270503100000_sales_instagram.sql and 20270504100000_sales_ig_comments.sql.
 //
 // Needs three secrets of the Supabase project (Edge Functions, Secrets), from the one Meta app Ember shares with
-// Marketing, with Instagram API with Instagram Login and the permissions instagram_business_basic and
-// instagram_business_manage_messages. They are never in the app or in git:
+// Marketing, with Instagram API with Instagram Login and the permissions instagram_business_basic,
+// instagram_business_manage_messages and instagram_business_manage_comments. Meta sends notices of comments only once
+// the app is Live with Advanced Access to that last one, and only for a public account. The secrets are never in the app or in git:
 //   IG_APP_ID, IG_APP_SECRET, IG_VERIFY_TOKEN (any long random string, typed into the app's webhook settings too)
-// Register this function's own address as both the OAuth redirect and the webhook callback, subscribed to messages:
+// Register this function's own address as both the OAuth redirect and the webhook callback, subscribed to messages and comments:
 //   https://<project>.supabase.co/functions/v1/instagram
 // EMBER_APP_URLS may list, separated by commas, the web addresses a browser may be sent back to; the first is the
 // default. Deploy it with --no-verify-jwt: Meta's notices and the browser coming back carry no Supabase sign-in.

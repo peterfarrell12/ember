@@ -1,20 +1,23 @@
-// The `instagram` function: a coach's Instagram messages in Sales (round 4 of "Sales, rebuilt: the plan",
+// The `instagram` function: a coach's Instagram messages and comments in Sales (round 4 of "Sales, rebuilt: the plan",
 // https://claude.ai/artifact/Tz1icb82zw2t6CNXqP98Tp, decision 2: behind a switch, with Cillian as tester). The
-// database's half is supabase/migrations/20270503100000_sales_instagram.sql; this file only talks to Instagram.
+// database's half is supabase/migrations/20270503100000_sales_instagram.sql, and 20270504100000_sales_ig_comments.sql
+// for comments; this file only talks to Instagram.
 //
 // Four ways in:
 //   GET  ?hub.mode=subscribe&hub.verify_token=..&hub.challenge=..   Meta checking the webhook address
-//   POST with X-Hub-Signature-256                                    Meta's notice of a message (signed with the app secret)
+//   POST with X-Hub-Signature-256                                    Meta's notice of a message or a comment (signed with the app secret)
 //   GET  ?code=..&state=..                                           the coach's browser back from Instagram's sign-in
-//   POST { ask } with the coach's sign-in                            ready, start (the sign-in address), send, off
+//   POST { ask } with the coach's sign-in                            ready, start (the sign-in address), send, comment
 //
 // The rules: nothing works until the Meta app's id and secret and the verify token are secrets of the project
 // (IG_APP_ID, IG_APP_SECRET, IG_VERIFY_TOKEN); a notice whose signature does not match is dropped; a reply goes only
-// when the coach presses Send, inside Instagram's 24 hours (the database decides, ig_send_claim); the token never
+// when the coach presses Send, inside Instagram's 24 hours (the database decides, ig_send_claim); a comment is answered
+// the same way, on the post or once as a private message within seven days of it (ig_comment_claim); the token never
 // leaves the server; Ember AI is never told any of it.
 
 export const IG_VERSION = 'v26.0';
-export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages'];
+const COMMENTS_SCOPE = 'instagram_business_manage_comments';
+export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages', COMMENTS_SCOPE];
 const AUTH_URL = 'https://www.instagram.com/oauth/authorize';
 const TOKEN_URL = 'https://api.instagram.com/oauth/access_token';
 const GRAPH = 'https://graph.instagram.com';
@@ -68,6 +71,37 @@ export function noticeMessages(body) {
         dir: echo ? 'us' : 'them',
         t: t.slice(0, 2000),
         at: new Date(Number(m.timestamp) || Date.now()).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The comments in one of Meta's notices. With Instagram Login the field and its value sit in the entry itself; with
+ * Facebook Login they are in entry.changes. Both are read, so a change of Meta's between the two costs nothing.
+ */
+export function noticeComments(body) {
+  const out = [];
+  if (!body || body.object !== 'instagram' || !Array.isArray(body.entry)) return out;
+  for (const e of body.entry) {
+    const changes = e && Array.isArray(e.changes) ? e.changes : [e];
+    for (const c of changes) {
+      const v = c && c.field === 'comments' && c.value;
+      if (!v) continue;
+      const cid = String(v.id || v.comment_id || ''),
+        me = String(e.id || '');
+      if (!/^\d{3,30}$/.test(me) || !/^[\d_]{3,60}$/.test(cid)) continue;
+      const secs = Number(e.time) || 0;
+      out.push({
+        ig: me,
+        cid,
+        other: String((v.from && v.from.id) || ''),
+        username: String((v.from && v.from.username) || ''),
+        t: String(v.text || '').slice(0, 2200),
+        media: String((v.media && v.media.id) || ''),
+        // Meta sends the entry's time in seconds; one in milliseconds is read as such
+        at: new Date(secs ? (secs > 1e11 ? secs : secs * 1000) : Date.now()).toISOString(),
       });
     }
   }
@@ -132,6 +166,26 @@ export function createHandler(deps) {
     }
   }
 
+  /** Which post a comment is on, asked once a post: its caption and address, never its picture. */
+  async function namePost(ws, media) {
+    try {
+      const l = await deps.rpc('ig_link_token', { p_ws: ws });
+      if (!l || !l.token || !/^\d{3,60}$/.test(media)) return;
+      const r = await getJson(
+        `${GRAPH}/${IG_VERSION}/${media}?fields=caption,permalink&access_token=${encodeURIComponent(l.token)}`,
+      );
+      if (r.ok && r.out && r.out.permalink)
+        await deps.rpc('ig_comment_post', {
+          p_ws: ws,
+          p_media: media,
+          p_post: r.out.caption || '',
+          p_link: r.out.permalink,
+        });
+    } catch (e) {
+      /* the comment is shown without its post */
+    }
+  }
+
   /** Meta's notice: checked, then each message kept. Always answers 200 once checked, as Meta asks. */
   async function notice(raw, sigHeader) {
     if (!ready()) return { status: 200, body: { skip: 'ig_off' } };
@@ -159,6 +213,20 @@ export function createHandler(deps) {
         const c = await deps.rpc('ig_link_token', { p_ws: r.ws });
         if (c && c.token) await nameThread(r.thread, m.other, c.token);
       }
+    }
+    for (const c of noticeComments(body)) {
+      const r = await deps.rpc('ig_comment_in', {
+        p_ig_id: c.ig,
+        p_cid: c.cid,
+        p_other: c.other,
+        p_username: c.username,
+        p_t: c.t,
+        p_media: c.media,
+        p_at: c.at,
+      });
+      if (!r || r.skip) continue;
+      kept++;
+      if (r.ask_post) await namePost(r.ws, c.media);
     }
     return { status: 200, body: { kept } };
   }
@@ -197,10 +265,18 @@ export function createHandler(deps) {
         p_token: token,
         p_expires: new Date(now() + (Number(long.out.expires_in) || 60 * 864e2) * 1000).toISOString(),
       });
-      await deps.fetch(
-        `${GRAPH}/${IG_VERSION}/me/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(token)}`,
-        { method: 'POST' },
-      );
+      // Instagram lets someone untick a permission: comments are asked for only where they were allowed
+      const given = s.permissions,
+        list = Array.isArray(given) ? given : typeof given === 'string' && given ? given.split(',') : null,
+        subscribe = fields =>
+          getJson(
+            `${GRAPH}/${IG_VERSION}/me/subscribed_apps?subscribed_fields=${fields}&access_token=${encodeURIComponent(token)}`,
+            { method: 'POST' },
+          );
+      let comments = !list || list.map(x => String(x).trim()).includes(COMMENTS_SCOPE);
+      if (comments) comments = (await subscribe('messages,comments')).ok;
+      if (!comments) await subscribe('messages');
+      await deps.rpc('ig_comments_allowed', { p_ws: st.ws, p_on: comments });
       return { location: backTo(st.back, 'connected') };
     } catch (e) {
       return { location: backTo(st.back, 'failed') };
@@ -236,12 +312,7 @@ export function createHandler(deps) {
       if (!t) return { status: 400, body: { error: { code: 'empty' } } };
       const c = await deps.rpc('ig_send_claim', { p_ws: who.id, p_thread: String(body.thread || '') });
       if (!c || c.error) return { status: 409, body: { error: { code: (c && c.error) || 'not_found' } } };
-      if (Date.parse(c.expires_at) < now()) return { status: 409, body: { error: { code: 'reconnect' } } };
-      // a long-lived token lasts 60 days: one with ten or fewer left is refreshed as it is used
-      if (Date.parse(c.expires_at) - now() < 10 * 864e5) {
-        const fresh = await refresh({ ws: who.id, ig_id: c.ig_id, username: c.username, token: c.token }).catch(() => null);
-        if (fresh) c.token = fresh;
-      }
+      if (!(await keepToken(who.id, c))) return { status: 409, body: { error: { code: 'reconnect' } } };
       const r = await getJson(`${GRAPH}/${IG_VERSION}/me/messages`, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' },
@@ -257,7 +328,60 @@ export function createHandler(deps) {
       await deps.rpc('ig_sent', { p_ws: who.id, p_thread: body.thread, p_mid: r.out.message_id, p_t: t, p_by: who.id });
       return { status: 200, body: { ok: true, text: t } };
     }
+    if (ask === 'comment') return answerComment(who, body);
     return { status: 400, body: { error: { code: 'bad_request' } } };
+  }
+
+  /** An answer to a comment: under it for everyone (how 'pub'), or to the person alone (how 'priv'), once each. */
+  async function answerComment(who, body) {
+    const t = replyText(body.text),
+      how = body.how;
+    if (how !== 'pub' && how !== 'priv') return { status: 400, body: { error: { code: 'bad_request' } } };
+    if (!t) return { status: 400, body: { error: { code: 'empty' } } };
+    const id = String(body.comment || ''),
+      c = await deps.rpc('ig_comment_claim', { p_ws: who.id, p_comment: id, p_how: how });
+    if (!c || c.error) return { status: 409, body: { error: { code: (c && c.error) || 'not_found' } } };
+    const giveBack = () => deps.rpc('ig_comment_release', { p_ws: who.id, p_comment: id, p_how: how });
+    if (!(await keepToken(who.id, c))) {
+      await giveBack();
+      return { status: 409, body: { error: { code: 'reconnect' } } };
+    }
+    const r = await getJson(`${GRAPH}/${IG_VERSION}/${how === 'pub' ? c.cid + '/replies' : 'me/messages'}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(how === 'pub' ? { message: t } : { recipient: { comment_id: c.cid }, message: { text: t } }),
+    }).catch(() => null);
+    // no answer at all: it may have gone, so the claim is left to run out rather than offering to send it twice
+    if (!r) return { status: 502, body: { error: { code: 'unsure' } } };
+    const sent = r.ok && r.out && (how === 'pub' ? r.out.id : r.out.message_id);
+    if (!sent) {
+      await giveBack();
+      const code = r.out && r.out.error && Number(r.out.error.code);
+      return {
+        status: 502,
+        body: { error: { code: code === 190 ? 'reconnect' : code === 10 || code === 200 ? 'no_comments' : 'ig_failed' } },
+      };
+    }
+    await deps.rpc('ig_comment_sent', {
+      p_ws: who.id,
+      p_comment: id,
+      p_how: how,
+      p_t: t,
+      p_other: String(r.out.recipient_id || ''),
+      p_mid: String(r.out.message_id || '').slice(0, 300),
+      p_by: who.id,
+    });
+    return { status: 200, body: { ok: true, text: t } };
+  }
+
+  /** The token still good for a send: one with ten or fewer of its 60 days left is refreshed as it is used. */
+  async function keepToken(ws, c) {
+    if (Date.parse(c.expires_at) < now()) return false;
+    if (Date.parse(c.expires_at) - now() < 10 * 864e5) {
+      const fresh = await refresh({ ws, ig_id: c.ig_id, username: c.username, token: c.token }).catch(() => null);
+      if (fresh) c.token = fresh;
+    }
+    return true;
   }
 
   /** A long-lived token refreshed before its 60 days run out; answers the new token, or false. */
