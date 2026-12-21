@@ -1146,7 +1146,7 @@ function hbPageDraw() {
     unit = st.wk ? 'weeks' : 'days';
   el.innerHTML = `<div class="stack" style="gap:4px"><h2 style="margin:0">${esc(h.n)}</h2><div class="small muted">${esc([from, whenLabel(h), h.tod ? TODS.find(x => x[0] === h.tod)[1] : '', h.to ? 'until ' + midDate(h.to) : 'ongoing', h.auto ? linkSays(h) || 'ticks itself' : ''].filter(Boolean).join(' · '))}</div>${h.why ? `<p class="small" style="margin:6px 0 0">${esc(h.why)}</p>` : ''}</div>
   ${h.src === 'coach' ? cmtNotes('hb', h.id) : ''}
-  <div class="hb-tiles"><div><b class="tn">${st.run}</b><small>${unit} in a row</small></div><div><b class="tn">${st.best}</b><small>best run</small></div><div><b class="tn">${st.four.o ? Math.round((st.four.d / st.four.o) * 100) + '%' : 'New'}</b><small>last 4 weeks</small></div></div>
+  <div class="hb-tiles"><div><b class="tn">${st.run}</b><small>${st.run === 1 ? unit.replace(/s$/, '') : unit} in a row</small></div><div><b class="tn">${st.best}</b><small>best run</small></div><div><b class="tn">${st.four.o ? Math.round((st.four.d / st.four.o) * 100) + '%' : 'New'}</b><small>last 4 weeks</small></div></div>
   ${
     isAsk(h)
       ? hbAskBlock(h, d)

@@ -254,7 +254,7 @@ export default [
       await b.waitForSelector('#hbPage .hb-grid');
       const pg = await text(b, '#hbPage');
       assert.match(pg, /Stretch for five minutes[\s\S]*From Coach Ann[\s\S]*Loosens you up for the day/);
-      assert.match(pg, /1 \| days in a row \| 1 \| best run/);
+      assert.match(pg, /1 \| day in a row \| 1 \| best run/);
       assert.equal(await b.locator('#hbPage .hb-grid .hg-c').count(), 35, 'five weeks as a grid');
       assert.equal(await b.locator('#hbPage .hb-grid .hg-c.on').count(), 1);
       assert.match(pg, /Only you see your notes\. They are not sent to your coach or to Ember AI\./);
