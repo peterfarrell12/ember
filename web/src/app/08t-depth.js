@@ -88,7 +88,13 @@ A.cmFood = ({ i }) => {
   );
   SEG.cmMeal = v => (MPK.meal = v);
   $('#cmQ').focus();
+  loadDB('gen');
 };
+// words typed before the food lists were in are looked up again once they are
+document.addEventListener('dbready', () => {
+  const q = $('#cmQ');
+  if (q && q.value.trim().length > 1) I.cmQ(q);
+});
 I.cmQ = el => {
   const q = el.value.trim(),
     box = $('#cmRes');

@@ -2468,9 +2468,13 @@ async function boot() {
   }
   initAI();
   // the everyday food list, ready before it is asked for (the Add sheet asks for it by itself). With an account it
-  // waits a moment: on a phone it took the connection and the processor from the first screen
-  if (Store.durable) setTimeout(() => loadDB('gen'), 2500);
-  else loadDB('gen');
+  // waits a moment, or for the person's first touch: on a phone it took the connection and the processor from the
+  // first screen
+  if (Store.durable) {
+    const go = () => loadDB('gen');
+    setTimeout(go, 2500);
+    for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, go, { once: true, capture: true });
+  } else loadDB('gen');
   pullAssign();
   publishStatus();
   publishSquad();
