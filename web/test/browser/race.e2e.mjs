@@ -206,7 +206,7 @@ try {
       assert.equal(await pg.locator('.rx-r').count(), 8);
       const kg = await pg.$$eval('.rx-kg input', els => els.map(e => /** @type {HTMLInputElement} */ (e).value));
       assert.deepEqual(kg, ['24', '15', '150']);
-      assert.match(await text(pg, '.rx-clock'), /race weight 2 × 24 kg/);
+      assert.match(await text(pg, '.rx-clock'), /race weight 2 × 24 kg/i);
       assert.ok(await fits(pg), 'too wide');
       await shot(pg, `race-start-${tag}`);
     });
@@ -300,8 +300,12 @@ try {
       await pg.click('[data-act="raceProgGo"]');
       await pg.waitForSelector('[data-act="fdSave"]');
       await pg.click('[data-act="fdSave"]');
-      await pg.waitForSelector('text=/Base, week 1 of 2/i');
-      assert.match(await text(pg, '#raceCard'), /ends the week of the race|ends on race day|race day/i);
+      await pg.waitForSelector('#raceCard:has-text("Your programme ends in the week of the race")');
+      const on = await pg.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('mockdb'));
+        return Object.values(db).find(x => x && x.race && Array.isArray(x.blocks));
+      });
+      assert.deepEqual(on.blocks.map(b => b.n).join(), 'Base,Build,Sharpen,Race week');
       assert.equal(await pg.locator('#raceCard [data-act="raceProg"]').count(), 0);
       await shot(pg, `race-plan-on-${tag}`);
     });
