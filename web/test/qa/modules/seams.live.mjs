@@ -741,14 +741,14 @@ try {
       `lead.link_id ${lead.link_id}; link ${linkId}`,
     );
     check('o2', 'The lead stays won, it is not counted as a new lead again', lead.kind === 'won', lead.kind);
-    // wave C (terms_from_sale_on_link): accepting starts the term from the sale's offer where it has a fee, or a
-    // sale paid in one; a plan in instalments with no fee on the offer is left for the coach (nothing worked out)
+    // wave C (terms_from_sale_on_link): accepting starts the term from the sale's offer. A plan in instalments with
+    // no fee on the offer starts one with its dates and no fee (nothing is worked out from the instalments)
     const started = await sql('client_terms', q => q.eq('coach_id', ws).eq('client_ref', String(linkId)));
     check(
       '$2',
-      'Accepting starts no term from a plan in instalments with no fee on the offer; the coach types it',
-      started.length === 0,
-      `${started.length} terms after accepting`,
+      'Accepting starts one term from the sale: its three months, and no fee, since the offer has none',
+      started.length === 1 && started[0].len === 3 && started[0].fee === null && !!started[0].sale_id,
+      JSON.stringify(started.map(t => ({ kind: t.kind, len: t.len, fee: t.fee, sale: !!t.sale_id }))),
     );
     const link = (await sql('coach_links', q => q.eq('id', linkId)))[0];
     check(
@@ -793,9 +793,10 @@ try {
       people.length === 1 && (!people[0].shown || !people[0].email || people[0].kind !== 'client') ? true : false,
       people.map(p => `${p.kind} shown:${p.shown}`).join(', '),
     );
-    // the money side: a term typed for the client, then the coaching ended
+    // the money side: the fee typed onto that term, then the coaching ended
     const term = await db.rpc('client_term_put', {
       p: {
+        ...(started[0] ? { id: started[0].id } : {}),
         link_id: linkId,
         client_ref: linkId,
         name: 'Ava Seam',

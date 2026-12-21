@@ -1,6 +1,6 @@
 // Supabase Edge Function entry point for `instagram` (Sales round 4: a coach's Instagram messages and comments, behind the
 // owner's switch ig_inbox). The logic is in handler.js, the database's half in
-// supabase/migrations/20270503100000_sales_instagram.sql and 20270504100000_sales_ig_comments.sql.
+// supabase/migrations/20270503100000_sales_instagram.sql and 20270507100000_sales_ig_comments.sql.
 //
 // Needs three secrets of the Supabase project (Edge Functions, Secrets), from the one Meta app Ember shares with
 // Marketing, with Instagram API with Instagram Login and the permissions instagram_business_basic,

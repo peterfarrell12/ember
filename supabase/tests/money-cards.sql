@@ -128,11 +128,14 @@ begin
 end;
 $$;
 
--- an instalment plan with no fee on the offer starts no term (nothing is worked out from instalments)
+-- an instalment plan with no fee on the package starts the term's dates with no fee: none is worked out
 do $$
 declare
   me constant uuid := '00000000-0000-0000-0000-00000000c101';
   l uuid;
+  t public.client_terms;
+  n text;
+  d date := (now() at time zone 'Europe/Dublin')::date;
 begin
   insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000c105', 'dara@test.invalid');
   insert into public.coach_links (id, coach_id, code, status, coach_name, client_name)
@@ -144,8 +147,35 @@ begin
       jsonb_build_object('id', 'a', 'due', current_date, 'amount', 450), jsonb_build_object('id', 'b', 'due', current_date + 30, 'amount', 450)))));
   update public.coach_links set status = 'active', client_id = '00000000-0000-0000-0000-00000000c105', accepted_at = now()
     where id = '30000000-0000-0000-0000-0000000000c5';
-  if exists (select 1 from public.client_terms x where x.client_ref = '30000000-0000-0000-0000-0000000000c5') then
-    raise exception 'no term from instalments';
+  select * into t from public.client_terms x where x.client_ref = '30000000-0000-0000-0000-0000000000c5';
+  if t.id is null then raise exception 'a package with no fee starts a term'; end if;
+  if t.fee is not null or t.note not like '%none is set%' then raise exception 'no fee worked out from instalments: %', t.fee; end if;
+  if t.starts_on <> d or t.kind <> 'months' or t.len <> 6 or t.ends_on <> public.money_term_end(d, 'months', 6) then
+    raise exception 'its dates come from the package: % % %', t.starts_on, t.len, t.ends_on;
+  end if;
+  if t.sale_id is null then raise exception 'it names its sale'; end if;
+
+  -- a length the add screen does not offer is still the package's; no length is a rolling term
+  update public.coach_sales_settings set body = jsonb_set(body, '{offers}', (body -> 'offers')
+    || '[{"id":"o8","n":"Eight months","months":8},{"id":"o0","n":"Open ended"}]'::jsonb) where ws = me;
+  for i in 1..3 loop
+    n := (array['Eight months', 'Open ended', 'Something typed by hand'])[i];
+    insert into auth.users (id, email) values (('00000000-0000-0000-0000-00000000c1a' || i)::uuid, 'nofee' || i || '@test.invalid');
+    insert into public.coach_links (id, coach_id, code, status, coach_name, client_name)
+      values (('30000000-0000-0000-0000-0000000001a' || i)::uuid, me, 'MCNOF' || i, 'invited', 'Coach', 'Nofee');
+    insert into public.coach_leads (ws, first, kind, stage, invite_code) values (me, 'Nofee' || i, 'won', 'won', 'MCNOF' || i) returning id into l;
+    insert into public.coach_sales (lead_id, ws, offer) values (l, me, n);
+    update public.coach_links set status = 'active', client_id = ('00000000-0000-0000-0000-00000000c1a' || i)::uuid, accepted_at = now()
+      where id = ('30000000-0000-0000-0000-0000000001a' || i)::uuid;
+    select * into t from public.client_terms x where x.client_ref = '30000000-0000-0000-0000-0000000001a' || i;
+    if i = 1 and (t.len is distinct from 8 or t.fee is not null) then raise exception 'eight months, no fee: %', t; end if;
+    if i = 2 and (t.kind is distinct from 'rolling' or t.ends_on is not null or t.fee is not null) then raise exception 'rolling, no fee: %', t; end if;
+    if i = 3 and t.id is not null then raise exception 'a sale naming no package starts nothing'; end if;
+  end loop;
+  -- none of them is owed anything or counts as income
+  if exists (select 1 from public.money_owed_core(me, current_date + 400) w
+              where w.client_ref in ('30000000-0000-0000-0000-0000000001a1', '30000000-0000-0000-0000-0000000001a2')) then
+    raise exception 'a term with no fee owes nothing';
   end if;
 end;
 $$;

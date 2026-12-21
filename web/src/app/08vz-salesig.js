@@ -1,6 +1,6 @@
 // Sales, rebuilt: round 4, the Instagram inbox behind a switch (owner's approval, 17 December 2026, decision 2 of
 // "Sales, rebuilt: the plan": https://claude.ai/artifact/Tz1icb82zw2t6CNXqP98Tp). The screens; the rules are the
-// database's (supabase/migrations/20270503100000_sales_instagram.sql, and 20270504100000_sales_ig_comments.sql for
+// database's (supabase/migrations/20270503100000_sales_instagram.sql, and 20270507100000_sales_ig_comments.sql for
 // comments) and the instagram function's. State SLG.
 //
 // Drawn only for the owner of a workspace the owner of Ember has offered it to (ig_inbox, ig_testers): a row on

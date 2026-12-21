@@ -1,6 +1,6 @@
 // The `instagram` function: a coach's Instagram messages and comments in Sales (round 4 of "Sales, rebuilt: the plan",
 // https://claude.ai/artifact/Tz1icb82zw2t6CNXqP98Tp, decision 2: behind a switch, with Cillian as tester). The
-// database's half is supabase/migrations/20270503100000_sales_instagram.sql, and 20270504100000_sales_ig_comments.sql
+// database's half is supabase/migrations/20270503100000_sales_instagram.sql, and 20270507100000_sales_ig_comments.sql
 // for comments; this file only talks to Instagram.
 //
 // Four ways in:
