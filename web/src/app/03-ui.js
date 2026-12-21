@@ -29,6 +29,7 @@ function toast(msg, kind = '', action = null) {
 let celeOpen = false;
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
+  if (WK && $('#wkBody')) return; // and for a session: midnight must not put a card over the next set or a running clock
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
   // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
   const fi = celeQ.findIndex(q => q.fin);
