@@ -25,6 +25,8 @@ export default {
     'app/08vy-moneyimp',
     'app/moneyday',
     'app/08vy-moneyc',
+    'app/moneycards',
+    'app/08vy-moneyd',
     'money.css',
     'app/business',
     'app/08v-business',
@@ -329,6 +331,83 @@ export default {
       '“I’ve paid” is one message about their coaching; the coach sees Says they’ve paid until something is logged',
       ['src:export function saysPaid', 'src:function mnSaidRows', 'test:the coach is told until something is logged'],
     ),
-    f('C Connect', 'Clients paying through Ember for testers', ['src:connect_testers'], { later: true }),
+    // wave C (21 December 2026): card payments through Ember, behind the owner's client_pay switch, testers first
+    f(
+      'C1 Testers',
+      'Clients pay coaches by card only where client_pay lets the coach in (testers first); else Not open yet',
+      [
+        'sql:function public\\.client_pay_for',
+        'sql:ember_pay_testers',
+        'fn:const connectFor',
+        'src:export const cardsLive',
+        'test:card payments from clients are for the owner.s testers',
+        'test:without Stripe',
+      ],
+    ),
+    f(
+      'C2 Ask to pay',
+      'Ask to pay from a term: Stripe charges the term’s fee as often as the term says, the same link twice',
+      [
+        'sql:function public\\.pay_ask_facts',
+        'fn:export const TERM_STRIPE',
+        'src:function trmAskBtn',
+        'test:asking again gives the same link',
+        'test:asked for by card from This month',
+      ],
+    ),
+    f(
+      'C3 Plan parts',
+      'One part of a sale’s plan asked for by card; Stripe’s payment pays that part, the ledger names it',
+      [
+        'sql:part_ref',
+        'src:A.mndAskPart',
+        'test:Ask to pay one part of a sale.s plan',
+        'test:nothing owed on the deposit',
+      ],
+    ),
+    f('C4 Failed payment', 'Stripe retries; coach and client told on the web; nothing in Ember is switched off', [
+      'src:Stripe tries again over the next days',
+      'test:invoice.payment_failed',
+    ]),
+    f(
+      'C5 Give back',
+      'A payment Stripe took is given back in whole or part from Ember; the ledger changes on Stripe’s notice',
+      [
+        'fn:action === "refund"',
+        'src:export function giveBackCents',
+        'test:given back in part',
+        'test:a refund from Ember',
+      ],
+    ),
+    f('C5 Payouts', 'Payouts, balance and disputes read from Stripe on a press, never kept', [
+      'fn:action === "stripe_money"',
+      'src:function mndStripeCard',
+      'test:Stripe is read on a press',
+    ]),
+    f(
+      'C6 At risk',
+      'At risk by rules (missed payment, term ending with check-ins slipping, a red light), counted, never Ember AI',
+      [
+        'src:export function atRisk',
+        'src:function mndRiskCard',
+        'test:who is at risk is counted by rules',
+        'test:a client at risk is counted',
+      ],
+    ),
+    f('C7 Renewal draft', 'Ember AI drafts a renewal message on a press, no amount, into the box, never sent', [
+      'src:renewal_draft',
+      'fn:export function renewalDraftCheck',
+      'src:A.mndDraft',
+      'test:the renewal check drops money',
+    ]),
+    f('C9 Receipts', 'A receipt PDF for a typed payment, made on the device, not a VAT invoice', [
+      'src:export function receiptPdf',
+      'test:a receipt is a one-page PDF',
+      'test:a typed one has a receipt',
+    ]),
+    f('$2 Seam', 'A won sale starts the client’s term when they accept, if the coach set none', [
+      'sql:function public\\.terms_from_sale_on_link',
+      'test:the sale started Brian.s term',
+    ]),
   ],
 };

@@ -35,7 +35,7 @@ function mkContent() {
   const list = mcList(),
     weeks = contentWeeks(list, mcToday());
   const ask = ptOn()
-    ? `<section class="card mk-ask" id="mcAsk"><label class="mk-ask-l" for="mcAskT">${ic('spark')} <b>Ideas from Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mcAskT" rows="2" maxlength="400" placeholder="Say what you want to post about. “Three posts for busy parents about eating enough protein.”"></textarea><button class="btn ember" data-act="mcIdeas" id="mcIdeasGo">Give me ideas</button></div><p class="tiny muted">${esc(CONTENT_WORDS.aiNote)}</p></section>`
+    ? `<section class="card mk-ask" id="mcAsk"><label class="mk-ask-l" for="mcAskT">${ic('spark')} <b>Ideas from Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mcAskT" rows="2" maxlength="400" placeholder="Say what you want to post about. “Three posts for busy parents about eating enough protein.”"></textarea><button class="btn ember" data-act="mcIdeas" id="mcIdeasGo">Give me ideas</button></div><div class="between" style="gap:var(--s2);flex-wrap:wrap"><p class="tiny muted" style="flex:1 1 220px">${esc(CONTENT_WORDS.aiNote)}</p><button class="btn sm ghost" data-act="mcWeek" id="mcWeek">${ic('cal')} Plan my week</button></div><p class="tiny muted" id="mcWeekNote">${esc(CONTENT_WORDS.weekNote)}</p></section>`
     : '';
   const head = `<section class="card stack" id="mcHead"><div class="between"><h2>Content</h2><button class="btn sm ember" data-act="mcNew" id="mcNew">${ic('plus')} New piece</button></div><p class="small">${esc(CONTENT_WORDS.lead)}</p></section>`;
   const rows = weeks
@@ -71,7 +71,7 @@ function mcSheet() {
         : ''
     }
     <p class="tiny muted">Ember posts nothing. Copy it, post it yourself, then mark it posted.</p></div>
-    <div class="sheet-f">${MC.ed.isNew ? '' : `<button class="icon-btn" data-act="mcDel" aria-label="Delete this piece">${ic('trash')}</button>`}<button class="btn ghost" data-act="mcCopy" id="mcCopy">${ic('copy')} Copy</button>${navigator.share ? `<button class="btn ghost" data-act="mcShare" id="mcShare">${ic('out')} Share</button>` : ''}<button class="btn ember" data-act="mcKeep" id="mcKeep">${MC.ed.isNew ? 'Save' : 'Done'}</button></div>`;
+    <div class="sheet-f">${MC.ed.isNew ? '' : `<button class="icon-btn" data-act="mcDel" aria-label="Delete this piece">${ic('trash')}</button>`}${!MC.ed.isNew && typeof mkMailOn === 'function' && mkMailOn() ? `<button class="btn ghost" data-act="mcEmail" id="mcEmail">${ic('send')} Make it an email</button>` : ''}<button class="btn ghost" data-act="mcCopy" id="mcCopy">${ic('copy')} Copy</button>${navigator.share ? `<button class="btn ghost" data-act="mcShare" id="mcShare">${ic('out')} Share</button>` : ''}<button class="btn ember" data-act="mcKeep" id="mcKeep">${MC.ed.isNew ? 'Save' : 'Done'}</button></div>`;
 }
 function mcRead() {
   const p = MC.ed.p,
@@ -205,10 +205,10 @@ A.mcIdeas = async (d, el) => {
 function mcIdeasSheet() {
   const g = MC.ideas;
   openSheet(
-    `${sh('Ideas')}<div class="sheet-b stack" id="mcIdeas"><p class="banner mk-ai">${ic('spark')}<span><b>${esc(CONTENT_WORDS.ai)}.</b> Keep the ones you want and make them yours.${g.dropped.length ? ` It left out ${g.dropped.length === 1 ? 'a sentence' : 'some sentences'} that read as a promise or a claim (“${esc(g.dropped[0])}”).` : ''}</span></p>${g.ideas
+    `${sh(g.days ? 'Your week' : 'Ideas')}<div class="sheet-b stack" id="mcIdeas">${g.days && g.days.length > 1 ? `<button class="btn sm ghost" data-act="mcWeekAll" style="align-self:flex-start">Keep all ${g.ideas.length}</button>` : ''}<p class="banner mk-ai">${ic('spark')}<span><b>${esc(CONTENT_WORDS.ai)}.</b> Keep the ones you want and make them yours.${g.dropped.length ? ` It left out ${g.dropped.length === 1 ? 'a sentence' : 'some sentences'} that read as a promise or a claim (“${esc(g.dropped[0])}”).` : ''}</span></p>${g.ideas
       .map(
         (x, i) =>
-          `<div class="card stack mc-idea" data-i="${i}"><div class="between"><b>${esc(x.title)}</b><span class="tiny muted">${esc(contentPf(x.platform))}</span></div>${x.hook ? `<p class="small"><b>${esc(x.hook)}</b></p>` : ''}<p class="small" style="white-space:pre-wrap">${esc(x.caption)}</p>${x.kept ? `<p class="tiny mk-ok">${ic('check')} In your plan as an Idea.</p>` : `<button class="btn sm ghost" data-act="mcIdeaKeep" data-i="${i}" style="align-self:flex-start">Keep as an idea</button>`}</div>`,
+          `<div class="card stack mc-idea" data-i="${i}"><div class="between"><b>${esc(x.title)}</b><span class="tiny muted">${esc([g.days && g.days[i] ? mcDay(g.days[i]) : '', contentPf(x.platform)].filter(Boolean).join(' · '))}</span></div>${x.hook ? `<p class="small"><b>${esc(x.hook)}</b></p>` : ''}<p class="small" style="white-space:pre-wrap">${esc(x.caption)}</p>${x.kept ? `<p class="tiny mk-ok">${ic('check')} In your plan as an Idea.</p>` : `<button class="btn sm ghost" data-act="mcIdeaKeep" data-i="${i}" style="align-self:flex-start">Keep as an idea</button>`}</div>`,
       )
       .join('')}</div>`,
   );
@@ -217,6 +217,8 @@ A.mcIdeaKeep = ({ i }) => {
   const x = MC.ideas && MC.ideas.ideas[+i],
     p = x && contentFromIdea(x);
   if (!p) return;
+  // a week planned: each idea goes on its own day
+  if (MC.ideas.days && MC.ideas.days[+i]) p.d = MC.ideas.days[+i];
   if (mcList().length >= CONTENT_KEEP) return toast(CONTENT_WORDS.full);
   mcSave([p, ...mcList()]);
   x.kept = 1;
@@ -224,4 +226,76 @@ A.mcIdeaKeep = ({ i }) => {
   const b = document.querySelector(`#mcIdeas .mc-idea[data-i="${+i}"] [data-act="mcIdeaKeep"]`);
   if (b) b.outerHTML = `<p class="tiny mk-ok">${ic('check')} In your plan as an Idea.</p>`;
   render();
+};
+
+/* ---------- Plan my week: five ideas from what happened this week, counted here; only counts go to Ember AI ---------- */
+function mcWeekFacts() {
+  const since = Date.now() - 7 * 864e5,
+    sinceD = dkey(new Date(since));
+  const real = (typeof clientList === 'function' ? clientList() : []).filter(
+    c => c && c.kind !== 'sample' && c.kind !== 'me' && !c.self && !coArchived(c),
+  );
+  let ck = 0,
+    pb = 0,
+    fresh = 0;
+  for (const c of real) {
+    ck += ckList(c).filter(k => k && k.created_at && Date.parse(k.created_at) >= since).length;
+    if (c.st && c.st.prD && c.st.prD >= sinceD) pb++;
+    const l = typeof lifeFor === 'function' ? lifeFor(c) : null;
+    if (l && l.k === 'joining') fresh++;
+  }
+  const recipes = ((typeof LIB !== 'undefined' && LIB.items) || [])
+    .filter(x => x.kind === 'recipe')
+    .slice(0, 3)
+    .map(x => x.title);
+  const free = ((typeof WPD !== 'undefined' && WPD.items && WPD.items.magnets) || [])
+    .filter(m => m.live)
+    .map(m => m.title);
+  return { ck, pb, fresh, clients: real.length, recipes, free };
+}
+A.mcWeek = async (d, el) => {
+  if (MC.busy) return;
+  if (mcList().length + 5 > CONTENT_KEEP) return toast(CONTENT_WORDS.full);
+  MC.busy = true;
+  el.disabled = true;
+  el.textContent = 'Planning…';
+  let got = null,
+    err = null;
+  try {
+    if (typeof memLoad === 'function') await memLoad().catch(() => {});
+    got = contentDraftCheck(
+      await AI.sample.json(
+        [
+          'content_draft',
+          { ask: weekAsk(mcWeekFacts()), page: mkPageWords(), avoid: mcAvoid(), n: '5', tone: coTone() || '' },
+        ],
+        { cache: false },
+      ),
+    );
+  } catch (e) {
+    err = e;
+  }
+  MC.busy = false;
+  el.disabled = false;
+  el.innerHTML = `${ic('cal')} Plan my week`;
+  if (err) return toast(aiError(err));
+  if (!got || !got.ideas.length) return toast('Nothing usable came back. Try again.');
+  got.days = weekDays(mcToday(), got.ideas.length);
+  MC.ideas = got;
+  mcIdeasSheet();
+};
+A.mcWeekAll = () => {
+  (MC.ideas ? MC.ideas.ideas : []).forEach((x, i) => {
+    if (!x.kept) A.mcIdeaKeep({ i });
+  });
+};
+/* a piece becomes a campaign email in one press: the words go into a new campaign, which is still checked and tested */
+A.mcEmail = async () => {
+  const p = mcPut();
+  if (!p) return;
+  const e = pieceEmail(p);
+  closeAll();
+  MC.ed = null;
+  A.mkV({ v: 'mail' });
+  await mkCreate({ name: e.name, subject: e.subject, preview: e.preview, blocks: e.blocks });
 };

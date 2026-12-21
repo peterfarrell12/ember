@@ -5,6 +5,9 @@
 // the email area holds. The screens are 08vn-sets.js.
 // Every sentence here, and every starter, is a draft for the owner and Cillian to check.
 
+import { setDraftCheck } from '../../../supabase/functions/_shared/set-draft.js';
+export { setDraftCheck };
+
 export const SET_MAX = 5;
 /** the three sets, in the order they are shown: [key, name, what starts it, who it reaches] */
 export const SETS = /** @type {const} */ ([
@@ -228,5 +231,19 @@ export function setPromptLeft(c) {
   return (
     re.test(`${(c && c.subject) || ''} ${(c && c.preview) || ''}`) ||
     ((c && c.blocks) || []).some(b => re.test(String((b && b.x) || '')))
+  );
+}
+
+/** What Ember AI is told a set is for. @param {string} k */
+export function setDraftAbout(k) {
+  if (k === 'download') return "after someone takes a free download from the coach's page";
+  if (k === 'enquiry') return "after someone asks about coaching through the coach's page";
+  return 'for someone who said "not now" to coaching and asked to hear again later';
+}
+/** the day each email of a set goes, counted from the day someone starts. @param {Array<{ gap?: number }>} emails */
+export function setDays(emails) {
+  let d = 0;
+  return (emails || []).map(
+    (e, i) => (d += i ? Math.max(1, Math.round(+e.gap || 0)) : Math.max(0, Math.round(+e.gap || 0))),
   );
 }

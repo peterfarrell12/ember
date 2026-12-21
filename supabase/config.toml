@@ -493,3 +493,7 @@ verify_jwt = false
 # the function checks each for itself (a signature, a key, the cron secret, or the coach's token)
 [functions.mail]
 verify_jwt = false
+
+# Ember Call: a lead joins a Sales call with no account; the database decides who is in a call
+[functions.call]
+verify_jwt = false

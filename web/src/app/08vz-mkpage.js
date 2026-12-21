@@ -497,6 +497,9 @@ function mkpCapture() {
     mags: typeof WPD !== 'undefined' && WPD.items ? (WPD.items.magnets || []).length : 0,
     refer: !!FEATURES.referLink,
     email: !!(MH.live && MH.live.email === 'live'),
+    quizzes: typeof WPD !== 'undefined' && WPD.items ? (WPD.items.forms || []).filter(f => f.quiz && f.live).length : 0,
+    hooks: mhkCount(),
+    hooksWait: mhkWaiting(),
   });
   const cards = ways
     .map(
@@ -518,14 +521,19 @@ function mkpWayAct(w) {
     return b('mkpGo', w.st.on ? 'Calls in Sales' : 'Set it up', `data-to="${w.st.on ? 'calls' : 'build'}"`);
   if (w.k === 'freebie')
     return CG.page && CG.page.slug
-      ? w.st.on
-        ? b('mkV', 'Your downloads', 'data-v="page"')
-        : b('wpMagOpen', 'Add a download')
+      ? `<div class="row" style="gap:var(--s2);flex-wrap:wrap">${b('mfOpen', 'Make one from your Library')}${
+          w.st.on ? b('mkV', 'Your downloads', 'data-v="page"') : b('wpMagOpen', 'Upload a PDF')
+        }</div>`
       : '';
   if (w.k === 'links')
     return mkpLiveOk()
       ? b('mkpShare', 'Share a link')
       : `<p class="tiny muted">Your links appear once your page is live.</p>`;
+  if (w.k === 'quiz')
+    return CG.page && CG.page.slug
+      ? b('wpFormOpen', w.st.on ? 'Make another' : 'Start from “What should I focus on?”', 'data-starter="1"')
+      : b('mkpBuild', 'Build your page first');
+  if (w.k === 'apps') return b('mhkOpen', w.st.on ? 'Your addresses' : 'Make an address');
   if (w.k === 'hand') return b('mkpGo', 'Add someone in Sales', 'data-to="sales"');
   return '';
 }

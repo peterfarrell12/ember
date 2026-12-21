@@ -338,6 +338,8 @@ try {
       .select()
       .single()
   ).data;
+  // card payments from clients start on 'testers' (client_pay): the coach is one, as the owner adds them in SQL
+  assert.equal((await admin.from("ember_pay_testers").insert({ user_id: coach.id, note: "e2e" })).error, null);
   let subUrl = "";
 
   await step("a coach sets up to be paid: Stripe's own form, an account of their own, and Ember taking no cut", async () => {

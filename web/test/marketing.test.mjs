@@ -640,14 +640,15 @@ test('every way in: a count only where Ember counts it exactly, and a way not bu
   const w = mktWays({ live: { form: 'waiting', booking: 'none' }, rows: RES.rows, links: 2, mags: 0 });
   assert.deepEqual(
     w.map(x => x.k),
-    ['form', 'booking', 'freebie', 'links', 'hand'],
+    ['form', 'booking', 'freebie', 'links', 'quiz', 'apps', 'hand'],
   );
   assert.equal(w.find(x => x.k === 'form').n, null);
   assert.equal(w.find(x => x.k === 'form').st.w, 'On, not open yet');
   assert.equal(w.find(x => x.k === 'booking').st.on, false);
   assert.equal(w.find(x => x.k === 'hand').n, 2);
   assert.ok(mktWays({ refer: true }).some(x => x.k === 'refer'));
-  assert.ok(!w.some(x => /quiz|keyword/i.test(x.t)));
+  // Instagram's keyword reply waits on Meta's review, so it is not listed
+  assert.ok(!w.some(x => /keyword|instagram/i.test(x.t)));
 });
 
 test('an outside booking page: its name and length, and nothing it does not say', () => {

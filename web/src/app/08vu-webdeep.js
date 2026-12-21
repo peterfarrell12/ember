@@ -243,12 +243,12 @@ function wpItemsCard() {
       kind === 'magnet'
         ? `${x.sent || 0} asked · ${x.dl || 0} downloaded`
         : `${x.sent || 0} sent${x.cap ? ' of ' + x.cap : ''}${x.closes ? ' · closes ' + esc(x.closes) : ''}`;
-    return `<div class="wp-i"><div class="wp-r-w"><b class="small ell">${esc(x.title)}</b><span class="tiny muted">${kind === 'magnet' ? 'Free download' : 'Form'} · /${esc(x.code)} · ${figs}</span></div><span class="pill wp-rs wp-is-${st.k}">${esc(st.w)}</span><span class="wp-l-a">${x.live ? `<button class="icon-btn" data-act="wpItemCopy" data-code="${esc(x.code)}" aria-label="Copy the link to ${esc(x.title)}">${ic('copy')}</button>` : ''}<button class="icon-btn" data-act="${kind === 'magnet' ? 'wpMagOpen' : 'wpFormOpen'}" data-id="${x.id}" aria-label="Change ${esc(x.title)}">${ic('edit')}</button></span></div>`;
+    return `<div class="wp-i"><div class="wp-r-w"><b class="small ell">${esc(x.title)}</b><span class="tiny muted">${kind === 'magnet' ? 'Free download' : x.quiz ? 'Quiz' : 'Form'} · /${esc(x.code)} · ${figs}</span></div><span class="pill wp-rs wp-is-${st.k}">${esc(st.w)}</span><span class="wp-l-a">${x.live ? `<button class="icon-btn" data-act="wpItemCopy" data-code="${esc(x.code)}" aria-label="Copy the link to ${esc(x.title)}">${ic('copy')}</button>` : ''}<button class="icon-btn" data-act="${kind === 'magnet' ? 'wpMagOpen' : 'wpFormOpen'}" data-id="${x.id}" aria-label="Change ${esc(x.title)}">${ic('edit')}</button></span></div>`;
   };
   const mags = (it && it.magnets) || [],
     forms = (it && it.forms) || [];
   return `<section class="card stack wp-items" id="wpItems">
-    <div class="between" style="flex-wrap:wrap;gap:var(--s2)"><h2>Downloads and forms</h2><span class="row" style="gap:var(--s2);flex-wrap:wrap">${mags.length < 10 ? `<button class="btn sm ghost" data-act="wpMagOpen">${ic('plus')} Free download</button>` : ''}${forms.length < 10 ? `<button class="btn sm ghost" data-act="wpFormOpen">${ic('plus')} Form</button>` : ''}</span></div>
+    <div class="between" style="flex-wrap:wrap;gap:var(--s2)"><h2>Downloads and forms</h2><span class="row" style="gap:var(--s2);flex-wrap:wrap">${mags.length < 10 ? `<button class="btn sm ghost" data-act="wpMagOpen">${ic('plus')} Free download</button>` : ''}${forms.length < 10 ? `<button class="btn sm ghost" data-act="wpFormOpen">${ic('plus')} Form</button><button class="btn sm ghost" data-act="wpFormOpen" data-starter="1">${ic('plus')} Quiz</button>` : ''}</span></div>
     <p class="tiny muted">A free guide people get by leaving their name and email, or a short form of its own, each at its own address and listed at the foot of your page. Every one sent makes a lead in Sales.</p>
     ${it === null ? `<p class="tiny muted">Reading…</p>` : mags.length + forms.length ? mags.map(x => row(x, 'magnet')).join('') + forms.map(x => row(x, 'form')).join('') : ''}
   </section>`;
@@ -363,15 +363,36 @@ A.wpMagDrop = async () => {
   }
 };
 
-/* a form of its own: up to five questions, never about health */
-let WPF = { id: '', code: '', qs: [] };
+/* a form of its own: up to five questions, never about health. A quiz is the same form with results
+   (capture.js): each choice of a one-choice question points at a result, and the visitor is shown the one their
+   answers chose most */
+let WPF = { id: '', code: '', qs: [], quiz: null };
+/* the choices of one question as typed, each with the result it points at */
+function wpQrHtml(q) {
+  if (!WPF.quiz) return '';
+  const opts = (q.opts || []).map(o => String(o || '').trim()).filter(Boolean);
+  if (!opts.length) return `<div class="wp-qr"></div>`;
+  const res = WPF.quiz.results || [];
+  const was = new Map((q.optsWas || q.opts || []).map((o, i) => [String(o || '').trim(), (q.r || [])[i]]));
+  return `<div class="wp-qr stack" style="gap:var(--s1)"><span class="tiny muted">Each choice points to a result</span>${opts
+    .map((o, i) => {
+      const v = was.has(o) ? was.get(o) : -1;
+      return `<label class="row wp-qr-r" style="gap:var(--s2)"><span class="small ell" style="flex:1">${esc(o)}</span><select class="inp" data-qr="${esc(o)}" aria-label="Which result ${esc(o)} points to" style="width:auto;max-width:55%"><option value="-1"${v >= 0 ? '' : ' selected'}>Choose a result</option>${res
+        .map(
+          (r, k) =>
+            `<option value="${k}"${v === k ? ' selected' : ''}>${esc(`Result ${k + 1}${r.t ? ': ' + r.t : ''}`)}</option>`,
+        )
+        .join('')}</select></label>`;
+    })
+    .join('')}</div>`;
+}
 function wpQsHtml() {
   const rows = WPF.qs
     .map(
       (q, i) => `<div class="wp-q card stack" data-i="${i}">
       <div class="row" style="gap:var(--s2)"><input class="inp" data-qf="q" maxlength="120" value="${esc(q.q)}" placeholder="What would you most like help with?" aria-label="Question ${i + 1}"><button class="icon-btn" data-act="wpQDrop" data-i="${i}" aria-label="Remove question ${i + 1}">${ic('trash')}</button></div>
       <select class="inp" data-qf="k" data-on="wpQKind" aria-label="How question ${i + 1} is answered">${ITEM_Q_KINDS.map(([k, w]) => `<option value="${k}"${q.k === k ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>
-      ${q.k === 'one' ? `<textarea class="inp" data-qf="opts" rows="3" placeholder="Lose weight&#10;Get stronger&#10;Feel better" aria-label="The choices for question ${i + 1}">${esc((q.opts || []).join('\n'))}</textarea><small class="muted">A choice a line, two to six.</small>` : ''}
+      ${q.k === 'one' ? `<textarea class="inp" data-qf="opts" data-on="wpQOpts" rows="3" placeholder="Lose weight&#10;Get stronger&#10;Feel better" aria-label="The choices for question ${i + 1}">${esc((q.opts || []).join('\n'))}</textarea><small class="muted">A choice a line, two to six.</small>${wpQrHtml(q)}` : ''}
     </div>`,
     )
     .join('');
@@ -385,40 +406,127 @@ function wpQsRead() {
       const f = el.querySelector(`[data-qf="${k}"]`);
       return f ? /** @type {HTMLInputElement} */ (f).value : '';
     };
-    return { q: v('q'), k: v('k') || 'text', opts: v('opts').split('\n') };
+    const out = { q: v('q'), k: v('k') || 'text', opts: v('opts').split('\n') };
+    const sel = [...el.querySelectorAll('[data-qr]')];
+    if (sel.length) {
+      const by = new Map(sel.map(x => [x.getAttribute('data-qr'), Number(/** @type {HTMLSelectElement} */ (x).value)]));
+      out.r = out.opts.map(o => (by.has(String(o).trim()) ? by.get(String(o).trim()) : -1));
+    }
+    return out;
   });
 }
 const wpQsRedraw = () => {
   const box = $('#wfQs');
   if (box) box.outerHTML = wpQsHtml();
 };
-A.wpQAdd = () => {
+/* the choices changed: only the pointers under them are drawn again, so typing is not interrupted */
+I.wpQOpts = el => {
+  if (!WPF.quiz) return;
+  const card = el.closest('.wp-q'),
+    qr = card && card.querySelector('.wp-qr');
+  if (!qr) return;
+  const i = Number(card.getAttribute('data-i'));
+  const now = wpQsRead()[i] || { opts: [] };
+  qr.outerHTML = wpQrHtml(now);
+};
+/* the results of a quiz: two to four, each a title and a few words */
+function wpQzHtml() {
+  if (!WPF.quiz)
+    return `<div class="f" id="wfRes"><span>A quiz</span><p class="tiny muted">Give it two to four results and point each choice at one, and people see the result their answers chose most as soon as they send it.</p><button class="btn sm ghost" data-act="wpQuizOn" style="align-self:flex-start">${ic('plus')} Make it a quiz</button></div>`;
+  const res = WPF.quiz.results;
+  return `<div class="f" id="wfRes"><span>Results</span><p class="tiny muted">Shown straight away: the one most of their choices point to, the first of any tied. They get no score. Keep away from promises of a result and from anything about health.</p>${res
+    .map(
+      (r, k) =>
+        `<div class="card stack wp-res" data-k="${k}"><div class="row" style="gap:var(--s2)"><input class="inp" data-rf="t" maxlength="60" value="${esc(r.t)}" placeholder="Start with your food" aria-label="Result ${k + 1}"><button class="icon-btn" data-act="wpQzDrop" data-k="${k}" aria-label="Remove result ${k + 1}"${res.length <= 2 ? ' disabled' : ''}>${ic('trash')}</button></div><textarea class="inp" data-rf="x" rows="2" maxlength="400" placeholder="A few words on what this means for them" aria-label="What result ${k + 1} says">${esc(r.x)}</textarea></div>`,
+    )
+    .join(
+      '',
+    )}<div class="row" style="gap:var(--s2);flex-wrap:wrap">${res.length < QUIZ_MAX ? `<button class="btn sm ghost" data-act="wpQzAdd">${ic('plus')} Add a result</button>` : ''}<button class="btn sm ghost" data-act="wpQuizOff">Not a quiz</button></div></div>`;
+}
+function wpQzRead() {
+  const box = $('#wfRes');
+  if (!box || !WPF.quiz) return WPF.quiz;
+  return {
+    results: [...box.querySelectorAll('.wp-res')].map(el => ({
+      t: /** @type {HTMLInputElement} */ (el.querySelector('[data-rf="t"]')).value,
+      x: /** @type {HTMLTextAreaElement} */ (el.querySelector('[data-rf="x"]')).value,
+    })),
+  };
+}
+const wpQuizRedraw = () => {
   WPF.qs = wpQsRead();
+  if (WPF.quiz) WPF.quiz = wpQzRead();
+};
+const wpQuizDraw = () => {
+  const r = $('#wfRes');
+  if (r) r.outerHTML = wpQzHtml();
+  wpQsRedraw();
+};
+A.wpQuizOn = () => {
+  wpQuizRedraw();
+  WPF.quiz = {
+    results: [
+      { t: '', x: '' },
+      { t: '', x: '' },
+    ],
+  };
+  wpQuizDraw();
+};
+A.wpQuizOff = () => {
+  wpQuizRedraw();
+  WPF.quiz = null;
+  WPF.qs = WPF.qs.map(q => ({ ...q, r: undefined }));
+  wpQuizDraw();
+};
+A.wpQzAdd = () => {
+  wpQuizRedraw();
+  if (WPF.quiz && WPF.quiz.results.length < QUIZ_MAX) WPF.quiz.results.push({ t: '', x: '' });
+  wpQuizDraw();
+};
+A.wpQzDrop = d => {
+  wpQuizRedraw();
+  if (!WPF.quiz || WPF.quiz.results.length <= QUIZ_MIN) return;
+  const k = Number(d.k);
+  WPF.quiz.results.splice(k, 1);
+  // a choice that pointed at the removed result points nowhere; later ones move up one
+  WPF.qs = WPF.qs.map(q => (Array.isArray(q.r) ? { ...q, r: q.r.map(v => (v === k ? -1 : v > k ? v - 1 : v)) } : q));
+  wpQuizDraw();
+};
+A.wpQAdd = () => {
+  wpQuizRedraw();
   if (WPF.qs.length >= 5) return;
   WPF.qs.push({ q: '', k: 'text', opts: [] });
   wpQsRedraw();
 };
 A.wpQDrop = d => {
-  WPF.qs = wpQsRead();
+  wpQuizRedraw();
   WPF.qs.splice(Number(d.i), 1);
   wpQsRedraw();
 };
 I.wpQKind = () => {
-  WPF.qs = wpQsRead();
+  wpQuizRedraw();
   wpQsRedraw();
 };
 A.wpFormOpen = d => {
-  const f = d && d.id ? ((WPD.items && WPD.items.forms) || []).find(x => x.id === d.id) : null;
+  // a quiz from Ember's starter opens unsaved, with every word the coach's to change
+  const starter = d && d.starter ? JSON.parse(JSON.stringify(QUIZ_STARTER)) : null;
+  const f = starter
+    ? { ...starter, id: '', code: wpTaken('').includes(starter.code) ? '' : starter.code, live: false }
+    : d && d.id
+      ? ((WPD.items && WPD.items.forms) || []).find(x => x.id === d.id)
+      : null;
   WPF = {
     id: f ? f.id : '',
-    code: f ? f.code : '',
+    code: f && !starter ? f.code : '',
     qs: f ? (f.qs || []).map(q => ({ ...q, opts: q.opts || [] })) : [],
+    quiz: f && f.quiz ? JSON.parse(JSON.stringify(f.quiz)) : null,
   };
   openSheet(
-    `${sh(f ? 'Your form' : 'A form of its own')}<div class="sheet-b stack">
+    `${sh(starter ? 'A quiz' : f ? (f.quiz ? 'Your quiz' : 'Your form') : 'A form of its own')}<div class="sheet-b stack">
     <label class="f">Title<input class="inp" id="wfT" maxlength="80" value="${esc(f ? f.title : '')}" placeholder="January group: register your interest"></label>
     <label class="f">A line about it<textarea class="inp" id="wfL" rows="2" maxlength="200" placeholder="Eight weeks from 11 January. Twelve places.">${esc(f ? f.line : '')}</textarea></label>
     <div class="f"><span>Questions</span><p class="tiny muted">Everyone gives their name and email first. Up to five questions of your own after that. A form here never asks about health: once someone is your client, your consultation form does that.</p>${wpQsHtml()}</div>
+    ${wpQzHtml()}
     ${wpCodeField('wfC', f ? f.code : '')}
     <label class="f">After they send it<input class="inp" id="wfX" maxlength="200" value="${esc(f ? f.thanks : '')}" placeholder="Thanks, I will be in touch this week."></label>
     <div class="row wrap" style="gap:var(--s3)"><label class="f" style="flex:1 1 140px">Closes after<input class="inp" type="date" id="wfD" value="${esc(f && f.closes ? f.closes : '')}"></label><label class="f" style="flex:1 1 140px">At most<input class="inp" type="number" id="wfN" min="1" max="10000" inputmode="numeric" value="${f && f.cap ? f.cap : ''}" placeholder="No limit"></label></div>
@@ -431,10 +539,18 @@ A.wpFormSave = async () => {
   const title = wpVal('#wfT');
   if (!title) return toast('Give the form a title.');
   const typed = wpQsRead().filter(q => String(q.q || '').trim());
-  if (typed.some(q => HEALTH_RE.test(q.q + ' ' + (q.opts || []).join(' '))))
+  const resTyped = WPF.quiz ? wpQzRead() : null;
+  const resWords = resTyped ? resTyped.results.map(r => r.t + ' ' + r.x).join(' ') : '';
+  if (typed.some(q => HEALTH_RE.test(q.q + ' ' + (q.opts || []).join(' '))) || HEALTH_RE.test(resWords))
     return toast('A form here cannot ask about health. Your consultation form does that once they are a client.');
-  const qs = cleanQs(typed);
-  if (qs.length < typed.length) return toast('A question with one choice needs two to six choices.');
+  const plain = cleanQs(typed);
+  if (plain.length < typed.length) return toast('A question with one choice needs two to six choices.');
+  const quiz = resTyped ? quizResultsClean(resTyped) : null;
+  const qs = resTyped ? quizQs(typed, plain, quiz ? quiz.results.length : 0) : plain;
+  if (resTyped) {
+    const why = quizWhy(qs, quiz, resTyped.results);
+    if (why) return toast(why);
+  }
   const code = wpCodeOf('#wfC', title, WPF.code, WPF.id);
   if (!code) return toast('An address is 2 to 40 letters, numbers or dashes, and not one you have used.');
   const cap = Math.round(Number(wpVal('#wfN'))) || null;
@@ -453,6 +569,7 @@ A.wpFormSave = async () => {
       closes: wpVal('#wfD') || null,
       cap: cap && cap > 0 ? Math.min(cap, 10000) : null,
       live: wpOn('#wfLive'),
+      quiz,
     });
     closeSheet();
     await wpDeepLoad(true);
