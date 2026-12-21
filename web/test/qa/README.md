@@ -1,8 +1,31 @@
-# QA
+# QA: Hawkeye's checks
 
-The QA agent's checks. The agent itself is `.claude/agents/qa.md`: ask Claude Code to "run QA on this branch"
-after a feature, or "run full QA on the coach side". It runs these scripts, looks at every picture, and writes a
-prioritised report with screenshots (`qa-out/report.html`).
+The testing agent is Hawkeye, `.claude/agents/hawkeye.md` (the older `qa` agent points to it): ask Claude Code to
+"run Hawkeye on Sales", "run QA on this branch" after a feature, or "run full QA on the coach side". It runs these
+scripts, tries each feature, looks at every picture, and writes a report with a verdict for every feature and
+screenshots (`qa-out/report.html`).
+
+## A whole module, in depth
+
+```bash
+npm run hawkeye -- --module sales             # wiring, depth, its tests, the live pass, its screens, the report
+npm run hawkeye -- --module sales --no-live   # without the local Supabase passes
+npm run hawkeye -- --module sales --only wiring,depth
+```
+
+| File                      | What it is                                                                                                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/<name>.mjs`      | What an area is: its database functions and files, its seams (which other files must read it), every feature of its approved plan with the evidence for it, its tests and screens. Add a line for a new feature. |
+| `modules/<name>.live.mjs` | The area's live pass on a LOCAL Supabase: a seeded account, each figure read everywhere it is shown, what is typed read back after a reload.                                                                     |
+| `hawkeye.mjs`             | Runs all of it for one module.                                                                                                                                                                                   |
+| `wiring.mjs`              | Read from the code: database functions nothing calls (or only a test), calls with no function, seams not joined, buttons with no action, ids written twice.                                                      |
+| `depth.mjs`               | Each feature of the plan against the code and the tests.                                                                                                                                                         |
+| `probe.mjs`               | The tools a live pass uses: `asUser` (the app's functions as the signed-in person), `ledger` (one number, many places), `roundTrip` (saved and read back), `twins` (the same id twice on the screen).            |
+
+The rule behind them: a test passing is not a verdict. Seed numbers that cannot agree by accident, follow each
+to every place that shows it, and never trust the word Saved without a reload.
+
+## A branch, or every screen
 
 ```bash
 npm run qa              # what this branch changed against Cabbage, at 390 and 1440, light and dark
