@@ -2,6 +2,7 @@
 //   npm run hawkeye -- --module sales            everything below, on this branch
 //   npm run hawkeye -- --module sales --no-live  without the local Supabase passes
 //   npm run hawkeye -- --module sales --only wiring,depth
+//   npm run hawkeye -- --seams                   the joins between areas, flow by flow of the integration map
 // In order (each writes its own file in the run's folder, and report.mjs draws whichever exist):
 //   wiring   is it joined up: database functions reached, calls with a function behind them, the seams with
 //            other areas, buttons with actions, ids written twice                              wiring.json
@@ -25,6 +26,23 @@ const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;
 };
+/* --seams: not one module but the joins between them, followed on one seeded world (modules/seams.live.mjs).
+   The checklist is the integration map; every check names the flow it proves. Rerun after every merge. */
+if (has('seams')) {
+  const out = path.resolve(arg('out', path.join(WEB, 'qa-out')));
+  const r = spawnSync(
+    'node',
+    [
+      path.join(WEB, 'test/qa/modules/seams.live.mjs'),
+      '--out',
+      out,
+      ...(has('no-build') ? ['--no-build'] : []),
+      ...(has('no-screens') ? ['--no-screens'] : []),
+    ],
+    { cwd: WEB, stdio: 'inherit' },
+  );
+  process.exit(r.status || 0);
+}
 const name = arg('module', '');
 if (!name || !fs.existsSync(path.join(WEB, 'test/qa/modules', name + '.mjs'))) {
   const all = fs

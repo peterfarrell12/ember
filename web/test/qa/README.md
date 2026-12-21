@@ -10,6 +10,7 @@ screenshots (`qa-out/report.html`).
 ```bash
 npm run hawkeye -- --module sales             # wiring, depth, its tests, the live pass, its screens, the report
 npm run hawkeye -- --module sales --no-live   # without the local Supabase passes
+npm run hawkeye -- --seams                    # the joins between areas, flow by flow of the integration map (modules/seams.live.mjs)
 npm run hawkeye -- --module sales --only wiring,depth
 ```
 
