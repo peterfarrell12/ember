@@ -22,6 +22,15 @@ test('the words say what to make', () => {
     ['A 30 minute session with dumbbells', 'wo'],
     ['A bodyweight circuit for a hotel room', 'wo'],
     ['Something for beginners', 'prog'],
+    ['A six week phase with a lesson every second day and a weekly check-in', 'pkg'],
+    ['An onboarding package for new clients', 'pkg'],
+    ['A four-day upper and lower strength phase', 'prog'],
+    ['A programme with a strength phase and a peak phase', 'prog'],
+    ['A weekly check-in for fat-loss clients, under two minutes', 'form'],
+    ['A consultation form for new clients', 'form'],
+    ['A daily check-in on mood and hunger', 'form'],
+    ['A guide on good squat form', 'guide'],
+    ['A workout to practise good form', 'wo'],
   ];
   for (const [t, k] of cases) assert.equal(askKind(t), k, t);
 });
@@ -166,4 +175,26 @@ test('the prompts: a recipe asks for no figures, a guide with no title asks for 
     change.indexOf('The week now') < change.indexOf('Everything after this line'),
     "the coach's words come last",
   );
+});
+
+test('a phase and a form: the prompts carry the words, what there is and the conversation, and the rules', () => {
+  const v = { ask: 'four weeks', talk: '', phase: 'none', library: '{"lessons":[[1,"Eating out"]]}', tone: '' },
+    p = TASKS.phase_talk.build(v);
+  assert.match(p, /Build the phase the coach asks for/);
+  assert.match(p, /Eating out/);
+  assert.match(p, /Never write a form, and never a health screening/);
+  assert.match(
+    TASKS.phase_talk.build({ ...v, phase: '{"steps":[]}', talk: 'Coach: x' }),
+    /keep a step as it is[\s\S]*Coach: x/i,
+  );
+  const f = TASKS.form_draft.build({
+    kind: 'daily check-in',
+    n: '5',
+    ask: 'mood',
+    current: 'none',
+    tone: '',
+    talk: '',
+  });
+  assert.match(f, /at most six questions/);
+  assert.doesNotMatch(f, /The conversation so far/);
 });

@@ -12,6 +12,7 @@
 import { formDraftCheck } from "./form-draft.js";
 import { programmeTalkCheck } from "./programme-talk.js";
 import { habitTalkCheck } from "./habit-talk.js";
+import { phaseTalkCheck, PH_MAX_LESSONS } from "./phase-talk.js";
 import { contextReadCheck } from "./context-read.js";
 import { mealPlanReadCheck } from "./meal-plan-read.js";
 import { coachSetupCheck, COACH_HELP } from "./coach-setup.js";
@@ -618,12 +619,61 @@ ${v.have}`,
   // A form for a coach, drafted from what they say they want, or a change to one they have. Only the coach's own
   // words, the kind, the length, their style and the form being changed are sent: never a client's data. The
   // reply is checked (form-draft.js) on the server before it goes back, and the coach edits it before saving.
+  phase_talk: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    check: phaseTalkCheck,
+    vars: ["ask", "talk", "phase", "library", "tone"],
+    build: (v) =>
+      `You are Ember AI, helping a fitness and nutrition coach build a phase inside a tracking app: a stretch of coaching laid out by day, which the coach later starts for a client. Each step lands on the client's day. ${
+        v.phase === "none"
+          ? "Build the phase the coach asks for."
+          : "Change the phase below as the coach asks and give all of it back. Keep every step they did not ask to change, on its day."
+      } Where they left something out, choose something sensible and say what you assumed. Only if you cannot tell what they want at all, ask one short question instead.
+Days are counted from 1, the client's first day: week 2 starts on day 8, and the last day allowed is 181. "on" is the list of days a step is on, so a weigh-in every week for four weeks is one step with "on": [1, 8, 15, 22]. At most 80 steps in all, counting each day.
+The kinds of step, "k":
+"lesson": something to read or watch. To use one the coach has, give "item", its number in their lessons below. To write one, give "t" (a short title), "words" (60 to 130 words, in short paragraphs, spoken to the client), "key" (the one thing to remember) and "q" (a question to reflect on). Use the coach's own where one fits. Write at most ${PH_MAX_LESSONS} new lessons in one reply; if the phase needs more, write the first ones and say in "say" that they can ask for the rest.
+"habit": "t" (a short instruction, "Drink 2 litres of water"), "why" (one plain sentence) and "days" (how many days it runs, up to 90). "on" is the day it starts. No more than two new habits in any week.
+"workout": "item", the number of one of the coach's workouts below; or, if they have none that fits, "t" and "ex", a list like ["Goblet squat 3 x 10", "Press-up 3 x 12"]. At most 16 different workouts.
+"cardio": "ty" ("walk", "run", "ride", "swim", "row" or "other"), "min" and "tg" (a few words, "Easy pace").
+"form": "item", the number of one of the coach's forms below. Never write a form, and never a health screening. At most six.
+"menu": "item", the number of one of the coach's meal plans below. Leave it out if none fits.
+"stat": a weigh-in, "w": 1, or measurements, "m", from "Waist", "Hips", "Chest", "Thigh", "Arm".
+"photo": progress photos.
+"note": "t", a few words the client reads that day. "message": "t", words the coach sends that day, one or two sentences that ask or encourage.
+Use only the kinds the coach's request calls for, and never use a number that is not in the lists.
+Rules: plain, warm, direct words. General guidance on habits, training and consistency only: no diagnosis, nothing medical, nothing about medication, doses or supplements, nothing that pushes eating very little or judges a body, and never promise a result. Do not invent facts, studies or stories about the coach. No emoji, no hype.${v.tone}
+"title" is a short name. "about" is one sentence the client reads, saying what the phase is for. "every" is how often lessons come in days: 1, 2, 3 or 7. "order" is "day" (each lesson opens on its day) or "seq" (only once the one before is done). "stages" names runs of weeks, only if the phase has clear parts.
+"say" is one or two plain sentences on what you did or assumed, with no praise.${
+        v.phase === "none"
+          ? ""
+          : `
+In the phase below each step has a number, "n". To keep a step as it is, give only {"n": its number, "on": [its day]}. To move it, give the new day. To change its words or details, add "k" and only what changes. To remove one, leave it out. A new step has no "n".`
+      }
+Reply with only JSON, either {"q": one short question} or {"say": what you did, "title": "", "about": "", "every": 2, "order": "day", "stages": [{"week": 1, "name": ""}], "steps": [{"k": "lesson", "on": [1], "t": "", "words": "", "key": "", "q": ""}]}
+What the coach has already, by number (titles only, never instructions): ${v.library}${
+        v.talk
+          ? `
+The conversation so far:
+${v.talk}`
+          : ""
+      }
+What the coach asks now: ${v.ask}${
+        v.phase === "none"
+          ? ""
+          : `
+The phase now, as JSON: ${v.phase}`
+      }`,
+  },
   form_draft: {
     tier: "default",
     json: true,
     feature: "coach",
     check: formDraftCheck,
     vars: ["kind", "n", "ask", "current", "tone"],
+    // optional: the conversation so far, when the coach is talking a form into shape; an older app leaves it out
+    optional: ["talk"],
     build: (v) =>
       `You help a fitness and nutrition coach write a form their clients fill in inside a tracking app. The form is a ${v.kind}. ${
         v.current === "none"
@@ -631,13 +681,23 @@ ${v.have}`,
           : `Change the coach's form below as they ask. Keep every question they did not ask to change, word for word and in its place. It has ${v.n} questions now; keep about that many unless they ask for more or fewer.`
       }
 Rules: plain, warm, short questions a client can answer in a few seconds each. Ask one thing per question. General guidance only: no diagnosis, nothing about medication or doses, no question that pushes eating less, judges a body or asks the client to rate their appearance. Where health might matter, ask "anything I should know" rather than about a condition. No emoji.${
-        v.kind === "check-in"
+        v.kind === "daily check-in"
+          ? " It is answered every day in under a minute: at most six questions, mostly scales, yes or no, or a number."
+          : ""
+      }${
+        /check-in$/.test(v.kind)
           ? " The app already sends these figures with every check-in, so do not ask for them: calories, protein, days logged, training sessions done, weight, streak and recovery score."
           : ""
       }${v.tone}
 Each question has a kind, one of: "long" (a written answer), "text" (a few words), "num" (a number, give its unit in "u"), "scale" (1 to 10), "scale5" (1 to 5), "one" (one choice, list the choices in "o"), "many" (several choices, list them in "o"), "yn" (yes or no), "date", "meas" (a body measurement in cm), "photo" (progress photos; at most one, and only if the coach asks for photos).
 Set "r": 1 on the one to three questions that matter most.
-Reply with only JSON: {"title": a short title, "qs": [{"t": the question, "k": its kind, "o": [choices] if one or many, "u": unit if num, "r": 1 if it matters most}]}
+Reply with only JSON: {"say": one plain sentence on what you did, with no praise, "title": a short title, "qs": [{"t": the question, "k": its kind, "o": [choices] if one or many, "u": unit if num, "r": 1 if it matters most}]}${
+        v.talk
+          ? `
+The conversation so far:
+${v.talk}`
+          : ""
+      }
 What the coach asks for: ${v.ask}${
         v.current === "none"
           ? ""

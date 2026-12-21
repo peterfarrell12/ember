@@ -302,6 +302,48 @@ export default [
     },
   },
   {
+    id: 'lib-several',
+    name: 'two guides chosen together and assigned in one go: both reach the client, and choosing is over',
+    run: async ctx => {
+      const { a, b, assert, until, text, snap } = ctx;
+      const names = ['Packing for a trip', 'Sunday prep'];
+      await ctx.closeSheets(a);
+      await shelf(a, 'vault');
+      for (const n of names) {
+        await a.click('[data-act="libNew"]');
+        await a.click('.sheet [data-act="libNew"][data-kind="guide"]');
+        await a.fill('#liT', n);
+        await a.fill('#liB', 'Keep it simple.');
+        await a.click('[data-act="libAud"]');
+        await a.click('#audBody [data-act="audAll"][data-v=""]');
+        await a.click('[data-act="audDone"]');
+        await a.click('#liGo');
+        await a.waitForSelector(`#libList .lib-i:has-text("${n}")`, { timeout: 15000 });
+      }
+      assert.equal(await sendOf(ctx, (await itemOf(ctx, names[0])).id), undefined, 'nobody has it yet');
+      await a.click('[data-act="lbmStart"]');
+      for (const n of names) await a.click(`#libList .lib-i:has-text("${n}") [data-act="lbmPick"] >> nth=0`);
+      assert.match(await text(a, '#lbmBar'), /2 chosen/);
+      await a.click('#lbmGo');
+      await a.waitForSelector('#lbmWho');
+      await a.click(`#lbmWho [data-act="lbmOne"]:has-text("${ctx.who.client.name}")`);
+      await snap(a, 'coach.lib.several', { name: 'Several things assigned together: who they go to', area: 'Library' });
+      await a.click('#lbmSend');
+      await noSheet(a);
+      await until('both on the server for this client', async () => {
+        for (const n of names) if (!(await sendOf(ctx, (await itemOf(ctx, n)).id))) return false;
+        return true;
+      });
+      assert.equal(await a.locator('#lbmBar').count(), 0, 'choosing is over once they went');
+      await ctx.home(b);
+      await space(ctx, '#cgLib [data-act="libOpen"]');
+      const got = await text(b, '#cgLib');
+      for (const n of names) assert.match(got, new RegExp(n));
+      await ctx.closeSheets(b);
+      await a.click('nav.tabs [data-tab="clients"]');
+    },
+  },
+  {
     id: 'lib-plan',
     name: 'a meal plan: a week from the recipes with one swap, started this Monday; the client has today on Today, the page, the swap, a meal logged, the shopping list; the coach sees how it is followed',
     run: async ctx => {
@@ -573,7 +615,7 @@ export default [
       });
       await ctx.closeSheets(a);
       await shelf(a, 'pkgs');
-      await a.click('.pk-card:has-text("Ignite phase")');
+      await a.click('#pkgList [data-act="lbGo"]:has-text("Ignite phase")');
       await a.waitForSelector('.pk-refl', { timeout: 15000 });
       assert.match(await text(a, '.pk-view'), /Bee[\s\S]*What made you start\?[\s\S]*wedding in June/);
       await snap(a, 'coach.pkg.page', {

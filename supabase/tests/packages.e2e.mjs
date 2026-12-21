@@ -460,7 +460,7 @@ try {
       await closeSheets(a);
       await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="pkgs"]');
-      await a.click('.pk-card:has-text("Ignite phase")');
+      await a.click('#pkgList [data-act="lbGo"]:has-text("Ignite phase")');
       await a.waitForSelector(".pk-refl");
       assert.match(
         await text(a, ".pk-view"),

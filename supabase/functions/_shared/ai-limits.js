@@ -137,6 +137,7 @@ export const KIND_OF = {
   plan_draft: 'builder',
   recipe_draft: 'builder',
   habit_talk: 'builder',
+  phase_talk: 'builder',
   coach_setup: 'builder',
   read_programme: 'reader',
   read_rehab_plan: 'reader',

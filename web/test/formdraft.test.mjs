@@ -39,8 +39,8 @@ test('unknown kinds, empty choices, repeats and empty text are dropped; nothing 
   assert.equal(formDraftCheck(null), null);
 });
 
-test('long text is cut and a draft holds at most twenty questions', () => {
-  const qs = Array.from({ length: 30 }, (_, i) => ({ t: 'Question number ' + i + ' ' + 'x'.repeat(300), k: 'long' }));
+test('long text is cut and a draft holds at most as many questions as a form can have', () => {
+  const qs = Array.from({ length: 40 }, (_, i) => ({ t: 'Question number ' + i + ' ' + 'x'.repeat(300), k: 'long' }));
   const got = formDraftCheck({ title: 'T'.repeat(200), qs });
   assert.equal(got.qs.length, FORM_DRAFT_MAX);
   assert.ok(got.qs.every(q => q.t.length <= 160));

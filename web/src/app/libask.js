@@ -9,10 +9,28 @@ import { talkKind } from './progtalk.js';
 const low = s => String(s || '').toLowerCase();
 const MEAL_KEYS = ['b', 'l', 'd', 's'];
 
-/** Which kind of thing the words ask for: 'guide', 'habit', 'menu' (a meal plan), 'recipe', or the training
+/** Which kind of thing the words ask for: 'form', 'pkg' (a phase), 'guide', 'habit', 'menu' (a meal plan), 'recipe', or the training
  *  kinds talkKind gives ('wo', 'prog'). Words that name none of them are taken as a programme, as before. */
 export function askKind(text) {
   const t = low(text);
+  // a form and a phase are named by their own words, whatever else is in them ("a phase with a lesson every day")
+  if (
+    /\b(forms?|questionnaires?|check-?ins? (questions?|form)|(daily|weekly|monthly|self|new|short|quick|\d+ question) check-?ins?)\b/.test(
+      t,
+    ) &&
+    !/\b(phases?|packages?|good form|(squat|lifting|running|correct|proper) form|guides?)\b/.test(t)
+  )
+    return 'form';
+  if (
+    /\b(phases?|packages?)\b/.test(t) &&
+    !/\b(programmes?|programs?|workouts?|meal ?plans?|recipes?|guides?)\b/.test(
+      t.split(/\b(phases?|packages?)\b/)[0],
+    ) &&
+    // "a four-day strength phase" is training to be laid out, not coaching by day
+    (!/\b(strength|hypertrophy|upper|lower|push|pull|full body|barbells?|dumbbells?|full gym|sets?|reps?)\b/.test(t) ||
+      /\b(lessons?|habits?|check-?ins?|messages?|coaching|mindset|onboarding)\b/.test(t))
+  )
+    return 'pkg';
   if (/\b(guides?|handouts?|cheat ?sheets?|articles?|lessons?|explainers?|faqs?|leaflets?|info ?sheets?)\b/.test(t))
     return 'guide';
   if (/\bhabits?\b/.test(t)) return 'habit';

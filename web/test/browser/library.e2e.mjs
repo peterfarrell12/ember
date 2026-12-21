@@ -241,6 +241,54 @@ try {
     await pg.waitForSelector('.toast:has-text("Invite a client first")');
   });
 
+  await step('several are ticked across shelves and given together, with one first day', async () => {
+    await libTab(pg);
+    await pg.click('[data-act="lbmStart"]');
+    await pg.waitForSelector('#lbmBar');
+    assert.ok(await pg.locator('#lbmGo').isDisabled());
+    // while choosing, a press on a row ticks it and opens nothing
+    await pg.click('#lbAll tr:has-text("Gym bag checklist")');
+    assert.equal(await pg.getAttribute('.lbm-t[aria-label="Choose Gym bag checklist"]', 'aria-pressed'), 'true');
+    await shelf(pg, 'progs');
+    const first = (await pg.locator('#lbxRows tbody tr b').first().innerText()).trim();
+    await pg.click('#lbxRows tbody tr >> nth=0');
+    assert.match(await pg.innerText('#lbmBar'), /2 chosen/);
+    // a client follows one programme at a time
+    await pg.click('[data-act="lbKind"][data-k="starters"]');
+    await pg.click('#lbxRows tbody tr:has-text("Upper") >> nth=0');
+    await pg.waitForSelector('.toast:has-text("one programme at a time")');
+    assert.match(await pg.innerText('#lbmBar'), /2 chosen/);
+    await shot(pg, 'several-chosen');
+    await pg.click('#lbmGo');
+    await pg.waitForSelector('#lbmWhat');
+    const sheet = await pg.innerText('.sheet');
+    assert.match(sheet, /Assign 2 things/);
+    assert.ok(sheet.includes(first) && /Gym bag checklist/.test(sheet));
+    assert.match(sheet, /Gets 1 of the 2: the rest needs their own Ember account/);
+    assert.equal(await pg.locator('#lbmD').count(), 1, 'the programme starts on a day');
+    await pg.click('#lbmWho [data-act="lbmOne"] >> nth=0');
+    await pg.click('#lbmWho [data-act="lbmOne"] >> nth=1');
+    assert.equal((await pg.innerText('#lbmSend')).trim(), 'Assign to 2 clients');
+    await shot(pg, 'several-who', false);
+    await pg.click('#lbmSend');
+    await pg.waitForSelector('.toast:has-text("Assigned to 2 clients")');
+    assert.equal(await pg.locator('#lbmBar').count(), 0, 'choosing is over');
+    await shelf(pg, 'progs');
+    assert.match(await pg.innerText(`#lbxRows tr:has-text("${first}")`), /clients?/);
+  });
+
+  await step('Cancel puts the ticks away and a row opens again', async () => {
+    await shelf(pg, 'recipe');
+    await pg.click('[data-act="lbmStart"]');
+    await pg.click('#ktTable tbody tr >> nth=0');
+    await pg.click('[data-act="lbmStop"]');
+    assert.equal(await pg.locator('.lbm-t').count(), 0);
+    await pg.click('#ktTable tbody tr >> nth=0');
+    await pg.waitForSelector('#ktPg');
+    await pg.click('#ktBack');
+    await pg.waitForSelector('#ktTable');
+  });
+
   await step('Habits is a shelf that leads to its own page', async () => {
     await shelf(pg, 'habits');
     await pg.waitForSelector('.sb-i[data-tab="hbs"][aria-current="page"]');
@@ -265,6 +313,32 @@ try {
         assert.ok(await fits(ph), s);
         await shot(ph, `${w}-${scheme}-${s}`);
       }
+    });
+    await step(`at ${w} wide, ${scheme}: choosing several fits, on every shelf and in the sheet`, async () => {
+      if (w < 700) await libTab(ph);
+      await shelf(ph, 'recipe');
+      await ph.click('[data-act="lbmStart"]');
+      await ph.locator('#main .lbm-t').first().click();
+      for (const s of ['pkgs', 'vault', 'menu']) {
+        if (w < 700) {
+          await libTab(ph);
+          assert.match(await ph.innerText('#lbmBar'), /chosen/, 'still chosen on the way between shelves');
+        }
+        await shelf(ph, s);
+        await ph.locator('#main .lbm-t').first().click();
+        assert.ok(await fits(ph), s);
+        await shot(ph, `${w}-${scheme}-several-${s}`, false);
+      }
+      assert.match(await ph.innerText('#lbmBar'), /4 chosen/);
+      await ph.click('#lbmGo');
+      await ph.waitForSelector('#lbmWho');
+      assert.ok(await fits(ph), 'the sheet');
+      await ph.waitForTimeout(350);
+      await shot(ph, `${w}-${scheme}-several-who`, false);
+      assert.ok(await ph.locator('#lbmWho [data-act="lbmOne"]').first().isDisabled(), 'a sample has no account');
+      await ph.keyboard.press('Escape');
+      await ph.waitForTimeout(300);
+      await ph.click('[data-act="lbmStop"]');
     });
     if (w < 700)
       await step(`at ${w} wide: a shelf has a way back, the Library tab stays lit, and search is one box`, async () => {

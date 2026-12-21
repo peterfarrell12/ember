@@ -228,7 +228,11 @@ function lbRowItem(it) {
     kind: LBX_KIND[it.kind] || 'Item',
     shelf: pkg ? 'pkgs' : ['recipe', 'book', 'menu'].includes(it.kind) ? it.kind : 'vault',
     n: it.title,
-    s: pkg ? pkgSummary(b) : libSub(it),
+    s: pkg
+      ? [pkgSummary(b), b.about].filter(Boolean).join(' · ')
+      : libSub(it) + (it.kind === 'menu' && b.tg ? ' · built to ' + fmt(b.tg.k) + ' kcal' : ''),
+    pic: it.kind === 'recipe' ? it : null,
+    more: pkg ? pkgRowMore(it, reach) : it.kind === 'menu' ? mpRowMore(b) : it.kind === 'recipe' ? ktRowMore(it) : '',
     who: { n: reach.length, all: !pkg && !!it.to_all, auto: pkg && (CO.starter || {}).pkg === it.id },
     ed: Date.parse(it.updated_at || it.created_at || '') || 0,
     tags: b.tags || [],
@@ -321,41 +325,54 @@ const lbCanAssign = r => !!r.who || r.key[0] === 'f';
 /**
  * Rows as a table on a computer and as a list on a phone.
  * @param {any[]} rows
- * @param {{ kind?: boolean, who?: boolean, assign?: boolean, empty?: string, id?: string }} [o] kind: say what each
- *   row is under its name (off on a shelf, where they are all the same); who and assign: those columns
+ * @param {{ kind?: boolean, who?: boolean, assign?: boolean, empty?: string, id?: string, recent?: boolean,
+ *   pic?: boolean, head?: string, cols?: { h: string, v: (r: any) => string, num?: boolean, who?: boolean, tn?: boolean }[] }} [o] kind: say what each row is under
+ *   its name (off on a shelf, where they are all the same); who and assign: those columns; pic: a recipe's picture;
+ *   cols: a shelf's own columns in place of "What is in it" and "Changed" (recipes: the figures)
  */
 function lbRowsHtml(rows, o = {}) {
   const kind = o.kind !== false,
     who = o.who !== false,
-    assign = o.assign !== false && who,
-    id = o.id || 'lbxRows';
-  if (!rows.length) return `<p class="empty" id="${id}">${o.empty || 'Nothing matches that.'}</p>`;
-  const tag = r =>
-      `${kind ? `<span class="lbx-k">${r.kind}</span>` : ''}${r.ember ? '<span class="lbx-k em">From Ember</span>' : ''}`,
+    pick = lbmOn() && !o.recent,
+    assign = o.assign !== false && who && !pick,
+    id = o.id || 'lbxRows',
+    // several can be ticked and assigned together (08vs-several.js), wherever a row can be assigned
+    line = o.recent || o.assign === false ? '' : lbmLine(rows),
+    go = pick ? 'lbmPick' : 'lbGo';
+  if (!rows.length)
+    return `${lbmOn() ? line : ''}<p class="empty" id="${id}">${o.empty || 'Nothing matches that.'}</p>`;
+  const pic = r => (o.pic && r.pic ? ktThumb(r.pic) : ''),
+    tag = r =>
+      `${kind ? `<span class="lbx-k">${r.kind}</span>` : ''}${r.ember ? '<span class="lbx-k em">From Ember</span>' : ''}${r.more || ''}`,
     btn = r =>
       lbCanAssign(r)
         ? `<button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="${esc(r.key)}">Assign</button>`
         : '';
   if (!coDesk())
-    return `<section class="card lbx-list" id="${id}">${rows
+    return `${line}<section class="card lbx-list" id="${id}">${rows
       .map(
         r =>
-          `<div class="lbx-row"><button class="lbx-rb" data-act="lbGo" data-id="${esc(r.key)}"><b class="ell">${esc(r.n)}</b><span class="small muted lbx-rs">${esc([kind ? r.kind : '', r.ember && !kind ? 'From Ember' : '', r.s].filter(Boolean).join(' · '))}</span></button>${o.recent ? btn(r) : who ? `<span class="lbx-rw">${lbWho(r.who)}</span>` : ''}</div>`,
+          `<div class="lbx-row">${pick ? lbmTick(r) : ''}<button class="lbx-rb" data-act="${go}" data-id="${esc(r.key)}">${pic(r)}<span class="lbx-rt"><b class="ell">${esc(r.n)}</b><span class="small muted lbx-rs">${esc([kind ? r.kind : '', r.ember && !kind ? 'From Ember' : '', r.s].filter(Boolean).join(' · '))}</span>${r.more ? `<span class="lbx-rm">${r.more}</span>` : ''}</span></button>${o.recent ? btn(r) : who ? `<span class="lbx-rw">${lbWho(r.who)}</span>` : ''}</div>`,
       )
       .join('')}</section>`;
-  return `<section class="card ctab-w"><table class="ctab lbx-tab" id="${id}"><thead><tr><th>Name</th><th>What is in it</th>${who ? '<th>Who has it</th>' : ''}<th>Changed</th>${assign ? '<th><span class="sr">Assign</span></th>' : ''}</tr></thead><tbody>${rows
+  const cols = o.cols || [
+    { h: '<th>What is in it</th>', v: r => `<span class="lbx-in">${esc(r.s)}</span>` },
+    ...(who ? [{ h: '<th>Who has it</th>', v: r => lbWho(r.who), who: true }] : []),
+    { h: '<th>Changed</th>', v: r => lbWhen(r.ed), tn: true },
+  ];
+  return `${line}<section class="card ctab-w"><table class="ctab lbx-tab" id="${id}"><thead><tr>${pick ? '<th class="lbm-th"><span class="sr">Chosen</span></th>' : ''}${o.head || '<th>Name</th>'}${cols.map(c => c.h).join('')}${assign ? '<th><span class="sr">Assign</span></th>' : ''}</tr></thead><tbody>${rows
     .map(
       r =>
-        `<tr data-act="lbGo" data-id="${esc(r.key)}" tabindex="0"><td><b class="ell" style="display:block">${esc(r.n)}</b>${tag(r)}</td><td class="small muted"><span class="lbx-in">${esc(r.s)}</span></td>${who ? `<td>${lbWho(r.who)}</td>` : ''}<td class="small muted tn">${lbWhen(r.ed)}</td>${assign ? `<td class="num">${btn(r)}</td>` : ''}</tr>`,
+        `<tr data-act="${go}" data-id="${esc(r.key)}" tabindex="0">${pick ? `<td class="lbm-th">${lbmTick(r)}</td>` : ''}<td><span class="lbx-nm">${pic(r)}<span class="lbx-rt"><b class="ell">${esc(r.n)}</b><span>${tag(r)}</span></span></span></td>${cols.map(c => `<td class="${c.num ? 'num tn' : c.who ? '' : `small muted ${c.tn ? 'tn' : ''}`}">${c.v(r)}</td>`).join('')}${assign ? `<td class="num">${btn(r)}</td>` : ''}</tr>`,
     )
     .join('')}</tbody></table></section>`;
 }
 /* Enter on a focused row opens it, as a click would */
 document.addEventListener('keydown', e => {
   const el = /** @type {HTMLElement} */ (e.target);
-  if (e.key === 'Enter' && el && el.matches && el.matches('tr[data-act="lbGo"]')) {
+  if (e.key === 'Enter' && el && el.matches && el.matches('tr[data-act="lbGo"], tr[data-act="lbmPick"]')) {
     e.preventDefault();
-    A.lbGo({ id: el.dataset.id });
+    A[el.dataset.act]({ id: el.dataset.id });
   }
 });
 
@@ -466,7 +483,7 @@ function lbEverything() {
       groups[groups.length - 1].list.push(x);
     }
     const recent = mine.filter(r => r.ed).slice(0, 3);
-    return `${head}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves" data-tour="lib.shelves">${groups
+    return `${head}${lbmOn() ? lbmLine([]) : ''}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves" data-tour="lib.shelves">${groups
       .map(
         gr =>
           `<div class="grp">${gr.g}</div><section class="card lbx-list">${gr.list

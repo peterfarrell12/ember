@@ -277,7 +277,7 @@ function libVaultPage() {
   const card = it => {
     const reach = libReach(it),
       opened = reach.filter(c => (libSend(it, c) || {}).opened_at).length;
-    return `<div class="lib-i lbx-li"><button class="lbx-lb" data-act="libEdit" data-id="${it.id}"><span class="av sm">${ic(LIB_KINDS[it.kind][0])}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="small muted ell" style="display:block">${esc(libSub(it))}</span></span><span class="lib-m">${it.pinned ? '<span class="pill gold">Start here</span>' : ''}${lbWho({ n: reach.length, all: it.to_all })}${reach.length ? `<span class="tiny muted tn">Opened by ${opened} of ${reach.length}</span>` : ''}</span></button>${coDesk() ? `<button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="i:${it.id}">Assign</button>` : ''}</div>`;
+    return `<div class="lib-i lbx-li">${lbmTick({ key: 'i:' + it.id, n: it.title })}<button class="lbx-lb" ${lbmOn() ? `data-act="lbmPick" data-id="i:${it.id}"` : `data-act="libEdit" data-id="${it.id}"`}><span class="av sm">${ic(LIB_KINDS[it.kind][0])}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="small muted ell" style="display:block">${esc(libSub(it))}</span></span><span class="lib-m">${it.pinned ? '<span class="pill gold">Start here</span>' : ''}${lbWho({ n: reach.length, all: it.to_all })}${reach.length ? `<span class="tiny muted tn">Opened by ${opened} of ${reach.length}</span>` : ''}</span></button>${coDesk() && !lbmOn() ? `<button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="i:${it.id}">Assign</button>` : ''}</div>`;
   };
   return `${libHead(
     title,
@@ -287,12 +287,12 @@ function libVaultPage() {
     `${vault.length > 6 ? `<input class="inp lb-q" id="libQ" type="search" placeholder="Search guides and files" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}" aria-label="Search guides and files">` : ''}<button class="btn sm ember" data-act="libNew">${ic('plus')} New</button>`,
   )}${ptOn() && !q ? ptAskHtml('guide') : ''}
     ${kinds.length > 2 ? `<div class="chips lbx-chips" id="libF">${kinds.map(([k, l]) => `<button class="chip-b" data-act="libF" data-k="${k}" aria-pressed="${LIB.f === k}">${l}</button>`).join('')}</div>` : ''}
-    <div id="libList">${
+    ${lbmLine(items.map(it => ({ key: 'i:' + it.id })))}<div id="libList">${
       folders.length
         ? folders
             .map(
               g =>
-                `${g.f || folders.length > 1 ? `<div class="grp">${esc(g.f || 'No folder')}${COURSE_RE.test(g.f) ? ` <span class="pill">Course: done in order</span> <button class="link" data-act="pkgFromCourse" data-f="${esc(g.f)}">Turn into a package</button>` : ''}</div>` : ''}<section class="card lib-l">${g.list.map(card).join('')}</section>`,
+                `${g.f || folders.length > 1 ? `<div class="grp">${esc(g.f || 'No folder')}${COURSE_RE.test(g.f) ? ` <span class="pill">Course: done in order</span> <button class="link" data-act="pkgFromCourse" data-f="${esc(g.f)}">Turn into a phase</button>` : ''}</div>` : ''}<section class="card lib-l">${g.list.map(card).join('')}</section>`,
             )
             .join('')
         : `<p class="empty">${q || LIB.f ? 'Nothing matches that.' : 'Nothing here yet. Add a link to something you already have, write a guide here, or upload a file.'}</p>`

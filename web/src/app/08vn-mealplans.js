@@ -32,14 +32,11 @@ const mpFig = x =>
   `${fmt(x.k)} kcal · ${r0(x.p)} g protein${x.c != null && x.f != null ? ` · ${r0(x.c)} g carbs · ${r0(x.f)} g fat` : ''}`;
 
 /* ---------- the coach: the list of plans ---------- */
+/* what a meal plan's row says besides its name */
+const mpRowMore = b =>
+  `<span class="pill">${planDated(b) && !b.rep ? 'Ends after ' + ktPlural(b.wk, 'week') : 'Goes round'}</span>`;
 function mpList(list) {
-  return `<div class="list kt-rows" id="mpList">${list
-    .map(it => {
-      const b = it.body || {},
-        on = libReach(it).length;
-      return `<button class="kt-row" data-act="ktEdit" data-id="${it.id}"><span class="kt-pic th none">${ic('cal')}</span><span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}${b.tg ? ' · built to ' + fmt(b.tg.k) + ' kcal' : ''}</span><span class="row" style="gap:4px;flex-wrap:wrap">${planDated(b) ? `<span class="pill">${b.rep ? 'Goes round' : 'Ends after ' + ktPlural(b.wk, 'week')}</span>` : '<span class="pill">Goes round</span>'}${libOn() ? lbWho({ n: on, all: it.to_all }) : `<span class="pill ${it.to_all || on ? '' : 'gold'}">${it.to_all ? 'Everyone' : on ? ktPlural(on, 'client') + ' on it' : 'Nobody on it'}</span>`}</span></span>${ic('chev-r')}</button>`;
-    })
-    .join('')}</div>`;
+  return lbRowsHtml(list.map(lbRowItem), { kind: false, id: 'mpList' });
 }
 
 /* ---------- the coach: the planner ---------- */
@@ -753,6 +750,34 @@ A.mpStartPick = ({ l }, el) => {
   else ls.push(l);
   el.setAttribute('aria-pressed', String(i < 0));
 };
+/* a meal plan with weeks, started for these clients: `dates` is each one's first day, by link */
+async function mpStartWith(api, it, links, dates) {
+  const id = it.id;
+  await api.itemSend(id, links);
+  for (const l of links) await api.pkgDates(id, l, { start_on: dates[l], paused_on: null });
+  // a plan with weeks lined up for these clients from the same day or later is replaced by this one; what they
+  // are on before it stays, and this one takes over from its first day (planQueue in mealplan.js)
+  for (const other of LIB.items.filter(x => x.kind === 'menu' && x.id !== id && planDated(x.body))) {
+    const off = LIB.sends
+      .filter(
+        s =>
+          s.item_id === other.id &&
+          s.direct &&
+          links.includes(s.link_id) &&
+          String(s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : '')) >= dates[s.link_id],
+      )
+      .map(s => s.link_id);
+    if (off.length) {
+      await api.itemUnsend(other.id, off);
+      const a = (CO.libAud || {})[other.id];
+      if (a) a.ids = (a.ids || []).filter(l => !off.includes(l));
+    }
+  }
+  await ktSpread(mpRids(it.body), { all: false, tags: [], ids: links });
+  const a = (CO.libAud = { ...(CO.libAud || {}) });
+  a[id] = { tags: (a[id] || {}).tags || [], ids: [...new Set(((a[id] || {}).ids || []).concat(links))] };
+  saveCO();
+}
 A.mpStartGo = async () => {
   const { id, links, how } = MP.start,
     it = LIB.items.find(x => x.id === id),
@@ -775,30 +800,7 @@ A.mpStartGo = async () => {
       /** @type {Record<string, string>} */
       dates = {};
     for (const l of links) dates[l] = dateOf(l);
-    await api.itemSend(id, links);
-    for (const l of links) await api.pkgDates(id, l, { start_on: dates[l], paused_on: null });
-    // a plan with weeks lined up for these clients from the same day or later is replaced by this one; what they
-    // are on before it stays, and this one takes over from its first day (planQueue in mealplan.js)
-    for (const other of LIB.items.filter(x => x.kind === 'menu' && x.id !== id && planDated(x.body))) {
-      const off = LIB.sends
-        .filter(
-          s =>
-            s.item_id === other.id &&
-            s.direct &&
-            links.includes(s.link_id) &&
-            String(s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : '')) >= dates[s.link_id],
-        )
-        .map(s => s.link_id);
-      if (off.length) {
-        await api.itemUnsend(other.id, off);
-        const a = (CO.libAud || {})[other.id];
-        if (a) a.ids = (a.ids || []).filter(l => !off.includes(l));
-      }
-    }
-    await ktSpread(mpRids(it.body), { all: false, tags: [], ids: links });
-    const a = (CO.libAud = { ...(CO.libAud || {}) });
-    a[id] = { tags: (a[id] || {}).tags || [], ids: [...new Set(((a[id] || {}).ids || []).concat(links))] };
-    saveCO();
+    await mpStartWith(api, it, links, dates);
     await libRefresh();
     closeSheet();
     if (MP.ed && MP.ed.id === id) {

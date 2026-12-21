@@ -270,7 +270,7 @@ function feOpen() {
 function cfOpenEditor() {
   FEH = 'sheet';
   openSheet(
-    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${asStatusHtml('form')}${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">${asFor('form') ? 'Done' : 'Save'}</button></div>`,
+    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${asStatusHtml('form')}${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave" id="feGo">${asFor('form') ? 'Done' : 'Save'}</button></div>`,
     true,
   );
   feDraw();
@@ -409,9 +409,8 @@ function feDraw() {
   fmPreview();
 }
 function feHtml() {
-  const canAi = AI.sample && FE.kind !== 'screen';
-  return `${FE.rd ? `<div class="banner" id="frStrip">${ic('spark')}<span>Read by Ember AI from your own form. Check each question against your original; saving it makes it yours.</span></div>` : ''}${FE.ai ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
-    ${canAi ? `<button class="link" data-act="formAiOpen" data-in="1" id="fdEdit" style="align-self:flex-start">${ic('spark')} ${FE.qs.some(q => qNorm(q).t.trim()) ? 'Change with Ember AI' : 'Draft with Ember AI'}</button>` : ''}
+  return `${FE.rd ? `<div class="banner" id="frStrip">${ic('spark')}<span>Read by Ember AI from your own form. Check each question against your original; saving it makes it yours.</span></div>` : ''}${FE.ai && FE.qs.length ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
+    ${feTalkHtml()}
     <label class="f">Title<input class="inp" id="feTitle" maxlength="60" value="${esc(FE.title)}" placeholder="Weekly check-in"></label>
     <label class="f">Used as<select class="inp" id="feKind">${Object.entries(FORM_KINDS)
       .map(([k, l]) => `<option value="${k}" ${k === FE.kind ? 'selected' : ''}>${l}</option>`)
@@ -524,7 +523,7 @@ A.cfSave = () => {
   // clients who have this form keep the questions they were sent until the coach says to update them
   fmAskUpdate(FE, before);
 };
-/* ---------- Ember AI drafts a form, or changes one, from what the coach asks for ---------- */
+/* ---------- Ember AI drafts a form, or changes one, from what the coach asks for (08vu-formtalk.js) ---------- */
 /* Only the coach's own words, the kind, the length, their style and the form being changed go to Ember AI,
    never a client's data. What comes back is checked twice (on the server and here) and opens in the builder
    unsaved, so the coach reads and changes it before it is used. A health screening is never drafted: its wording
@@ -533,85 +532,9 @@ const FD_KIND_WORDS = {
   checkin: 'check-in',
   consult: 'consultation form for a new client',
   self: 'self check-in the client does for themselves',
+  daily: 'daily check-in',
 };
-let FDR = null;
-A.formAiOpen = ({ in: inEditor } = {}) => {
-  if (!AI.sample) return;
-  if (inEditor) feKeep();
-  const change = !!inEditor && FE.qs.some(q => qNorm(q).t.trim());
-  FDR = { inEditor: !!inEditor, change };
-  const kind = inEditor ? FE.kind : 'checkin';
-  openSheet(
-    `${sh(change ? 'Change with Ember AI' : 'Draft a form with Ember AI')}<div class="sheet-b">
-    <label class="f">${change ? 'What to change' : 'What it is for'}<textarea class="inp" id="fdAsk" rows="4" maxlength="400" placeholder="${change ? 'Make it shorter, and add a question about digestion' : 'A weekly check-in for fat-loss clients, under two minutes. Ask about hunger, stress and what got in the way.'}"></textarea></label>
-    ${
-      inEditor
-        ? ''
-        : `<label class="f">Used as<select class="inp" id="fdKind">${FORM_DRAFT_KINDS.map(k => `<option value="${k}" ${k === kind ? 'selected' : ''}>${FORM_KINDS[k]}</option>`).join('')}</select></label>`
-    }
-    ${
-      change
-        ? ''
-        : `<label class="f">Length<select class="inp" id="fdLen"><option value="quick">Quick, about 5 questions</option><option value="standard" selected>Standard, about 8</option><option value="thorough">Thorough, about 12</option></select></label>`
-    }
-    <p class="tiny muted">Only what you write here${change ? ' and the form itself' : ''} goes to Ember AI, with your writing style if you have described it. No client's details are sent. ${kind === 'checkin' ? 'It leaves out what every check-in already brings: their calories, protein, sessions, weight and streak. ' : ''}You read and change the draft before you save it.</p></div>
-    <div class="sheet-f"><button class="btn" data-act="formAiGo" id="fdGo">${change ? 'Change it' : 'Draft it'}</button></div>`,
-    true,
-  );
-};
-A.formAiGo = async () => {
-  const ask = ($('#fdAsk').value || '').trim();
-  if (ask.length < 4) return toast('Say in a few words what the form is for.');
-  const kind = FDR.inEditor ? FE.kind : $('#fdKind').value,
-    n = FDR.change
-      ? FE.qs.filter(q => qNorm(q).t.trim()).length
-      : FORM_DRAFT_LENGTHS[$('#fdLen') ? $('#fdLen').value : 'standard'] || 8;
-  if (!FORM_DRAFT_KINDS.includes(kind)) return toast('Ember AI does not draft a health screening. Start from Ember’s.');
-  const cur = FDR.change
-      ? JSON.stringify({
-          title: FE.title,
-          qs: FE.qs
-            .map(qNorm)
-            .filter(q => q.t.trim())
-            .map(({ t, k, o, u, r }) => ({ t, k, ...(o ? { o } : {}), ...(u ? { u } : {}), ...(r ? { r } : {}) })),
-        }).slice(0, 8000)
-      : 'none',
-    go = $('#fdGo');
-  go.disabled = true;
-  go.textContent = 'Drafting…';
-  let got = null;
-  try {
-    got = formDraftCheck(
-      await AI.sample.json(
-        [
-          'form_draft',
-          { kind: FD_KIND_WORDS[kind], n: String(n), ask: ask.slice(0, 400), current: cur, tone: coTone() || '' },
-        ],
-        { cache: false },
-      ),
-    );
-    if (!got) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
-  } catch (e) {
-    if ($('#fdGo')) {
-      go.disabled = false;
-      go.textContent = FDR.change ? 'Change it' : 'Draft it';
-    }
-    return toast(aiError(e));
-  }
-  closeSheet();
-  if (FDR.inEditor) {
-    // what is new or worded differently is marked Changed until the form is saved
-    const was = new Set(FE.qs.map(q => qNorm(q).t.trim().toLowerCase()));
-    FE.qs = got.qs.map(q => (was.has(q.t.toLowerCase()) ? q : { ...q, ai: 1 }));
-    if (!FDR.change) FE.title = FE.title.trim() || got.title;
-    FE.ai = 1;
-    feDraw();
-  } else {
-    FE = { id: '', kind, title: got.title, qs: got.qs.map(q => ({ ...q, ai: 1 })), ai: 1 };
-    feOpen();
-  }
-  toast(FDR.change ? 'Changed. Check it, then save.' : 'Drafted. Check every question, then save.');
-};
+
 A.cfDelete = () => {
   Store.del('forms', FE.id);
   FORMS = FORMS.filter(f => f.id !== FE.id);

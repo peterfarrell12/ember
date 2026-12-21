@@ -836,11 +836,11 @@ try {
       await a.click('#ktList [data-act="ktMine"]');
       await a.click('.sheet [data-rid="rc1"]');
       await a.click('[data-act="ktMineGo"]');
-      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      await a.waitForSelector('#ktList [data-act="lbGo"]:has-text("Chicken and rice")');
       assert.match(await text(a, "#ktList"), /Chicken and rice[\s\S]*508[\s\S]*52 g[\s\S]*Nobody yet/);
       // then given a method, a tag and a note of their own about allergens, and sent to everyone
       // a recipe opens as a page of its own; Change opens the editor
-      await a.click('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      await a.click('#ktList [data-act="lbGo"]:has-text("Chicken and rice")');
       await a.click('#main [data-act="ktEdit"] >> nth=0');
       await a.fill("#ktSteps", "Cook the rice.\n2. Fry the chicken.");
       await a.click('#ktTags [data-t="High protein"]');
@@ -991,7 +991,7 @@ try {
       assert.equal(await a.locator("#pdfList .chk").count(), 1, "a recipe with nothing in it is left out");
       await a.click("#pdfSave");
       await item("recipe", (r) => r.title === "Red lentil soup" && !r.to_all && r.body.sv === 4 && r.body.mins === 30 && r.body.items.length === 3 && r.body.items[0].n === "200 g red lentils" && r.body.items[0].k === undefined && r.body.steps.length === 2);
-      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Red lentil soup")');
+      await a.waitForSelector('#ktList [data-act="lbGo"]:has-text("Red lentil soup")');
       assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Nobody yet/);
       await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="clients"]');

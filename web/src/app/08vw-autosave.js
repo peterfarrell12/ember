@@ -94,15 +94,15 @@ const AS_B = {
     obj: () => PKG.ed,
     shown: () => !!PKG.ed && !!$('#pkT'),
     key: ed => asKey('pkg', ed.id),
-    ai: () => false,
+    ai: ed => !!ed.ai,
     empty: ed => !ed.title && !ed.steps.length,
     live: ed => asReaches(ed.id) || (!!ed.id && (CO.starter || {}).pkg === ed.id),
     sync: () => pkgKeep(),
     snap: ed => JSON.stringify({ t: ed.title, b: pkgBodyOf(ed) }),
     write: async ed => {
       const body = pkgBodyOf(ed);
-      if (JSON.stringify(body).length > 29000) throw new Error('too large');
-      await asItemPut(ed, 'package', ed.title || 'Untitled package', body);
+      if (JSON.stringify(body).length > PKG_BODY_MAX) throw new Error('too large');
+      await asItemPut(ed, 'package', ed.title || 'Untitled phase', body);
     },
     load: (ed, snap) => {
       const d = JSON.parse(snap),
