@@ -81,7 +81,10 @@ try {
     assert.equal(await pg.locator('#chHd .ch-acts [data-act="mdRec"]').count(), 1);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Food and training \| Calories and protein \| Calculator and meal plan \| Programme \| Day to day \| Habits[\s\S]*Tags/i);
+    assert.match(
+      menu,
+      /Food and training \| Calories and protein \| Calculator and meal plan \| Programme \| Day to day \| Habits[\s\S]*Tags/i,
+    );
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
     await pg.waitForSelector('.sheet >> nth=1');

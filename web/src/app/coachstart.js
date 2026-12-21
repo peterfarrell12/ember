@@ -277,7 +277,8 @@ export function firstFortnight(c) {
   if (c.ck) {
     const wd = Number.isInteger(c.ckWd) ? /** @type {number} */ (c.ckWd) : 4;
     // the first check-in comes on its day after the one they join on, as it does (firstCkDue in cksched.js)
-    for (let d = (wd - join + 7) % 7 || 7; d < 14; d += 7) out.push({ d, t: 'Weekly check-in' + (c.ckTm ? ', ' + c.ckTm : ''), k: 'ck' });
+    for (let d = (wd - join + 7) % 7 || 7; d < 14; d += 7)
+      out.push({ d, t: 'Weekly check-in' + (c.ckTm ? ', ' + c.ckTm : ''), k: 'ck' });
   }
   return out.sort((a, b) => a.d - b.d);
 }
