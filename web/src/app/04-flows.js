@@ -2431,6 +2431,8 @@ async function boot() {
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
+  } finally {
+    Store.opened();
   }
   S.ready = true;
   lastSync = Date.now();
@@ -2465,16 +2467,20 @@ async function boot() {
     });
   }
   initAI();
-  loadDB('gen');
+  // the everyday food list, ready before it is asked for (the Add sheet asks for it by itself). With an account it
+  // waits a moment: on a phone it took the connection and the processor from the first screen
+  if (Store.durable) setTimeout(() => loadDB('gen'), 2500);
+  else loadDB('gen');
   pullAssign();
   publishStatus();
   publishSquad();
   loadCommunity();
   if (isCoach()) loadLive();
   if (P.onboarded) backfillUsage();
-  loadGym().then(() => {
-    if (!sheets.length) render();
-  });
+  if (FEATURES.gym)
+    loadGym().then(() => {
+      if (!sheets.length) render();
+    });
 }
 A.retryBoot = () => {
   $('#main').innerHTML =

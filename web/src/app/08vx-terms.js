@@ -98,7 +98,7 @@ function trmWant() {
     // Command, To do, the bell, the Clients table and a client's page read Money's alerts too: once the first
     // read is in and there is something to say, they are drawn again (render keeps a box being typed in)
     if (TRN.at && typeof mnAlertsNow === 'function' && mnAlertsNow().length && isCoach()) {
-      render();
+      drawSoon();
       if (CC && typeof renderClient === 'function') renderClient();
     }
   });

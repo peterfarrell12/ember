@@ -126,7 +126,7 @@ function ecRedraw() {
       }
     }
   } else if ($('#ecAdmB')) $('#ecAdmB').innerHTML = ecAdmHtml();
-  else if (!sheets.length) render();
+  else if (!sheets.length) drawSoon();
 }
 /* a change in the diary reaches the challenge a few seconds later, as it reaches a coach's journey */
 function ecPublishSoon(wait = 8000) {

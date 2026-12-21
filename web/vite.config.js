@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import singleScope from './build/single-scope.js';
 import foodData from './build/food-data.js';
+import preload from './build/preload.js';
 import serviceWorker from './build/service-worker.js';
 
 const here = p => fileURLToPath(new URL(p, import.meta.url));
@@ -28,6 +29,7 @@ export default defineConfig({
   plugins: [
     singleScope({ dir: here('./src/app') }),
     foodData({ dir: here('../prototype/app'), own: here('./data') }),
+    preload(),
     serviceWorker(),
   ],
   // the app, the two plain reading pages beside it, the page a payment link opens, the page a link in an email opens and the page a lead opens

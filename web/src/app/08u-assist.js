@@ -356,6 +356,9 @@ const auWho = r =>
     .filter(c => autoOccasion(r, auCtx(c)));
 
 /* ----- signed in: the server's rules and runs ----- */
+/* what the rules hold now, to tell whether a look at the server changed anything worth drawing; the minute is in it
+   because rows on the desk come and go with the time of day */
+const auMark = () => JSON.stringify([AU.auto, AU.rules, AU.runs, Math.floor(Date.now() / 60000)]);
 async function auLoad(force) {
   if (!auServer() || AU.busy || (AU.rules && !force)) return;
   AU.busy = true;

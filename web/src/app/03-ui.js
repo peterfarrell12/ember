@@ -199,8 +199,22 @@ function openMenu(anchor, items) {
 }
 
 /* ---------- main render ---------- */
+/* For something that has just been read and shows somewhere on the page. As the app opens, half a dozen such answers
+   come in within the same second, and each used to draw the whole page again: on a phone that was seconds in which
+   nothing answered a tap. The first waits a moment for the others, and any draw in between has them all.
+   `still` is asked when the moment comes, since the person may have moved on. */
+let soon = null;
+function drawSoon(still = () => true) {
+  if (soon) return;
+  soon = setTimeout(() => {
+    soon = null;
+    if (!sheets.length && still()) render();
+  }, 150);
+}
 function render() {
   if (!S.ready) return;
+  clearTimeout(soon);
+  soon = null;
   slSeatSync(); // a setter or closer who does not coach opens in Sales (08vz-salesseat.js)
   renderChrome();
   asFab();

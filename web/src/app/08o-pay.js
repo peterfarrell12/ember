@@ -74,6 +74,13 @@ async function payLoad(force) {
     const api = await payApiNow(),
       d = new Date(),
       since = new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString();
+    const lead = isCoach(),
+      // asked for alongside the rest; each keeps what was last known when it fails
+      own = api.myPlan().catch(() => PAY.plan),
+      // the tiers, once
+      plans = PAY.plans || !lead ? PAY.plans : payCall(payAccess, 'plans').catch(() => null),
+      // a coach's way in is shown only once the server says card payments are switched on: asked once
+      srv = PAY.srv || !lead ? PAY.srv : payCall(payAccess, 'account').catch(() => null);
     const [acct, offers, reqs, receipts] = await Promise.all([
       api.account(),
       api.offers(),
@@ -82,13 +89,12 @@ async function payLoad(force) {
     ]);
     Object.assign(PAY, { acct, offers, reqs, receipts, at: Date.now() });
     // where this person stands with Ember's own plans; before that part of the server exists, nothing changes
-    PAY.plan = await api.myPlan().catch(() => PAY.plan);
-    if (!PAY.plans && isCoach()) PAY.plans = await payCall(payAccess, 'plans').catch(() => null);
+    PAY.plan = await own;
+    PAY.plans = await plans;
     // the tiers' names and limits, and the free days, are the server's (ember_plans): laid over what the app
     // starts with, and kept on the device for the next time it opens
     if (PAY.plans && setPlans(PAY.plans)) planFactsKeep(PAY.plans);
-    // a coach's way in is shown only once the server says card payments are switched on: asked once
-    if (!PAY.srv && isCoach()) PAY.srv = await payCall(payAccess, 'account').catch(() => null);
+    PAY.srv = await srv;
   } catch (e) {
     /* shown as it was last known */
   } finally {

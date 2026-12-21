@@ -234,7 +234,7 @@ async function bkSalesAsk(key, r) {
     JSON.stringify([row, src, money]) !== JSON.stringify([was && was.row, was && was.src, was && was.money]);
   BK.sf[key] = { row, src, money, at: Date.now() };
   // Numbers draws the figures; This week and Today's glance say where they come from
-  if (changed && bkOn() && S.tab === 'home' && !sheets.length) render();
+  if (changed && bkOn() && S.tab === 'home') drawSoon(() => S.tab === 'home');
 }
 
 /* everything a screen needs for one period: the values, the period before, targets, grades */

@@ -21,6 +21,7 @@ const CG = {
   inbox: [],
   cks: [],
   ck: {},
+  copies: {}, // the last copy each client sent, by link
 };
 const coachingOn = () => FEATURES.coach && Store.durable && authConfigured();
 const cgApi = async () => coachingApi(await supabaseClient(), Store.uid);
@@ -57,7 +58,7 @@ async function cgLoad(force) {
     JSON.stringify([
       CG.coach,
       CG.clients,
-      LIVE,
+      Object.values(CG.copies).map(r => [r.link_id, r.updated_at]), // when each copy was sent, not the copies: they are large
       CG.inbox,
       CG.cks,
       CG.page,
@@ -71,9 +72,46 @@ async function cgLoad(force) {
       P.coEnded,
     ]);
   const before = mark();
+  let drew = false,
+    paid = null;
   try {
     const api = await cgApi();
-    const { clients, coach } = await api.links();
+    /* What is read here hardly depends on each other, and one after another it was some fifteen trips to the server
+       before a coach saw their clients on a phone. So each is asked for once, as early as it is known to be wanted,
+       and waited for where it is used. Nothing below draws until all of it is in. */
+    const wait = {},
+      ask = (k, run) => {
+        if (!wait[k]) {
+          wait[k] = run();
+          wait[k].catch(() => {}); // whoever waits for it hears about it
+        }
+        return wait[k];
+      },
+      reads = {
+        links: () => api.links(),
+        pay: () => payLoad(force), // what is being paid between coach and client
+        apps: () => api.applications(),
+        invites: () => api.invitesForMe(),
+        former: () => api.former(),
+        page: () => api.myPage(),
+        team: () => tmLoad(force), // the team this coach owns or is in (08vw-team.js)
+        copies: () => api.statuses(CG.copies),
+        inbox: () => api.inbox(200), // every client's form answers, for the inbox and the overdue list
+        daily: () => (api.dailies ? api.dailies(addDays(today(), -13)) : Promise.resolve([])), // a fortnight of daily ones
+        rounds: () => api.rounds(), // when each check-in went out, was opened, was reminded
+        weeks: () => api.weeksAll(addDays(ckWeek(), -84)),
+        outbox: () => outboxLoad(), // messages written for later
+      },
+      get = k => ask(k, reads[k]);
+    const lead = P.mode === 'coach';
+    ['links', 'pay', 'apps', ...(lead ? ['former', 'page', 'team'] : [])].forEach(get);
+    // whoever had clients at the last look, or has not looked yet, very likely has them now
+    if (lead && (!CG.at || CG.clients.some(l => l.client_id)))
+      ['copies', 'inbox', 'daily', 'rounds', 'weeks', 'outbox'].forEach(get);
+    paid = get('pay'); // part of it is a server function, which can take seconds: it draws by itself when it is in
+    if (!P.coHad && !LS.get('ember:coachcode')) get('invites');
+    if (P.coHad) ask('set', () => api.assigned(P.coHad));
+    const { clients, coach } = await get('links');
     CG.clients = clients;
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
@@ -112,15 +150,17 @@ async function cgLoad(force) {
       saveProfile();
     }
     CG.at = Date.now();
-    await payLoad(force); // what is being paid between coach and client
+    const said = cgMsgsRead(); // new messages on every link, laid into the conversations below
+    said.catch(() => {});
     const linked = clients.filter(l => l.client_id);
     if (P.mode === 'coach') {
       fmrMark(linked); // a client's record remembers its link, for Former clients (08vq-ending.js)
-      CG.former = await api.former().catch(() => CG.former || []);
+      CG.former = await get('former').catch(() => CG.former || []);
+      CG.page = await get('page').catch(() => CG.page);
     }
     if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
-      const sent = await api.statuses();
+      const sent = (CG.copies = await get('copies'));
       const next = {};
       for (const l of linked) {
         const row = sent[l.id];
@@ -135,20 +175,25 @@ async function cgLoad(force) {
       LIVE = next;
       cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
-      CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
-      CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
-      CG.rounds = await api.rounds().catch(() => CG.rounds || []); // when each check-in went out, was opened, was reminded
+      CG.inbox2 = await get('inbox');
+      CG.daily = await get('daily').catch(() => CG.daily || []);
+      CG.rounds = await get('rounds').catch(() => CG.rounds || []);
       const wk = Object.fromEntries(linked.map(l => [l.id, []]));
-      for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
+      for (const w of await get('weeks')) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
-      await outboxLoad(); // messages written for later
+      await get('outbox');
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
-      auLoad(true).then(() => !sheets.length && render());
+      const ruled = auMark();
+      auLoad(true).then(() => auMark() !== ruled && drawSoon());
       auLocalRun();
       castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
-    } else if (!linked.length) LIVE = {};
+    } else if (!linked.length) {
+      LIVE = {};
+      CG.copies = {};
+    }
     if (coach && coach.status !== 'invited') {
-      const set = await api.assigned(coach.id);
+      const team = ask('myteam', () => api.teamForMe()), // the team their coach works in, if any (kept below)
+        set = await (P.coHad === coach.id ? ask('set', () => api.assigned(coach.id)) : api.assigned(coach.id));
       if (set) applyAssign(set, true);
       // the client's time zone, so a check-in the coach set for 09:00 comes at 09:00 where they are
       const tz = (() => {
@@ -164,18 +209,18 @@ async function cgLoad(force) {
       }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
       // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
-      CG.team = await api.teamForMe().catch(() => CG.team || null);
+      CG.team = await team.catch(() => CG.team || null);
       // a move to another coach in that team, waiting on them or agreed for a day ahead (08vw-team.js)
       CG.move = CG.team ? await api.teamMoveForMe().catch(() => CG.move || null) : null;
       cgPublish();
       cgWeeksSend();
     }
     if (!coach || coach.status === 'invited') CG.team = CG.move = null;
-    if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
-    await cgMsgs();
+    if (P.mode === 'coach') await get('team');
+    drew = await cgMsgs(said);
     // an invitation a coach addressed to this person's email shows up without a code being passed along
     if (!coach && !LS.get('ember:coachcode')) {
-      const mine = (await api.invitesForMe().catch(() => [])) || [],
+      const mine = (await get('invites').catch(() => [])) || [],
         inv = mine.find(i => !(P.invSeen || []).includes(i.code));
       if (inv) {
         P.invSeen = (P.invSeen || []).concat([inv.code]).slice(-20);
@@ -184,9 +229,8 @@ async function cgLoad(force) {
         setTimeout(cgOfferInvite, 0);
       }
     }
-    if (P.mode === 'coach') CG.page = await api.myPage();
     // applications: those waiting for this coach, and one of this person's own that a coach has accepted
-    const apps = await api.applications();
+    const apps = await get('apps');
     CG.inbox = apps.inbox;
     const taken = apps.mine.find(a => a.status === 'accepted' && a.code && !(P.appSeen || []).includes(a.id));
     if (taken && !coach) {
@@ -197,7 +241,9 @@ async function cgLoad(force) {
     }
   } catch (e) {}
   CG.busy = false;
-  if (mark() !== before && !sheets.length && S.ready) render();
+  const now = mark();
+  if ((drew || now !== before) && !sheets.length && S.ready) render();
+  if (paid) paid.then(() => mark() !== now && drawSoon()).catch(() => {});
 }
 /* A coach's starter for new clients (set on Your page): a welcome message, the consultation form and the
    check-in, sent once to each client when they first appear, along with what every client gets (the vault,

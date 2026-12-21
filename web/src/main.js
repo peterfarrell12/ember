@@ -10,4 +10,8 @@ try {
 // Nor inside the phone app, whose files are already on the device.
 const inPhoneApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !testMode && !inPhoneApp)
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  // It fetches every file of the app, then the food lists (some megabytes the first time), so it starts once the
+  // person's own diary has had the connection to itself.
+  window.addEventListener('load', () =>
+    setTimeout(() => navigator.serviceWorker.register('./sw.js').catch(() => {}), 5000),
+  );

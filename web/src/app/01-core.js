@@ -17,6 +17,14 @@ const LS = {
       localStorage.setItem(k, JSON.stringify(v));
     } catch (e) {}
   },
+  /** Whether something is kept under a key, without reading it all. */
+  has(k) {
+    try {
+      return !!localStorage.getItem(k);
+    } catch (e) {
+      return k in MEM;
+    }
+  },
   del(k) {
     delete MEM[k];
     try {
@@ -121,6 +129,7 @@ const Store = {
           this.durable = true;
           window.addEventListener('online', () => this.wake());
           await this.sendOutbox();
+          this.open();
         }
       } catch (e) {
         console.warn('sign-in check failed', e);
@@ -152,6 +161,27 @@ const Store = {
         else this.note(k); // refused for good: keeping it would block every later start
       }
     }
+  },
+  /* ----- the first reads, asked for together (signed-in mode only) -----
+     Opening the app reads a dozen documents. One after another that is a dozen trips to the server, which on a
+     phone was most of the wait, so they are asked for at once and get() and list() take their answer from here
+     until opened() is called. All of them share one wait: with no answer in time each falls back to its kept copy
+     as before, but the wait is not started again for every document. */
+  first: null,
+  open() {
+    const from = this.backend.opening(today()),
+      begun = Date.now(),
+      lost = new Set(); // documents written since: the answer is older than what was written
+    this.first = {
+      lost,
+      left: ms => Math.max(0, begun + ms - Date.now()),
+      ask: (kind, id) =>
+        lost.has(id === undefined && kind !== 'profile' ? kind : kind + '/' + (id || '')) ? null : from(kind, id),
+    };
+  },
+  /** The first screen is about to be drawn: from here every read asks the server again. */
+  opened() {
+    this.first = null;
   },
   /** Wait before trying a failed write again: longer each time, up to half a minute, or until the connection returns. */
   pause(tries) {
@@ -192,7 +222,7 @@ const Store = {
     if (w) return w.del ? null : clone(w.data); // a write still on its way is newer than what the server has
     if (!this.durable) return this.backend.get(kind, id);
     try {
-      const data = await this.reach(() => this.backend.get(kind, id), this.keptKey(kind, id));
+      const data = await this.reach(() => this.backend.get(kind, id), this.keptKey(kind, id), [kind, id]);
       this.keep(kind, id, data);
       this.reached();
       return data;
@@ -224,10 +254,18 @@ const Store = {
   },
   /* Ask the server, but do not keep someone waiting when there is a kept copy to show: no attempt at all when the
      device says it is offline, and a short wait otherwise. With nothing kept, wait the full time. */
-  reach(ask, key) {
-    const have = !!LS.get(key);
-    if (have && navigator.onLine === false) return Promise.reject({ code: 'unavailable' });
-    return withTimeout(ask(), have ? 5000 : 12000);
+  async reach(ask, key, what) {
+    const have = LS.has(key);
+    if (have && navigator.onLine === false) throw { code: 'unavailable' };
+    const wait = have ? 5000 : 12000,
+      first = this.first && what && this.first.ask(...what);
+    if (first)
+      try {
+        return clone(await withTimeout(first, this.first.left(wait)));
+      } catch (e) {
+        if (have) throw e; // the kept copy is shown; with none, ask for this one by itself
+      }
+    return withTimeout(ask(), wait);
   },
   /** The copy kept on this device, when the failure was "cannot reach the server" and there is one. Otherwise rethrows. */
   kept(e, key) {
@@ -255,7 +293,7 @@ const Store = {
     if (!this.durable) return this.backend.list(kind);
     let docs;
     try {
-      docs = await this.reach(() => this.backend.list(kind), this.keptKey('list:' + kind));
+      docs = await this.reach(() => this.backend.list(kind), this.keptKey('list:' + kind), [kind]);
       LS.set(this.keptKey('list:' + kind), { d: docs });
       this.reached();
     } catch (e) {
@@ -300,6 +338,7 @@ const Store = {
     }
     const k = kind + '/' + (id || '');
     const q = this.q[k] || (this.q[k] = { run: false, next: null });
+    if (this.first) this.first.lost.add(k).add(kind); // what was read as the app opened is older than this
     if (this.durable) {
       job.n = this.seq = (this.seq || 0) + 1;
       this.note(k, kind, id, job);

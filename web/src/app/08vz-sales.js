@@ -165,12 +165,12 @@ async function slLoad(force) {
     slrStale(); // the figures are counted again when they are next looked at
     // the side bar's count and the bell are drawn with the page
     if (S.tab === 'biz') slRedraw();
-    else if (
-      (isCoach() || (slSeatMode() && S.tab === 'slmore')) &&
-      !sheets.length &&
-      !(document.activeElement && document.activeElement.matches('input, textarea, select'))
-    )
-      render();
+    else
+      drawSoon(
+        () =>
+          (isCoach() || (slSeatMode() && S.tab === 'slmore')) &&
+          !(document.activeElement && document.activeElement.matches('input, textarea, select')),
+      );
   }
 }
 /* The enquiries a coach kept in their own record move into Sales once. Each carries its old id, so the
