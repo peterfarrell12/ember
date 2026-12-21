@@ -143,6 +143,7 @@ function raceDeskCard(c, D) {
   return `<section class="card stack wide rx-card" id="raceDesk"><div class="between"><h2>${esc(raceTitle(r))}</h2><span class="row" style="gap:10px">${sample ? '<span class="pill">Sample</span>' : ''}<button class="link" data-act="raceEd" data-who="c">${x.state === 'past' ? 'Next race' : 'Change'}</button></span></div>
     <div class="rx-top">${raceBig(r)}<div class="rx-sub"><b>${esc(longDate(r.d))}</b><span>${esc(raceDiv(r.div).n)}</span>${r.n ? `<span>${esc(raceFormat(r.f).n)}</span>` : ''}</div></div>
     ${figs ? `<div class="rx-figs">${figs}</div>` : ''}${prog ? `<p class="small muted">${esc(prog)}</p>` : ''}${note ? `<p class="small muted">${note}</p>` : ''}
+    ${x.state === 'past' || x.state === 'today' ? '' : racePaceLine(r, 'c') + raceProgLine(r, S.progs[D.rec.progId], 'c')}
     ${raceTrendHtml(sims, r.goal, 'c')}
     <div class="rx-bt"><button class="btn sm ghost" data-act="raceKgs" data-who="c">Stations and weights</button></div></section>`;
 }

@@ -128,7 +128,8 @@ export function cleanRace(r) {
       const n = Math.round(Number(v) || 0);
       return n >= 1200 && n <= 18000 ? n : 0;
     },
-    res = secs(r.res);
+    res = secs(r.res),
+    pc = cleanPace(r.pc);
   return {
     f: r.f,
     div: div.k,
@@ -140,8 +141,37 @@ export function cleanRace(r) {
     goal: secs(r.goal),
     at: Math.max(0, Math.round(Number(r.at) || 0)),
     ...(res ? { res } : {}),
+    ...(pc ? { pc } : {}),
   };
 }
+
+/* ---------- a run pace for the goal ---------- */
+/** A run pace in seconds a kilometre, 2:30 to 15:00, or 0. */
+export const cleanPace = v => {
+  const n = Math.round(Number(v) || 0);
+  return n >= 150 && n <= 900 ? n : 0;
+};
+/** The goal shared out at one run pace: sums only, nothing estimated. Null without a goal or a pace. */
+export function pacePlan(race, pace) {
+  const f = race && raceFormat(race.f),
+    pc = cleanPace(pace);
+  if (!f || !race.goal || !pc) return null;
+  const n = f.st.length,
+    run = (f.run * pc) / 1000,
+    left = Math.round(race.goal - run * n);
+  return { run: Math.round(run), runs: Math.round(run * n), left, each: Math.round(left / n), ok: left > 0 };
+}
+/** What a run of so many metres takes at a pace, or 0 for anything not in metres. */
+export function aimFor(q, pace) {
+  const m = /^(\d+)\s*m$/.exec(String(q || '').trim()),
+    pc = cleanPace(pace);
+  return m && pc ? Math.round((Number(m[1]) * pc) / 1000) : 0;
+}
+/** The average run pace of a simulation, from its running time and the metres run, or 0. */
+export const simPace = (race, sim) => {
+  const f = race && raceFormat(race.f);
+  return f && sim ? cleanPace(sim.runs / ((f.run * f.st.length) / 1000)) : 0;
+};
 
 const kgWords = n => String(Math.round(n * 10) / 10);
 /**

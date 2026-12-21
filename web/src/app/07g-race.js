@@ -62,8 +62,10 @@ const rcInSplits = it => {
   const h = rcHeadOf(WK.items.indexOf(it));
   return h >= 0 && !!WK.items[h].t.sp;
 };
+/* in a race a run is a run, not a "Run interval" */
+const rcName = id => (id === 'run' ? 'Run' : exn(id));
 /* "Run 800 m", "Sled push 50 m" */
-const rcAsk = it => exn(it.ex) + (it.t.reps ? ' ' + repsWords(it.t.reps) : '');
+const rcAsk = it => rcName(it.ex) + (it.t.reps ? ' ' + repsWords(it.t.reps) : '');
 /* seconds into the leg under way */
 function rcLegGone(i, c) {
   const lg = WK.items[i].lg || [];
@@ -102,6 +104,7 @@ function rcSplitCard(i) {
     cur = WK.items[i + l.at],
     after = lg.length + 1 < l.of ? WK.items[i + ((lg.length + 1) % n)] : null,
     race = wkRace(),
+    aim = cur && cur.ex === 'run' && race ? aimFor(cur.t.reps, race.pc) : 0,
     face = c.lead ? c.face : raceTime(head.ft || (c.over ? c.total : c.total - c.left)),
     row = (it, k) => {
       const mine = times.filter((_, x) => x % n === k),
@@ -113,7 +116,7 @@ function rcSplitCard(i) {
           raceStation(it.ex) ||
           s.w !== '' ||
           (g !== 'cond' && g !== 'mobility' && repsOf(it.t.reps).u === 'reps' && EXS[it.ex]?.log !== 'br');
-      return `<div class="rx-r ${now ? 'now' : ''} ${mine.length ? 'ok' : ''}" data-ex="${i + k}"><span class="rx-n tn">${k + 1}</span><span class="rx-w"><button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(exn(it.ex))}</button><small>${esc([repsWords(it.t.reps), it.t.cue || it.t.note].filter(Boolean).join(' · '))}${rw ? ` · <b>race weight ${esc(rw.words)}</b>` : ''}</small></span>${
+      return `<div class="rx-r ${now ? 'now' : ''} ${mine.length ? 'ok' : ''}" data-ex="${i + k}"><span class="rx-n tn">${k + 1}</span><span class="rx-w"><button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(rcName(it.ex))}</button><small>${esc([repsWords(it.t.reps), it.t.cue || it.t.note].filter(Boolean).join(' · '))}${rw ? ` <b class="rx-rw">Race weight ${esc(rw.words)}</b>` : ''}</small></span>${
         weighed
           ? `<label class="rx-kg"><input class="inp tn" inputmode="decimal" placeholder="–" value="${s.w}" data-on="wk" data-i="${i + k}" data-j="0" data-f="w" aria-label="Weight in kg for ${esc(exn(it.ex))}"><i>kg</i></label>`
           : ''
@@ -139,15 +142,13 @@ function rcSplitCard(i) {
     <i class="ft-bar rx-bar"><u style="width:${(lg.length / l.of) * 100}%"></u></i>
     ${
       live || c.paused
-        ? `<div class="rx-now"><div><b>${esc(rcAsk(cur))}</b><small>${after ? 'Next: ' + esc(rcAsk(after)) : 'The last one'}</small></div><span class="tn" id="ftLeg${i}">${raceTime(rcLegGone(i, c))}</span></div>`
+        ? `<div class="rx-now"><div><b>${esc(rcAsk(cur))}</b><small>${aim ? `Aim ${raceTime(aim)}. ` : ''}${after ? 'Next: ' + esc(rcAsk(after)) : 'The last one'}</small></div><span class="tn" id="ftLeg${i}">${raceTime(rcLegGone(i, c))}</span></div>`
         : ''
     }
     <div class="rx-go">${
-      live
-        ? `<button class="btn ember rx-tap" data-act="wkLeg" data-i="${i}">${ic('check')} ${l.last ? 'Finish' : esc(exn(cur.ex)) + ' done'}</button>`
-        : c.on || c.over
-          ? ''
-          : `<button class="btn ember rx-tap" data-act="wkClockGo" data-i="${i}">${ic('play', 'fill')} ${c.paused ? 'Resume' : 'Start'}</button>`
+      c.on || c.over
+        ? ''
+        : `<button class="btn ember rx-tap" data-act="wkClockGo" data-i="${i}">${ic('play', 'fill')} ${c.paused ? 'Resume' : 'Start'}</button>`
     }${small ? `<div class="rx-sm">${small}</div>` : ''}</div>
     ${needRace ? `<button class="nv-r rx-need" data-act="raceEd"><span class="ic-w">${ic('flag')}</span><span class="grow"><b>Set your race for the weights</b><small>Pick the race and division and each station fills in.</small></span>${ic('chev-r')}</button>` : ''}
     <div class="rx-rows">${WK.items
@@ -156,8 +157,32 @@ function rcSplitCard(i) {
       .join('')}</div>
     ${begun ? '' : `<button class="link small rx-no" data-act="rcPlain" data-i="${i}">Do it without splits</button>`}</section>`;
 }
+/* while the clock runs the foot of the sheet is one thing: the tap for the run or station in hand, always within
+   reach, with Finish session out of its way until the clock is paused or done */
+function raceFoot() {
+  const foot = $('#wkBody') && $('#wkBody').parentElement.querySelector('.sheet-f');
+  if (!foot) return;
+  const t = WK && WK.timer,
+    i = t && t.clock !== undefined && WK.items[t.clock] && WK.items[t.clock].t.sp ? t.clock : -1,
+    c = i >= 0 ? fitClockAt(i) : null,
+    on = !!c && c.on && !c.over;
+  foot.classList.toggle('rx-live', on);
+  let b = $('#rcTap');
+  if (!on) return b && b.remove();
+  if (!b) {
+    foot.insertAdjacentHTML('beforeend', '<button class="btn ember rx-tap" id="rcTap" data-act="wkLeg"></button>');
+    b = $('#rcTap');
+  }
+  const l = rcLeg(i),
+    lead = c.lead > 0,
+    say = lead ? 'Get ready' : l.last ? 'Finish' : rcName(WK.items[i + l.at].ex) + ' done';
+  b.dataset.i = i;
+  b.toggleAttribute('disabled', lead);
+  if (b.textContent.trim() !== say) b.innerHTML = (lead ? '' : ic('check') + ' ') + esc(say);
+}
 /* each second: the whole time past the hour, and the time in this run or station */
 function rcSplitTick(i, c) {
+  raceFoot();
   const leg = $('#ftLeg' + i),
     time = $('#ftTime' + i);
   if (c.lead) return;
@@ -282,7 +307,7 @@ function rcSplitsOne(spl, hist, sample) {
     top = Math.max(1, ...t.rows.map(r => r.s)),
     both = t.runs > 0 && t.stations > 0,
     fig = (v, l) => `<div><b class="tn">${v}</b><span>${l}</span></div>`,
-    says = splitSays(spl, hist[0] && hist[0].spl, exn);
+    says = splitSays(spl, hist[0] && hist[0].spl, rcName);
   return `<section class="rx-spl"><div class="between"><h4>Splits</h4>${sample ? '<span class="pill">Sample</span>' : ''}</div>
     <div class="rx-figs">${fig(raceTime(t.total), t.whole ? 'Total' : t.rows.length + ' of ' + t.of + ' done')}${both ? fig(raceTime(t.runs), 'Running') + fig(raceTime(t.stations), 'Stations') : ''}</div>
     ${says.length ? `<ul class="rx-says">${says.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -290,7 +315,7 @@ function rcSplitsOne(spl, hist, sample) {
       .map((r, k) => {
         const was = prev && prev.rows[k] ? prev.rows[k].s : 0,
           d = was ? r.s - was : 0;
-        return `<div class="rx-tr ${r.run ? 'run' : ''}" role="row"><span class="rx-w" role="cell"><b>${esc(legName(t, k, exn))}</b><small class="tn">${esc([repsWords(r.q), kgOf(r.ex, r.w), r.pace ? raceTime(r.pace) + ' /km' : ''].filter(Boolean).join(' · '))}</small></span><i aria-hidden="true"><u style="width:${(r.s / top) * 100}%"></u></i><span class="rx-t tn" role="cell"><b>${raceTime(r.s)}</b>${was ? `<small class="${d < 0 ? 'up' : ''}">${d ? (d < 0 ? '−' : '+') + raceTime(Math.abs(d)) : 'same'}</small>` : ''}</span></div>`;
+        return `<div class="rx-tr ${r.run ? 'run' : ''}" role="row"><span class="rx-w" role="cell"><b>${esc(legName(t, k, rcName))}</b><small class="tn">${esc([repsWords(r.q), kgOf(r.ex, r.w), r.pace ? raceTime(r.pace) + ' /km' : ''].filter(Boolean).join(' · '))}</small></span><i aria-hidden="true"><u style="width:${(r.s / top) * 100}%"></u></i><span class="rx-t tn" role="cell"><b>${raceTime(r.s)}</b>${was ? `<small class="${d < 0 ? 'up' : ''}">${d ? (d < 0 ? '−' : '+') + raceTime(Math.abs(d)) : 'same'}</small>` : ''}</span></div>`;
       })
       .join(
         '',
@@ -356,6 +381,7 @@ A.raceEd = ({ who } = {}) => {
     d: r && !past ? r.d : '',
     n: r && !past ? r.n : '',
     goal: r ? r.goal : 0,
+    pc: r && !past ? r.pc : 0,
     more: 0,
   };
   openSheet(
@@ -543,10 +569,153 @@ function raceCard() {
     <div class="rx-top">${raceBig(r)}<div class="rx-sub"><b>${esc(longDate(r.d))}</b><span>${esc(raceDiv(r.div).n)}</span>${r.n ? `<span>${esc(f.n)}</span>` : ''}${co && sameRace(co, r) ? `<span>From ${esc(CG.coach.coach_name)}</span>` : ''}</div></div>
     ${figs ? `<div class="rx-figs">${figs}</div>` : ''}
     ${prog ? `<p class="small muted rx-pg">${esc(prog)}</p>` : ''}
+    ${done ? '' : racePaceLine(r) + raceProgLine(r, activeProg())}
     ${raceTrendHtml(sims, r.goal)}
     ${co && !sameRace(co, r) ? `<div class="rx-co"><span class="grow small"><b>${esc(CG.coach.coach_name)} set a different race</b><br>${esc(raceTitle(co) + ', ' + niceDate(co.d))}</span><button class="btn sm ghost" data-act="raceTake">Use it</button></div>` : ''}
     <div class="rx-bt">${done ? `<button class="btn sm ember" data-act="raceRes">${r.res ? 'Change your time' : 'Add your time'}</button>` : `<button class="btn sm ember" data-act="raceSim">Race simulation</button>`}<button class="btn sm ghost" data-act="raceKgs">Stations and weights</button></div></section>`;
 }
+/* the goal shared out between running and stations at a pace the person picks: sums, never an estimate */
+function racePaceLine(r, who = '') {
+  if (!r.goal) return '';
+  const p = pacePlan(r, r.pc);
+  return `<button class="nv-r rx-pace" data-act="racePace" data-who="${who}"><span class="grow">${
+    p
+      ? `<b>Runs at <span class="tn">${raceTime(r.pc)}</span> a kilometre</b><small>${p.ok ? `Leaves ${raceTime(p.each)} a station, on average` : 'Leaves no time for the stations'}</small>`
+      : `<b>${who ? 'Plan a run pace' : 'Plan your run pace'}</b><small>See what it leaves for the stations</small>`
+  }</span>${ic('chev-r')}</button>`;
+}
+let RCP = null;
+A.racePace = ({ who } = {}) => {
+  const c = who === 'c' ? getClient(CC) : null,
+    r = c ? raceOfClient(c) : myRace();
+  if (!r || !r.goal) return;
+  const sims = simTrend(c ? raceSims(c, cvData(c), r) : TR.sess, r),
+    last = sims[sims.length - 1],
+    was = simPace(r, last);
+  RCP = { who: c ? 'c' : '', r, last, was, pc: r.pc || (was ? Math.round(was / 5) * 5 : 330) };
+  openSheet(
+    `${sh('Run pace for ' + raceTime(r.goal))}<div class="sheet-b" id="racePc"></div><div class="sheet-f"><button class="btn ember" data-act="racePaceOk">Save</button></div>`,
+  );
+  racePaceDraw();
+};
+function racePaceDraw() {
+  const b = $('#racePc'),
+    e = RCP;
+  if (!b || !e) return;
+  const p = pacePlan(e.r, e.pc),
+    f = raceFormat(e.r.f),
+    row = (n, v, sub = '') =>
+      `<div><span class="grow"><b>${n}</b>${sub ? `<small>${sub}</small>` : ''}</span><b class="tn">${v}</b></div>`;
+  b.innerHTML = `<div class="rx-step"><button class="icon-btn" data-act="racePaceBy" data-n="-5" aria-label="5 seconds a kilometre faster">${ic('minus')}</button><div aria-live="polite"><b class="tn">${raceTime(e.pc)}</b><span>a kilometre</span></div><button class="icon-btn" data-act="racePaceBy" data-n="5" aria-label="5 seconds a kilometre slower">${ic('plus')}</button></div>
+    ${
+      p && p.ok
+        ? `<div class="rx-wt">${row(`Each ${f.run === 1000 ? '1 km' : f.run + ' m'} run`, raceTime(p.run))}${row('All eight runs', raceTime(p.runs))}${row('Left for the stations', raceTime(p.left), 'With the time getting in and out of them')}${row('A station, on average', raceTime(p.each))}</div>`
+        : '<p class="small">At this pace the runs alone take longer than the goal.</p>'
+    }
+    ${e.was ? `<p class="small muted">${e.who ? 'Their' : 'Your'} last full simulation: ${raceTime(e.was)} a kilometre, ${raceTime(Math.round(e.last.stations / 8))} a station.</p>` : ''}
+    <p class="tiny muted">${e.who ? 'They see it as an aim on each run of a simulation.' : 'In a simulation each run shows this as your aim.'}</p>`;
+}
+A.racePaceBy = ({ n }) => {
+  if (!RCP) return;
+  RCP.pc = cleanPace(RCP.pc + +n) || RCP.pc;
+  racePaceDraw();
+};
+A.racePaceOk = async () => {
+  if (!RCP) return;
+  const r = cleanRace({ ...RCP.r, pc: RCP.pc, ...(RCP.who ? { at: Date.now() } : {}) });
+  if (RCP.who) {
+    if (!(await raceToClient(r))) return;
+  } else {
+    P.race = r;
+    saveProfile();
+  }
+  const own = !RCP.who;
+  RCP = null;
+  closeSheet();
+  if (own) render();
+};
+/* a programme that ends on race day (raceplan.js), offered while there is time for one and none is under way */
+const raceProgLine = (r, on, who = '') =>
+  !planFits(r.d, today()) || (on && on.race === r.d)
+    ? ''
+    : `<button class="nv-r rx-pace" data-act="raceProg" data-who="${who}"><span class="grow"><b>A programme to race day</b><small>${planWeeks(r.d, today())} weeks, the last one ending on the day</small></span>${ic('chev-r')}</button>`;
+let RPL = null;
+A.raceProg = ({ who } = {}) => {
+  const c = who === 'c' ? getClient(CC) : null,
+    r = c ? raceOfClient(c) : myRace();
+  if (!r || !planFits(r.d, today())) return;
+  RPL = { cid: c ? c.id : '', r, days: 4, open: '' };
+  openSheet(
+    `${sh('A programme to race day')}<div class="sheet-b" id="racePl"></div><div class="sheet-f"><button class="btn ghost" data-act="raceProgEd">${c ? 'Open in the builder' : 'Change it first'}</button><button class="btn ember" data-act="raceProgGo">${c ? 'Assign to ' + esc(c.name.split(' ')[0]) : 'Start it'}</button></div>`,
+  );
+  raceProgDraw();
+};
+function raceProgDraw() {
+  const b = $('#racePl'),
+    e = RPL;
+  if (!b || !e) return;
+  const p = racePlanMake(e.r, today(), e.days),
+    keep = b.scrollTop,
+    on = e.cid ? null : activeProg();
+  b.innerHTML = `<p class="small">${esc(raceTitle(e.r))}, ${esc(longDate(e.r.d))}. The weeks count back from the day.</p>
+    <div class="grp">Sessions a week</div><div class="chips" role="group" aria-label="Sessions a week">${[3, 4].map(n => `<button class="chip-b" data-act="raceProgN" data-n="${n}" aria-pressed="${e.days === n}">${n}</button>`).join('')}</div>
+    <div class="rx-pl">${planDates(p, today())
+      .map((w, i) => {
+        const k = String(i);
+        return `<div><button class="nv-r" data-act="raceProgOpen" data-k="${k}" aria-expanded="${e.open === k}"><span class="grow"><b>${esc(w.n)}<span class="muted"> · ${w.weeks === 1 ? '1 week' : w.weeks + ' weeks'}</span></b><small>${esc(niceDate(w.from))} to ${esc(niceDate(w.to))}. ${esc(Object.values(PLAN_BLOCKS).find(x => x.n === w.n).about)}</small></span>${ic(e.open === k ? 'chev-d' : 'chev-r')}</button>${
+          e.open === k
+            ? p.blocks[i].days
+                .map(
+                  d =>
+                    `<div class="rx-pd"><b>${esc(d.n)}</b><small>${esc(d.focus)}</small><span>${esc([...new Set(d.items.map(it => rcName(it.ex)))].join(', '))}</span></div>`,
+                )
+                .join('')
+            : ''
+        }</div>`;
+      })
+      .join('')}</div>
+    ${on ? `<p class="small muted">It takes the place of ${esc(on.n)}, which stays in your programmes.</p>` : ''}
+    <p class="tiny muted">General guidance, laid out by rules from the race. Stations use the race weight of ${e.cid ? 'their' : 'your'} division, and every part of it can be changed.</p>`;
+  b.scrollTop = keep;
+}
+A.raceProgN = ({ n }) => {
+  if (!RPL) return;
+  RPL.days = +n;
+  raceProgDraw();
+};
+A.raceProgOpen = ({ k }) => {
+  if (!RPL) return;
+  RPL.open = RPL.open === k ? '' : k;
+  raceProgDraw();
+};
+/* kept among the person's programmes, or in the coach's Library, before it is started, given or changed */
+function raceProgKeep() {
+  const p = { id: newId(), ...racePlanMake(RPL.r, today(), RPL.days) };
+  if (RPL.cid) p.tags = ['Hybrid race'];
+  delete p.tag;
+  saveProg(p);
+  return p.id;
+}
+A.raceProgGo = async () => {
+  if (!RPL) return;
+  const { cid } = RPL,
+    id = raceProgKeep();
+  RPL = null;
+  closeSheet();
+  if (!cid) return A.progUse({ id });
+  await assignItem(cid, 'prog', id);
+  renderClient();
+};
+A.raceProgEd = () => {
+  if (!RPL) return;
+  const { cid } = RPL,
+    id = raceProgKeep();
+  RPL = null;
+  closeSheet();
+  if (!cid) return A.progEdit({ id });
+  A.lbEdit({ id });
+  if (LB.ed) LB.ed.cid = cid; // Done then offers it to them
+};
 /* with no race set: a line in the page's last card */
 const raceRow = () =>
   myRace()

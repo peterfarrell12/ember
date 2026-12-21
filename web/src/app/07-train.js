@@ -128,7 +128,7 @@ A.progUse = ({ id, tpl }) => {
     saveProg(p);
     id = p.id;
   }
-  P.prog = { id, at: 0, n: 0, started: today() };
+  P.prog = { id, at: 0, n: 0, started: progStart(S.progs[id], today()) }; // one made for a race counts back from it
   saveProfile();
   closeAll();
   S.tab = 'train';

@@ -455,7 +455,7 @@ try {
     await p.click('[data-act="trainSetupGo"]');
     await p.waitForFunction(() => /Best fit/.test(document.querySelector('#sheets').innerText));
     const first = await text(p, '#sheets .scrim:last-child .list .res');
-    assert.match(first, /Hyrox/i);
+    assert.match(first, /Hybrid race/i);
     assert.match(first, /Best fit/);
     await p.context().close();
   });

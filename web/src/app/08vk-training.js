@@ -940,6 +940,7 @@ function progForClient(prog, over) {
     days: blocks ? blocks[0].days : prog.days,
     ...(prog.rule ? { rule: prog.rule } : {}),
     ...(blocks ? { blocks, bi: 0 } : {}),
+    ...(blocks && prog.race ? { race: prog.race } : {}), // its weeks count back from the race (raceplan.js)
   });
   if (blocks) out.blocks[0].days = out.days;
   const all = blocks ? out.blocks.flatMap(b => b.days) : out.days;

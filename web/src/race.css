@@ -48,6 +48,10 @@
   line-height: 1.15;
   touch-action: manipulation;
 }
+/* while the clock runs the foot of the sheet holds that button and nothing else */
+.sheet-f.rx-live > :not(.rx-tap) {
+  display: none;
+}
 .rx-sm {
   display: flex;
   justify-content: center;
@@ -101,6 +105,10 @@
 .rx-w small b {
   font-weight: 700;
   color: var(--ink);
+}
+.rx-w .rx-rw {
+  display: block;
+  white-space: nowrap;
 }
 .rx-r.now {
   margin: 0 calc(var(--s2) * -1);
@@ -369,6 +377,80 @@
 .rx-bt .btn {
   flex: 1 1 auto;
   width: auto;
+}
+
+/* pace and programme: two rows with one line between them */
+.rx-pace + .rx-pace {
+  margin-top: calc(var(--s3) * -1);
+  border-top: 0;
+}
+.rx-pl > div {
+  border-bottom: 1px solid var(--line);
+}
+.rx-pl .nv-r {
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.rx-pl .nv-r b .muted {
+  font-weight: 500;
+}
+.rx-pd {
+  padding: 0 0 var(--s3) var(--s3);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rx-pd > * {
+  display: block;
+}
+.rx-pd small {
+  color: var(--muted);
+}
+/* the choice made reads as made */
+#raceEd .chip-b[aria-pressed='true'],
+#racePl .chip-b[aria-pressed='true'],
+#pbSim .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+#raceEd .grid2 {
+  align-items: end;
+}
+.rx-pace {
+  border-block: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+}
+/* the run pace, up and down five seconds */
+.rx-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s5);
+  padding: var(--s4);
+  border-radius: 14px;
+  background: var(--ember-soft);
+  text-align: center;
+}
+.rx-step .icon-btn {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.rx-step > div {
+  min-width: 104px;
+}
+.rx-step b {
+  display: block;
+  font-family: var(--display, inherit);
+  font-size: 40px;
+  line-height: 1;
+}
+.rx-step span {
+  font-size: 13px;
 }
 
 /* ---------- setting a race, and its stations ---------- */

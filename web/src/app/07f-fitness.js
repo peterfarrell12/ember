@@ -459,6 +459,7 @@ function fitPlayer(b) {
   fitJump(at);
   const foot = b.closest('.sheet') && b.closest('.sheet').querySelector('.sheet-f');
   if (foot) foot.classList.toggle('wk-none', !WK.items.length);
+  raceFoot();
   // on a computer the steps of the exercise in hand sit beside the cards, until the person shuts them
   if (fitWide() && FV < 0 && !FH.off && at.cur >= 0 && !WK.items[at.cur].t.min && FH.i !== at.cur) fitHow(at.cur);
 }

@@ -632,7 +632,7 @@ function cgAnswer(k, yes) {
   const same = k === 'prog' && progSame(o);
   if (yes && k === 'prog') {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
-    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: today() };
+    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: progStart(S.progs.coach, today()) };
   }
   if (yes && k === 'rehab') {
     TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
