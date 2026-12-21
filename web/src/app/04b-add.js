@@ -78,7 +78,10 @@ I.q = el => {
   addTimer = setTimeout(renderAddList, 130);
 };
 document.addEventListener('dbready', () => {
-  if (ADD && $('#addList') && ADD.q.trim()) renderAddList();
+  if (!ADD || !$('#addList')) return;
+  if (ADD.q.trim() || ADD.cut) renderAddList();
+  // the shortcuts are offered while the list is on its way; without the everyday foods they have nothing to show
+  if (DB.st.gen === 'ready' && !DB.core.length && $('#addCuts')) $('#addCuts').remove();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'q' && ADD && !ADD.pick && mealLike(ADD.q) && !ADD.one) A.sayQ();
@@ -453,7 +456,7 @@ function addTilesNew(ctx) {
   return `<div class="stack" id="addTiles">
       <div class="tiles ways">${way('say', 'mic', 'Say it', 1)}${way('photo', 'camera', 'Photo')}${way('barcode', 'barcode', 'Barcode')}${way('quick', 'bolt', 'Quick add')}</div>
       ${
-        ctx.first || !DB.core.length
+        ctx.first || !(DB.core.length || DB.st.gen === 'loading')
           ? ''
           : `<div class="cuts" id="addCuts">${cut('season', s.icon, s.name, 1)}${SHORTCUTS.map(c => cut(c.k, c.icon, c.name)).join('')}<button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}<span class="ell">Water</span></button></div>`
       }
@@ -510,7 +513,7 @@ function cutHtml() {
         ? "What is in season is from Stop Food Waste's seasonal food calendar. Figures are from the UK food tables."
         : CUT_NOTES[c.k] ||
           'Averages from the UK food tables, not any one shop or brand. Portions are typical; open a food to weigh it.';
-  return `<div class="cut-h" id="cutHead"><button class="icon-btn" data-act="addCut" data-k="" aria-label="Back to Add">${ic('chev-l')}</button><h3>${esc(c.name)}</h3><span class="small muted">${esc(c.until || 'One tap adds it')}</span></div>${chips}<div class="list" id="cutList">${foods.map(x => foodRow(x.f, x.h ? 'Had before' : '')).join('')}</div>${c.k === 'hot' ? `<button class="btn sm ghost" data-act="addOther" data-k="caf" style="align-self:flex-start">${ic('cup')} Count caffeine instead</button>` : ''}<p class="tiny muted">${note}</p>`;
+  return `<div class="cut-h" id="cutHead"><button class="icon-btn" data-act="addCut" data-k="" aria-label="Back to Add">${ic('chev-l')}</button><h3>${esc(c.name)}</h3><span class="small muted">${esc(c.until || 'One tap adds it')}</span></div>${chips}<div class="list" id="cutList">${foods.map(x => foodRow(x.f, x.h ? 'Had before' : '')).join('') || (DB.st.gen === 'loading' ? '<div class="busy"><div class="spinner"></div>Loading the food database</div>' : '')}</div>${c.k === 'hot' ? `<button class="btn sm ghost" data-act="addOther" data-k="caf" style="align-self:flex-start">${ic('cup')} Count caffeine instead</button>` : ''}<p class="tiny muted">${note}</p>`;
 }
 A.addCut = ({ k }) => {
   if (!ADD) return;

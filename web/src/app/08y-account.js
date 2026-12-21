@@ -650,6 +650,7 @@ async function offerMove() {
     for (const [kind, id, data] of docs.filter(d => d[0] !== 'profile')) await Store.backend.set(kind, id, data);
     await Store.backend.set('profile', undefined, mine);
     LS.set('ember:move:' + Store.uid, 'yes');
+    Store.open(); // what was asked for as the app opened is from before the move
   } catch (e) {
     toast('Could not move your diary. It is still on this device. Try again later.');
   }

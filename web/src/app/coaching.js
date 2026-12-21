@@ -643,11 +643,24 @@ export function coachingApi(client, userId) {
     end: linkId => rpc('coach_link_update', { p_link: linkId, p_action: 'end' }),
     /** Client: send the shared copy to the coach. */
     publish: copy => rpc('coach_publish', { p_data: copy }),
-    /** Coach: what each active client has sent, by link id. */
-    async statuses() {
-      const { data, error } = await client.from('coach_status').select('link_id, data, updated_at');
+    /** Coach: what each active client has sent, by link id. `had` is the last answer, so only what is new is read. */
+    async statuses(had = null) {
+      const read = async ids => {
+        const q = client.from('coach_status').select('link_id, data, updated_at'),
+          { data, error } = await (ids ? q.in('link_id', ids) : q);
+        if (error) fail(error);
+        return Object.fromEntries(data.map(r => [r.link_id, r]));
+      };
+      if (!had || !Object.keys(had).length) return read(null);
+      // a copy holds weeks of a client's days, and most have not changed since the last look a few seconds ago:
+      // ask when each was last sent, and read again only those that are newer
+      const { data, error } = await client.from('coach_status').select('link_id, updated_at');
       if (error) fail(error);
-      return Object.fromEntries(data.map(r => [r.link_id, r]));
+      const now = data.filter(r => !had[r.link_id] || had[r.link_id].updated_at !== r.updated_at).map(r => r.link_id),
+        fresh = !now.length ? {} : await read(now.length > 40 ? null : now);
+      return Object.fromEntries(
+        data.map(r => [r.link_id, fresh[r.link_id] || had[r.link_id]]).filter(([, row]) => row),
+      );
     },
     /** What has been set on a link (the client reads their own; the coach reads what they set). */
     async assigned(linkId) {
@@ -683,6 +696,33 @@ export function coachingApi(client, userId) {
       if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return data.map(m => ({ ...m, mine: m.sender === userId }));
+    },
+    /**
+     * The first look at every conversation, oldest first: the newest messages, going back page by page until it
+     * meets `known`, the newest id this device already holds (0 for none, which reads them all).
+     */
+    async messagesNew(known = 0) {
+      const page = (more, before) => {
+        let q = client
+          .from('coach_messages')
+          .select('id, link_id, sender, body, ref, media, created_at' + more)
+          .order('id', { ascending: false })
+          .limit(500);
+        if (before) q = q.lt('id', before);
+        return q;
+      };
+      let more = ', side',
+        rows = [],
+        before = 0;
+      for (;;) {
+        let { data, error } = await page(more, before);
+        if (error && more) ({ data, error } = await page((more = ''), before));
+        if (error) fail(error);
+        rows = rows.concat(data);
+        if (data.length < 500 || data[data.length - 1].id <= known) break;
+        before = data[data.length - 1].id;
+      }
+      return rows.reverse().map(m => ({ ...m, mine: m.sender === userId }));
     },
     /**
      * Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. `side` is

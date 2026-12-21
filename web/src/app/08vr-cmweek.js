@@ -64,7 +64,7 @@ function cmSourcesRows() {
   // eslint-disable-next-line no-undef
   if (asked && typeof MH === 'object' && MH.live === undefined && !MH.loading && typeof mhLoad === 'function')
     // eslint-disable-next-line no-undef
-    setTimeout(() => mhLoad().then(() => S.tab === 'home' && !sheets.length && render()), 0);
+    setTimeout(() => mhLoad().then(() => S.tab === 'home' && drawSoon(() => S.tab === 'home')), 0);
   return cmSources({
     clients: real.length,
     samples: dhClients().filter(c => c.kind === 'sample').length,

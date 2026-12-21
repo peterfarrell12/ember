@@ -26,7 +26,8 @@ export const num = (v, d = 0) => {
   const n = parseFloat(String(v).replace(',', '.'));
   return isFinite(n) ? n : d;
 };
-export const fmt = n => r0(n).toLocaleString('en-IE');
+const WHOLE = new Intl.NumberFormat('en-IE'); // kept, because making one for every figure on a page is slow
+export const fmt = n => WHOLE.format(r0(n));
 export const clone = o => JSON.parse(JSON.stringify(o));
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

@@ -671,7 +671,8 @@ async function slotsLoad() {
       if (was[i] !== null && $('#' + id)) $('#' + id).value = was[i];
     });
   }
-  if (isCoach() && (!sheets.length || $('#slBody'))) render(); // the fortnight ahead, behind the sheet, shows a booking
+  if (isCoach() && !sheets.length) drawSoon();
+  else if (isCoach() && $('#slBody')) render(); // the fortnight ahead, behind the sheet, shows a booking
 }
 function coSlotsHtml() {
   const list = (SL.list || []).filter(x => Date.parse(x.starts_at) > Date.now() - 36e5),

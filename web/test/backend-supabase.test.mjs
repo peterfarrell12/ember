@@ -10,11 +10,12 @@ function fakeClient({ fail } = {}) {
   const calls = [];
   const from = table => {
     assert.equal(table, 'user_docs');
-    const q = { op: 'select', filters: {}, cols: '', row: null, single: false, max: Infinity };
+    const q = { op: 'select', filters: {}, cols: '', row: null, single: false, max: Infinity, or: () => true };
     const run = async () => {
       calls.push({ op: q.op, ...q.filters });
       if (fail) return fail(q);
-      const match = r => Object.entries(q.filters).every(([k, v]) => r[k] === v);
+      const match = r =>
+        Object.entries(q.filters).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)) && q.or(r);
       if (q.op === 'upsert') {
         const i = rows.findIndex(r => r.user_id === q.row.user_id && r.kind === q.row.kind && r.id === q.row.id);
         if (i >= 0) rows[i] = q.row;
@@ -33,6 +34,13 @@ function fakeClient({ fail } = {}) {
       upsert: row => ((q.op = 'upsert'), (q.row = structuredClone(row)), b),
       delete: () => ((q.op = 'delete'), b),
       eq: (k, v) => ((q.filters[k] = v), b),
+      in: (k, v) => ((q.filters[k] = v), b),
+      or: said => {
+        const day = /^kind\.in\.\(profile,meta\),and\(kind\.eq\.days,id\.eq\.([\d-]+)\)$/.exec(said);
+        assert.ok(day, 'the one shape the app asks for: ' + said);
+        q.or = r => ['profile', 'meta'].includes(r.kind) || (r.kind === 'days' && r.id === day[1]);
+        return b;
+      },
       limit: n => ((q.max = n), b),
       maybeSingle: () => ((q.single = true), b),
       then: (ok, bad) => run().then(ok, bad),
@@ -111,4 +119,43 @@ test('a refusal is final, not retried', async () => {
   await assert.rejects(denied.set('days', 'd', {}), e => e.code === 'failed' && e.status === 403);
   assert.equal(storeError({ status: 401, message: 'JWT expired' }).code, 'failed');
   assert.equal(storeError({ status: 400, message: 'bad request' }).code, 'failed');
+});
+
+test('opening asks three questions for everything the first screen needs, and answers as get and list do', async () => {
+  const c = fakeClient();
+  const b = supabaseBackend(c, 'u1');
+  await b.set('profile', undefined, { xp: 10 });
+  await b.set('meta', 'shop', { rows: [] });
+  await b.set('days', '2026-12-21', { w: 500 });
+  await b.set('days', '2026-12-20', { w: 250 });
+  await b.set('foods', 'a', { n: 'Soda bread' });
+  await b.set('recipes', 'r', { n: 'Stew' });
+  await b.set('cl', 'x', { n: 'Aoife' });
+  c.calls.length = 0;
+  const from = b.opening('2026-12-21');
+  assert.deepEqual(await from('profile'), await b.get('profile'));
+  assert.deepEqual(await from('meta', 'shop'), { rows: [] });
+  assert.equal(await from('meta', 'cycle'), null, 'a document that does not exist');
+  assert.deepEqual(await from('days', '2026-12-21'), { w: 500 });
+  assert.deepEqual(await from('foods'), await b.list('foods'));
+  assert.deepEqual(await from('recipes'), [{ n: 'Stew', id: 'r' }]);
+  assert.deepEqual(await from('programs'), []);
+  assert.deepEqual(await from('cl'), [{ n: 'Aoife', id: 'x' }]);
+  assert.equal(from('days', '2026-12-20'), null, 'another day was not asked for');
+  assert.equal(from('drafts'), null, 'nor was a kind the first screen does not need');
+  assert.equal(c.calls.length, 5, 'three together, and the two compared with above');
+});
+
+test('opening leaves a kind that may not have come whole to its own question', async () => {
+  const c = fakeClient();
+  const b = supabaseBackend(c, 'u1');
+  for (let i = 0; i < 999; i++) await b.set('foods', 'f' + i, { n: 'Food ' + i });
+  await b.set('programs', 'p', { n: 'Strength' });
+  await b.set('recipes', 'r', { n: 'Stew' });
+  assert.deepEqual(await b.opening('2026-12-21')('recipes'), [{ n: 'Stew', id: 'r' }]);
+});
+
+test('opening with no connection says so to whoever reads, as get does', async () => {
+  const b = supabaseBackend(fakeClient({ fail: () => Promise.reject(new TypeError('Failed to fetch')) }), 'u1');
+  await assert.rejects(b.opening('2026-12-21')('profile'), e => e.code === 'unavailable');
 });

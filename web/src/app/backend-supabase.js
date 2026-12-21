@@ -58,6 +58,37 @@ export function supabaseBackend(client, userId) {
       const rows = await guard(() => docs().select('id, data').eq('kind', kind).limit(500));
       return (rows || []).map(r => ({ ...r.data, id: r.id }));
     },
+    /**
+     * Everything the app needs before its first screen, asked for together instead of one after another: the small
+     * documents, the person's own foods, recipes and programmes, and a coach's client records. Returns a function
+     * that gives the promise of one document (a kind and an id) or of a whole kind (no id), or null for anything
+     * that was not asked for. A kind too long to be sure it came whole is left to list().
+     * @param {string} day the day to read from the diary, 'YYYY-MM-DD'
+     */
+    opening(day) {
+      const FULL = 1000; // the most rows one answer can hold: at that, some may be missing
+      const ask = q => {
+        const rows = guard(() => q(docs().select('kind, id, data')).limit(FULL)).then(r => r || []);
+        rows.catch(() => {}); // whoever reads a document hears about it
+        return rows;
+      };
+      const small = ask(q => q.or(`kind.in.(profile,meta),and(kind.eq.days,id.eq.${day})`)),
+        lists = ask(q => q.in('kind', ['recipes', 'foods', 'programs'])),
+        clients = ask(q => q.eq('kind', 'cl'));
+      const of = { profile: small, meta: small, recipes: lists, foods: lists, programs: lists, cl: clients };
+      return (kind, id) => {
+        const rows = kind === 'days' ? (id === day ? small : null) : of[kind];
+        if (!rows) return null;
+        const list = id === undefined && kind !== 'profile';
+        return rows.then(all => {
+          if (all.length >= FULL) return list ? this.list(kind) : this.get(kind, id);
+          const mine = all.filter(r => r.kind === kind);
+          if (list) return mine.slice(0, 500).map(r => ({ ...r.data, id: r.id }));
+          const row = mine.find(r => r.id === (id || ''));
+          return row ? row.data : null;
+        });
+      };
+    },
     /** Create or replace a document. */
     async set(kind, id, data) {
       await guard(() =>

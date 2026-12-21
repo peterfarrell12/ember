@@ -14,6 +14,7 @@ import {
   findMatch,
   photoOk,
   msgRef,
+  coachingApi,
 } from '../src/app/coaching.js';
 
 const full = () => ({
@@ -522,4 +523,72 @@ test('a day of every habit the coach set goes whatever is shared, and an activit
     tr.ev.map(e => e.id),
     ['h:2026-11-24', 's1'],
   );
+});
+
+/* just enough of the database for the two reads below: it answers with rows and remembers what was asked */
+function fakeTables(tables) {
+  const asked = [];
+  const from = table => {
+    const q = { table, cols: '', ids: null, before: Infinity, max: Infinity, down: false };
+    const b = {
+      select: cols => ((q.cols = cols), b),
+      in: (k, ids) => ((q.ids = ids), b),
+      lt: (k, v) => ((q.before = v), b),
+      order: (k, o) => ((q.down = !o.ascending), b),
+      limit: n => ((q.max = n), b),
+      then: (ok, bad) => {
+        asked.push(q);
+        let rows = tables[table].filter(r => (!q.ids || q.ids.includes(r.link_id)) && !(r.id >= q.before));
+        if (q.down) rows = rows.slice().sort((x, y) => y.id - x.id);
+        const keep = q.cols.split(', ');
+        const data = rows
+          .slice(0, q.max)
+          .map(r => Object.fromEntries(Object.entries(r).filter(([k]) => keep.includes(k))));
+        return Promise.resolve({ data, error: null }).then(ok, bad);
+      },
+    };
+    return b;
+  };
+  return { from, asked };
+}
+
+test('a second look at what clients sent reads only the copies that are new', async () => {
+  const rows = ['a', 'b', 'c'].map(link_id => ({ link_id, data: { n: 1 }, updated_at: '09:00' })),
+    c = fakeTables({ coach_status: rows }),
+    api = coachingApi(c, 'me');
+  const first = await api.statuses({});
+  assert.deepEqual(Object.keys(first), ['a', 'b', 'c']);
+  assert.equal(c.asked.length, 1);
+  // nothing sent since: only the dates are read, and the copies are the ones already held
+  assert.deepEqual(await api.statuses(first), first);
+  assert.equal(c.asked.length, 2);
+  assert.ok(!c.asked[1].cols.includes('data'));
+  // one client sent something, one is gone and one is new
+  rows[1] = { link_id: 'b', data: { n: 2 }, updated_at: '09:05' };
+  rows[2] = { link_id: 'd', data: { n: 1 }, updated_at: '09:06' };
+  const next = await api.statuses(first);
+  assert.deepEqual(Object.keys(next), ['a', 'b', 'd']);
+  assert.equal(next.a, first.a);
+  assert.deepEqual(next.b.data, { n: 2 });
+  assert.deepEqual(c.asked.at(-1).ids, ['b', 'd']);
+});
+
+test('the first look at messages reads back from the newest to what this device holds', async () => {
+  const coach_messages = Array.from({ length: 1200 }, (_, i) => ({
+      id: i + 1,
+      link_id: 'a',
+      sender: i % 2 ? 'me' : 'x',
+    })),
+    c = fakeTables({ coach_messages }),
+    api = coachingApi(c, 'me');
+  const near = await api.messagesNew(1150);
+  assert.equal(c.asked.length, 1);
+  assert.deepEqual([near.length, near[0].id, near.at(-1).id], [500, 701, 1200], 'oldest first');
+  assert.equal(near.at(-1).mine, true);
+  c.asked.length = 0;
+  assert.equal((await api.messagesNew(600)).length, 1000);
+  assert.equal(c.asked.length, 2);
+  const all = await api.messagesNew();
+  assert.deepEqual([all.length, all[0].id], [1200, 1]);
+  assert.equal(new Set(all.map(m => m.id)).size, 1200, 'none twice');
 });

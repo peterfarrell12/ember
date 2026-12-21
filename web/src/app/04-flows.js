@@ -2435,6 +2435,8 @@ async function boot() {
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
+  } finally {
+    Store.opened();
   }
   S.ready = true;
   lastSync = Date.now();
@@ -2458,16 +2460,24 @@ async function boot() {
   cyHkTick(); // periods from Apple Health, where she switched that on
   rpMineLoad(); // an answer from Ember to something they reported (08wr-report.js)
   initAI();
-  loadDB('gen');
+  // the everyday food list, ready before it is asked for (the Add sheet asks for it by itself). With an account it
+  // waits a moment, or for the person's first touch: on a phone it took the connection and the processor from the
+  // first screen
+  if (Store.durable) {
+    const go = () => loadDB('gen');
+    setTimeout(go, 2500);
+    for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, go, { once: true, capture: true });
+  } else loadDB('gen');
   pullAssign();
   publishStatus();
   publishSquad();
   loadCommunity();
   if (isCoach()) loadLive();
   if (P.onboarded) backfillUsage();
-  loadGym().then(() => {
-    if (!sheets.length) render();
-  });
+  if (FEATURES.gym)
+    loadGym().then(() => {
+      if (!sheets.length) render();
+    });
 }
 A.retryBoot = () => {
   $('#main').innerHTML =
