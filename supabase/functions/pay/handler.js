@@ -22,7 +22,13 @@
 //
 // Requests:
 //   from the app, signed in     account, connect, request, withdraw, stop, keep, link_ended, leaving,
+//                               refund, stripe_money (a coach's disputes, payouts and balance, read on request),
 //                               plans, subscribe, change, billing, unsubscribe, resubscribe
+//
+// Money wave C (December 2026): card payments from clients are for the owner's testers first (ember_settings
+// `client_pay`, read through db.payFor); a request can be for a client's term or one part of a sale's payment
+// plan, with the amount read from the database (db.askFacts), never from the app; and a coach can give money
+// back from Ember (`refund`), which Stripe then reports as it always did (charge.refunded).
 //   from anyone with a link     what a request is for, and the hand-over to Stripe's payment page
 //   from Stripe                 its notices
 
@@ -125,6 +131,25 @@ export const invoiceSub = (inv) => {
   return typeof id === "string" ? id : (id && id.id) || "";
 };
 
+/**
+ * How often a term's fee comes round, as Stripe counts it: [interval, count]. A fee paid in full is one payment.
+ * The keys are TERM_EVERY's in the app's terms.js.
+ */
+export const TERM_STRIPE = {
+  week: ["week", 1],
+  "4wk": ["week", 4],
+  month: ["month", 1],
+  "3mo": ["month", 3],
+  "6mo": ["month", 6],
+  "12mo": ["year", 1],
+  full: ["once", 1],
+};
+/** A sum of money in cents, if it is one a request can carry (1 to 5,000), else null. */
+export const toCents = (v) => {
+  const n = Math.round(Number(v) * 100);
+  return Number.isFinite(n) && n >= 100 && n <= 500000 ? n : null;
+};
+
 /** What either side may be told about a request: never Stripe's identifiers. */
 const shown = (r) => ({
   id: r.id,
@@ -137,9 +162,13 @@ const shown = (r) => ({
   amount: r.amount,
   currency: r.currency,
   every: r.every,
+  every_n: r.every_n || 1,
   trial_days: r.trial_days || 0,
   status: r.status,
   period_end: r.period_end || null,
+  term_id: r.term_id || null,
+  sale_id: r.sale_id || null,
+  part_ref: r.part_ref || null,
 });
 
 /**
@@ -169,6 +198,8 @@ export function createHandler(deps) {
   // (STRIPE_CONNECT_WEBHOOK_SECRET). The owner left it off in December 2026: Ember bills coaches for their
   // plans, and coaches bill their clients themselves.
   const connectOn = () => ready() && !!(deps.hookSecrets && deps.hookSecrets[1]);
+  // and then only for whom the owner opened it (ember_settings client_pay: off, testers, on)
+  const connectFor = async (userId) => connectOn() && (!db.payFor || !!(await db.payFor(userId)));
   const newCode =
     deps.random ||
     (() => {
@@ -258,7 +289,7 @@ export function createHandler(deps) {
               currency: r.currency,
               unit_amount: r.amount,
               product_data: { name: r.name },
-              ...(sub ? { recurring: { interval: r.every } } : {}),
+              ...(sub ? { recurring: { interval: r.every, interval_count: r.every_n || 1 } } : {}),
             },
           },
         ],
@@ -463,11 +494,11 @@ export function createHandler(deps) {
               /* shown as it was last known */
             }
           }
-          return ok({ set_up: ready(), connect: connectOn(), connected: !!a, ready: !!(a && a.ready), submitted: !!(a && a.submitted), fee });
+          return ok({ set_up: ready(), connect: await connectFor(user.id), connected: !!a, ready: !!(a && a.ready), submitted: !!(a && a.submitted), fee });
         }
         if (action === "connect") {
           if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
-          if (!connectOn()) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
+          if (!(await connectFor(user.id))) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
           let a = await db.getAccount(user.id);
           if (!a) {
             // the coach's own account: they pay Stripe's fees, Stripe carries the risk, and they get Stripe's
@@ -500,8 +531,116 @@ export function createHandler(deps) {
         }
 
         /* --- asking someone to pay --- */
+        if (action === "request" && (body.term || body.sale)) {
+          // Ask to pay (wave C): a client's term, or one part of a sale's plan. What is asked is the database's.
+          if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          if (!(await connectFor(user.id))) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
+          const acct = await db.getAccount(user.id);
+          if (!acct || !acct.ready) return fail(409, "not_ready", "Finish setting up Stripe first.");
+          const term = body.term ? String(body.term) : null,
+            sale = term ? null : String(body.sale || ""),
+            ref = term ? null : String(body.part || "");
+          const f = db.askFacts ? await db.askFacts(user.id, term, sale, ref) : null;
+          if (!f) return fail(404, "not_found", "There is nothing to ask for there now.");
+          const [every, n] = f.k === "term" ? TERM_STRIPE[f.every] || ["month", 1] : ["once", 1];
+          const amount = toCents(f.k === "term" ? f.fee : f.left);
+          if (!amount) return fail(400, "bad_amount", "Card payments through Ember are from 1 to 5,000.");
+          const currency = String(f.currency || "").toLowerCase();
+          if (!["eur", "gbp"].includes(currency)) return fail(400, "bad_currency", "Card payments are in euro or sterling.");
+          // asking twice for the same thing gives the same link
+          const had = db.openAsk ? await db.openAsk(user.id, term, sale, ref) : null;
+          if (had) return ok({ request: shown(had), url: payPage(had.code) });
+          let link = null;
+          if (f.link_id) {
+            link = await db.getLink(String(f.link_id));
+            if (link && (link.coach_id !== user.id || link.client_id === link.coach_id)) link = null;
+          }
+          const label = String(body.name || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 60);
+          const r = await db.addRequest({
+            code: newCode(),
+            coach_id: user.id,
+            link_id: link ? link.id : null,
+            client_id: link && ["active", "paused"].includes(link.status) ? link.client_id : null,
+            coach_name: String((link && link.coach_name) || body.coach_name || "").slice(0, 40),
+            name: label || (f.k === "term" ? "Coaching" : f.ref === "dep" ? "Deposit" : "Payment"),
+            amount,
+            currency,
+            every,
+            every_n: n,
+            trial_days: 0,
+            status: "open",
+            term_id: term,
+            sale_id: sale || null,
+            part_ref: ref || null,
+          });
+          return ok({ request: shown(r), url: payPage(r.code) });
+        }
+        if (action === "refund") {
+          // money given back from Ember: the coach's own account, a payment Stripe took for them, up to what it was
+          if (!ready() || !(await connectFor(user.id))) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
+          const rc = db.getReceipt ? await db.getReceipt(String(body.id || "")) : null;
+          if (!rc || rc.coach_id !== user.id || !(rc.amount > 0) || /^refund:/.test(rc.id))
+            return fail(404, "not_found", "That payment was not found.");
+          const acct = await db.getAccount(user.id);
+          if (!acct) return fail(409, "not_ready", "Your Stripe account is no longer connected.");
+          const want = body.amount == null ? rc.amount : Math.round(Number(body.amount));
+          if (!(want >= 1 && want <= rc.amount)) return fail(400, "bad_amount", "That is more than was paid.");
+          let pi = /^pi_/.test(rc.id) ? rc.id : "";
+          if (!pi && /^in_/.test(rc.id)) {
+            const pays = await stripe("GET", "/invoice_payments", { invoice: rc.id, limit: 1 }, acct.stripe_account);
+            const p = pays && Array.isArray(pays.data) && pays.data[0] && pays.data[0].payment;
+            pi = p && typeof p.payment_intent === "string" ? p.payment_intent : (p && p.payment_intent && p.payment_intent.id) || "";
+          }
+          if (!pi) return fail(409, "not_allowed", "Give this one back from your Stripe dashboard.");
+          const once = String(body.once || "").replace(/[^a-z0-9]/gi, "").slice(0, 40);
+          const made = await stripe(
+            "POST",
+            "/refunds",
+            { payment_intent: pi, amount: want, metadata: { ember_receipt: rc.id } },
+            acct.stripe_account,
+            "ember-refund-" + rc.id + "-" + want + (once ? "-" + once : ""),
+          );
+          // Stripe's own notice (charge.refunded) writes it into the ledger, as for a refund made in Stripe
+          return ok({ refund: { status: String(made.status || "pending"), amount: Number(made.amount) || want } });
+        }
+        if (action === "stripe_money") {
+          // read on request, never kept: the coach's disputes, payouts and balance on their own account
+          if (!ready() || !(await connectFor(user.id))) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
+          const acct = await db.getAccount(user.id);
+          if (!acct || !acct.ready) return fail(409, "not_ready", "Finish setting up Stripe first.");
+          const [dis, pay, bal] = await Promise.all([
+            stripe("GET", "/disputes", { limit: 10 }, acct.stripe_account),
+            stripe("GET", "/payouts", { limit: 10 }, acct.stripe_account),
+            stripe("GET", "/balance", null, acct.stripe_account),
+          ]);
+          const day = (s) => (s > 0 ? new Date(s * 1000).toISOString().slice(0, 10) : null);
+          const list = (x) => (x && Array.isArray(x.data) ? x.data : []);
+          const sum = (a) =>
+            (Array.isArray(a) ? a : []).map((b) => ({ amount: Number(b.amount) || 0, currency: String(b.currency || "") }));
+          return ok({
+            disputes: list(dis).map((d) => ({
+              amount: Number(d.amount) || 0,
+              currency: String(d.currency || ""),
+              status: String(d.status || ""),
+              reason: String(d.reason || ""),
+              on: day(d.created),
+              by: day(d.evidence_details && d.evidence_details.due_by),
+            })),
+            payouts: list(pay).map((p) => ({
+              amount: Number(p.amount) || 0,
+              currency: String(p.currency || ""),
+              status: String(p.status || ""),
+              on: day(p.arrival_date),
+            })),
+            balance: { available: sum(bal && bal.available), pending: sum(bal && bal.pending) },
+          });
+        }
         if (action === "request") {
           if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          if (!(await connectFor(user.id))) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
           const acct = await db.getAccount(user.id);
           if (!acct || !acct.ready) return fail(409, "not_ready", "Finish setting up Stripe first.");
           const offer = await db.getOffer(String(body.offer || ""));
@@ -724,6 +863,7 @@ export function createHandler(deps) {
             amount: r.amount,
             currency: r.currency,
             every: r.every,
+            every_n: r.every_n || 1,
             trial_days: r.trial_days || 0,
             status: r.status,
             period_end: r.period_end || null,

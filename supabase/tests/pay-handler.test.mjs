@@ -37,7 +37,7 @@ const ON_SALE = [
   PRICE("price_pro", "ember_coach_pro_month", 9900, "exclusive"),
   PRICE("price_unlimited", "ember_coach_unlimited_month", 29900, "exclusive"),
 ];
-function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false, plans = null, sellTo = null } = {}) {
+function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false, plans = null, sellTo = null, payTo = null } = {}) {
   const t = {
     accounts: new Map(), // coach id -> row
     offers: new Map([
@@ -49,6 +49,7 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
     receipts: new Map(),
     ents: new Map(),
     events: new Set(),
+    facts: new Map(), // "term:<id>" or "part:<sale>:<ref>" -> what pay_ask_facts would answer
     calls: [],
     // Stripe's side
     stripe: { accounts: {}, subs: {}, n: 0, prices: [...ON_SALE] },
@@ -101,6 +102,20 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
       // the one place the figures live (ember_plans, ember_settings), when the test gives it
       ...(plans ? { plans: async () => plans } : {}),
       ...(sellTo ? { salesFor: async (u) => sellTo.includes(u) } : {}),
+      ...(payTo ? { payFor: async (u) => payTo.includes(u) } : {}),
+      askFacts: async (coach, term, sale, ref) =>
+        coach === COACH ? copy(t.facts.get(term ? "term:" + term : "part:" + sale + ":" + ref)) : null,
+      openAsk: async (coach, term, sale, ref) =>
+        copy(
+          find(
+            t.requests,
+            (r) =>
+              r.coach_id === coach &&
+              ["open", "active", "late"].includes(r.status) &&
+              (term ? r.term_id === term : r.sale_id === sale && r.part_ref === ref),
+          ),
+        ),
+      getReceipt: async (id) => copy(t.receipts.get(id)),
       seenEvent: async (id) => t.events.has(id),
       markEvent: async (id) => void t.events.add(id),
     },
@@ -126,6 +141,11 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
         const p = S.prices.find((x) => x.id === path.slice(8));
         return p ? reply(200, p) : reply(404, { error: { message: "No such price" } });
       }
+      if (path === "/refunds") return reply(200, { id: "re_" + ++S.n, status: "succeeded", amount: Number(body.amount) });
+      if (path === "/invoice_payments") return reply(200, { data: [{ payment: { type: "payment_intent", payment_intent: "pi_of_" + new URL(url).searchParams.get("invoice") } }] });
+      if (path === "/disputes") return reply(200, { data: [{ id: "dp_1", amount: 12000, currency: "eur", status: "needs_response", reason: "fraudulent", created: Math.floor(NOW / 1000), evidence_details: { due_by: END } }] });
+      if (path === "/payouts") return reply(200, { data: [{ id: "po_1", amount: 30000, currency: "eur", status: "paid", arrival_date: Math.floor(NOW / 1000) }] });
+      if (path === "/balance") return reply(200, { available: [{ amount: 5000, currency: "eur" }], pending: [{ amount: 1200, currency: "eur" }] });
       if (path === "/billing_portal/sessions") return reply(200, { url: "https://billing.stripe.example/" + body.customer });
       if (path.startsWith("/subscriptions/")) {
         const id = path.slice(15),
@@ -269,9 +289,13 @@ test("asking a client to pay copies the terms from the coach's own price list, a
     amount: 12000,
     currency: "eur",
     every: "month",
+    every_n: 1,
     trial_days: 7,
     status: "open",
     period_end: null,
+    term_id: null,
+    sale_id: null,
+    part_ref: null,
   });
   assert.equal(r.body.url, APP + "pay.html?c=codecodecodecodecode1000");
   // for someone who is not a client yet: no link, and the coach's name as given
@@ -299,6 +323,7 @@ test("the link: anyone holding it sees what it is for, and is handed to Stripe's
     amount: 12000,
     currency: "eur",
     every: "month",
+    every_n: 1,
     trial_days: 7,
     status: "open",
     period_end: null,
@@ -321,6 +346,7 @@ test("the link: anyone holding it sees what it is for, and is handed to Stripe's
     "line_items[0][price_data][unit_amount]": "12000",
     "line_items[0][price_data][product_data][name]": "Monthly coaching",
     "line_items[0][price_data][recurring][interval]": "month",
+    "line_items[0][price_data][recurring][interval_count]": "1",
     "subscription_data[metadata][request]": id,
     "subscription_data[trial_period_days]": "7",
   });
@@ -736,4 +762,91 @@ test("the tiers, the free days and who is offered a plan are the database's", as
   const zs = last(z.t, "/checkout/sessions").body;
   assert.equal(zs["subscription_data[trial_period_days]"], undefined);
   assert.equal(zs.payment_method_collection, undefined);
+});
+
+/* ---------- Money wave C ---------- */
+test("card payments from clients are for the owner's testers: nobody else is told they are open or can start", async () => {
+  const { h, withAccount } = setup({ payTo: [OTHER] });
+  withAccount();
+  assert.equal((await post(h, "coach-token", { action: "account" })).body.connect, false);
+  assert.equal((await post(h, "coach-token", { action: "connect" })).body.error.code, "connect_off");
+  assert.equal((await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.error.code, "connect_off");
+  assert.equal((await post(h, "coach-token", { action: "stripe_money" })).body.error.code, "connect_off");
+  const on = setup({ payTo: [COACH] });
+  on.withAccount();
+  assert.equal((await post(on.h, "coach-token", { action: "account" })).body.connect, true);
+  // and never without the Connect notices' secret, whoever is on the list
+  const off = setup({ payTo: [COACH], connect: false });
+  off.withAccount();
+  assert.equal((await post(off.h, "coach-token", { action: "account" })).body.connect, false);
+});
+
+test("Ask to pay a term: the fee and how often are the database's, every 4 weeks is four weeks at Stripe, and asking again gives the same link", async () => {
+  const { h, t, withAccount } = setup({ payTo: [COACH] });
+  withAccount();
+  const TERM = U(8);
+  assert.equal((await post(h, "coach-token", { action: "request", term: TERM })).body.error.code, "not_found");
+  t.facts.set("term:" + TERM, { k: "term", name: "Aoife", link_id: LINK, fee: 120, currency: "EUR", every: "4wk" });
+  const r = await post(h, "coach-token", { action: "request", term: TERM, amount: 1, name: "Coaching, every 4 weeks" });
+  assert.equal(r.status, 200);
+  const q = r.body.request;
+  assert.deepEqual([q.amount, q.currency, q.every, q.every_n, q.term_id, q.client_id, q.name], [12000, "eur", "week", 4, TERM, CLIENT, "Coaching, every 4 weeks"]);
+  const again = await post(h, "coach-token", { action: "request", term: TERM });
+  assert.equal(again.body.request.id, q.id);
+  assert.equal(t.requests.size, 1);
+  await h.page({ code: q.code });
+  const s = last(t, "/checkout/sessions");
+  assert.deepEqual([s.body["line_items[0][price_data][recurring][interval]"], s.body["line_items[0][price_data][recurring][interval_count]"]], ["week", "4"]);
+  // somebody else asks nothing of this term
+  t.accounts.set(OTHER, { coach_id: OTHER, stripe_account: "acct_7", ready: true, submitted: true });
+  const other = setup({ payTo: [COACH, OTHER] });
+  assert.equal((await post(other.h, "other-token", { action: "request", term: TERM })).body.error.code, "not_ready");
+  // a year paid in one go, and a fee over what a card request carries
+  t.facts.set("term:" + U(9), { k: "term", name: "B", link_id: null, fee: 900, currency: "GBP", every: "full" });
+  const full = (await post(h, "coach-token", { action: "request", term: U(9) })).body.request;
+  assert.deepEqual([full.every, full.every_n, full.currency, full.link_id], ["once", 1, "gbp", null]);
+  t.facts.set("term:" + U(0), { k: "term", name: "C", link_id: null, fee: 9000, currency: "EUR", every: "month" });
+  assert.equal((await post(h, "coach-token", { action: "request", term: U(0) })).body.error.code, "bad_amount");
+});
+
+test("Ask to pay one part of a sale's plan: what is left of it, once", async () => {
+  const { h, t, withAccount } = setup({ payTo: [COACH] });
+  withAccount();
+  const SALE = U(8);
+  t.facts.set("part:" + SALE + ":dep", { k: "part", name: "Aoife Byrne", link_id: null, left: 150, currency: "EUR", due: "2026-12-01", ref: "dep" });
+  const r = (await post(h, "coach-token", { action: "request", sale: SALE, part: "dep" })).body.request;
+  assert.deepEqual([r.amount, r.every, r.sale_id, r.part_ref, r.name, r.term_id], [15000, "once", SALE, "dep", "Deposit", null]);
+  assert.equal((await post(h, "coach-token", { action: "request", sale: SALE, part: "i9" })).body.error.code, "not_found");
+});
+
+test("a refund from Ember: the coach's own payment, up to what was paid, on their own account; an invoice is found by its payment", async () => {
+  const { h, t, withAccount } = setup({ payTo: [COACH] });
+  withAccount();
+  t.receipts.set("pi_5", { id: "pi_5", request_id: null, coach_id: COACH, amount: 9000, currency: "eur", at: NOW });
+  t.receipts.set("in_6", { id: "in_6", request_id: null, coach_id: COACH, amount: 12000, currency: "eur", at: NOW });
+  t.receipts.set("refund:ch_1", { id: "refund:ch_1", request_id: null, coach_id: COACH, amount: -100, currency: "eur", at: NOW });
+  assert.equal((await post(h, "coach-token", { action: "refund", id: "pi_5", amount: 9001 })).body.error.code, "bad_amount");
+  assert.equal((await post(h, "coach-token", { action: "refund", id: "refund:ch_1" })).body.error.code, "not_found");
+  assert.equal((await post(h, "other-token", { action: "refund", id: "pi_5" })).status, 503); // not a tester
+  const part = await post(h, "coach-token", { action: "refund", id: "pi_5", amount: 4000, once: "abc" });
+  assert.deepEqual(part.body, { refund: { status: "succeeded", amount: 4000 } });
+  const re = last(t, "/refunds");
+  assert.deepEqual([re.body.payment_intent, re.body.amount, re.headers["Stripe-Account"], re.headers["Idempotency-Key"]], ["pi_5", "4000", "acct_9", "ember-refund-pi_5-4000-abc"]);
+  await post(h, "coach-token", { action: "refund", id: "in_6" });
+  assert.deepEqual([last(t, "/refunds").body.payment_intent, last(t, "/refunds").body.amount], ["pi_of_in_6", "12000"]);
+  // nothing is written here: Stripe's charge.refunded notice puts it in the ledger
+  assert.equal([...t.receipts.values()].filter((x) => x.amount < 0).length, 1);
+});
+
+test("disputes, payouts and the balance are read on request from the coach's own account and nothing is kept", async () => {
+  const { h, t, withAccount } = setup({ payTo: [COACH] });
+  withAccount(false);
+  assert.equal((await post(h, "coach-token", { action: "stripe_money" })).body.error.code, "not_ready");
+  withAccount();
+  const n = t.calls.length;
+  const m = (await post(h, "coach-token", { action: "stripe_money" })).body;
+  assert.deepEqual(m.disputes, [{ amount: 12000, currency: "eur", status: "needs_response", reason: "fraudulent", on: "2026-12-02", by: "2027-01-02" }]);
+  assert.deepEqual(m.payouts, [{ amount: 30000, currency: "eur", status: "paid", on: "2026-12-02" }]);
+  assert.deepEqual(m.balance, { available: [{ amount: 5000, currency: "eur" }], pending: [{ amount: 1200, currency: "eur" }] });
+  assert.ok(t.calls.slice(n).every((c) => c.headers["Stripe-Account"] === "acct_9" && c.method === "GET"));
 });

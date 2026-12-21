@@ -111,7 +111,13 @@ function payState(r, who) {
     case 'cancelling':
       return ['', end ? 'Stops on ' + end + '. No more payments are taken.' : 'Stopping. No more payments are taken.'];
     case 'late':
-      return ['bad', 'The last payment did not go through'];
+      // C4: Stripe tries again by itself; nothing in Ember is switched off for anyone
+      return [
+        'bad',
+        who === 'coach'
+          ? 'The last payment did not go through. Stripe tries again over the next days; they keep everything in Ember.'
+          : 'The last payment did not go through. Stripe tries again over the next days, and nothing in Ember is switched off.',
+      ];
     case 'ended':
       return ['', 'Ended'];
     default:

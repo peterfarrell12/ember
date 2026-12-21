@@ -39,7 +39,7 @@
     "test:challenges": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/challenges.sql -f tests/challenge-extras.sql",
     "test:moves": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/coach-moves.sql",
     "test:terms": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/client-terms.sql",
-    "test:money": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/money.sql -f tests/money-offers.sql -f tests/money-import.sql -f tests/money-pause.sql",
+    "test:money": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/money.sql -f tests/money-offers.sql -f tests/money-import.sql -f tests/money-pause.sql -f tests/money-cards.sql",
     "test:biztargets": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/biz-targets.sql",
     "test:clientmail": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/client-mail.sql",
     "test:site": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/site-sources.sql",

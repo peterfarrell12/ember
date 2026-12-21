@@ -72,6 +72,33 @@ export function payDb(admin) {
           })
           .eq("id", id),
       ),
+    /** one payment Stripe took, by its own id (a refund line starts refund:) */
+    getReceipt: async (id) =>
+      id && id.length <= 80
+        ? ((r) => (r ? { ...r, at: ms(r.at) } : null))(
+            must(await admin.from("pay_receipts").select("*").eq("id", id).maybeSingle()),
+          )
+        : null,
+    /** what to ask for: a term's fee or a plan part's amount left (pay_ask_facts), never what the app says */
+    askFacts: async (coach, term, sale, ref) =>
+      UUID.test(coach) && ((term && UUID.test(term)) || (sale && UUID.test(sale) && /^[A-Za-z0-9_-]{1,24}$/.test(ref || "")))
+        ? must(
+            await admin.rpc("pay_ask_facts", {
+              p_coach: coach,
+              p_term: term || null,
+              p_sale: term ? null : sale,
+              p_ref: term ? null : ref,
+            }),
+          )
+        : null,
+    /** a request already made for the same term or part, still open or being paid */
+    openAsk: async (coach, term, sale, ref) => {
+      let q = requests().select("*").eq("coach_id", coach).in("status", ["open", "active", "late"]);
+      q = term ? q.eq("term_id", term) : q.eq("sale_id", sale).eq("part_ref", ref);
+      return timed(must(await q.order("created_at", { ascending: false }).limit(1).maybeSingle()));
+    },
+    /** may this coach take card payments from clients (ember_settings client_pay)? */
+    payFor: async (userId) => (UUID.test(userId) ? !!must(await admin.rpc("client_pay_for", { p_user: userId })) : false),
     putReceipt: async (r) => void must(await admin.from("pay_receipts").upsert({ ...r, at: iso(r.at) })),
 
     /* what Ember itself is paid for */

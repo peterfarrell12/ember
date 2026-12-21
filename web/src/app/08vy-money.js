@@ -75,7 +75,7 @@ function mnPageBody() {
     D.sample
       ? `<section class="card between" id="mnSampleBar"><span class="small"><span class="pill">Sample</span> Made-up figures from the Sample clients, on this device only. None of it is counted.</span><button class="btn sm ghost" data-act="mnSample">Put the sample away</button></section>`
       : ''
-  }${mnTiles(D, d)}${mnMonthCard(D)}${mnNeeds(D, d)}${mnComingCard(D)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}${D.sample ? '' : mnCardsCard()}</div>`;
+  }${mnTiles(D, d)}${mnMonthCard(D)}${mnNeeds(D, d)}${typeof mndRiskCard === 'function' ? mndRiskCard(D, d) : ''}${mnComingCard(D)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}${D.sample ? '' : mnCardsCard()}${typeof mndStripeCard === 'function' ? mndStripeCard(D) : ''}</div>`;
 }
 A.mnSample = () => {
   MNS.sample = !MNS.sample;
@@ -201,7 +201,7 @@ function mnRenewals(D, d) {
       ? `<div class="mn-list">${rows
           .map(t => {
             const b = renewBand(t, d);
-            return `<div class="mn-r"><span class="grow"><b>${esc(t.name || 'A client')}</b><span class="small muted">${esc(termWords(t, mnFmt))}${t.fee ? ' · ' + esc(feeWords(t)) : ''}${t.outcome === 'talk' ? ' · Talking about it' + (t.follow_on ? ', back to it ' + esc(mnFmt(t.follow_on)) : '') : ''}</span></span>${b === 'over' ? '<span class="pill bad">Passed</span>' : b === '7' ? '<span class="pill gold">This week</span>' : ''}<span class="row mn-b"><button class="btn sm" data-act="mnOutcome" data-id="${esc(t.id)}">What happened?</button></span></div>`;
+            return `<div class="mn-r"><span class="grow"><b>${esc(t.name || 'A client')}</b><span class="small muted">${esc(termWords(t, mnFmt))}${t.fee ? ' · ' + esc(feeWords(t)) : ''}${t.outcome === 'talk' ? ' · Talking about it' + (t.follow_on ? ', back to it ' + esc(mnFmt(t.follow_on)) : '') : ''}</span></span>${b === 'over' ? '<span class="pill bad">Passed</span>' : b === '7' ? '<span class="pill gold">This week</span>' : ''}<span class="row mn-b">${!D.sample && typeof mndDraftBtn === 'function' ? mndDraftBtn(t) : ''}<button class="btn sm" data-act="mnOutcome" data-id="${esc(t.id)}">What happened?</button></span></div>`;
           })
           .join('')}</div>`
       : `<p class="small muted">Nobody's term ends in the next ${MNS.per} days without an answer recorded.</p>`
@@ -251,7 +251,7 @@ function mnPayRows(D) {
   return `<div class="trm-pays">${shown
     .map(
       p =>
-        `<div class="trm-p"><span class="grow"><b>${esc(trmWho(p))}</b><span class="small muted">${esc(mnFmt(p.paid_on))} · ${esc(TRM_KIND[p.kind] || 'Payment')}${p.src === 'stripe' ? ' · From Stripe' : how[p.how] ? ' · ' + esc(how[p.how]) : ''}${p.ref && p.kind !== 'sale' ? ' · Ref ' + esc(p.ref) : ''}</span></span><b class="tn">${esc(amountWords(p.amount, p.currency))}</b></div>`,
+        `<div class="trm-p"><span class="grow"><b>${esc(trmWho(p))}</b><span class="small muted">${esc(mnFmt(p.paid_on))} · ${esc(TRM_KIND[p.kind] || 'Payment')}${p.src === 'stripe' ? ' · From Stripe' : how[p.how] ? ' · ' + esc(how[p.how]) : ''}${p.ref && p.kind !== 'sale' ? ' · Ref ' + esc(p.ref) : ''}</span></span><b class="tn">${esc(amountWords(p.amount, p.currency))}</b>${typeof mndPayBtns === 'function' ? mndPayBtns(p, D) : ''}</div>`,
     )
     .join(
       '',
@@ -583,6 +583,8 @@ function mnAdmHtml() {
     ${row('Who is offered a plan', a.plan_sales, a.plan_sales === 'on' ? 'Every coach. Only with Stripe’s live keys.' : a.plan_sales === 'testers' ? 'Only accounts on the testers list (' + a.testers + ').' : 'Nobody.')}
     ${row('Client limits', a.coach_limits ? 'On' : 'Off', a.coach_limits ? 'A coach’s plan limits how many clients they invite.' : 'No limit is applied yet.')}
     ${row('Plans paid through Stripe', a.paid_plans, 'Gifted plans: ' + a.gift_plans + '.')}
+    ${a.client_pay ? row('Who can take card payments from clients', a.client_pay, a.client_pay === 'on' ? 'Every coach with Stripe connected. Only with Stripe’s live keys.' : a.client_pay === 'testers' ? 'Only coaches on the card testers list (' + (a.pay_testers || 0) + '), at no cut to Ember.' : 'Nobody: every coach sees Not open yet.') : ''}
+    ${a.accounts != null ? row('Coaches with Stripe connected', a.accounts, (a.accounts_ready || 0) + ' of them can take payments.') : ''}
     ${row('Clients paying coaches through Ember', a.requests_live, 'Of ' + a.requests + ' requests made; ' + a.receipts + ' payments taken. Needs the Connect webhook secret before any can start.')}
     ${row('Coaches typing in money', a.typed_coaches, a.typed_terms + ' open terms and ' + a.typed_pays + ' payments typed in.')}
   </div><p class="tiny muted">Stripe’s test run waits on the owner’s test key. Switching anything on is done in SQL by the owner.</p>`;

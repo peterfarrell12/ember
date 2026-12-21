@@ -585,10 +585,9 @@ try {
     const terms = await sql('client_terms', q => q.eq('coach_id', ws));
     check(
       '$2',
-      'A won sale starts no client term (the map’s gap, still true)',
+      'A won sale starts no client term before they accept (wave C starts it at the acceptance)',
       terms.length === 0,
       `${terms.length} client_terms rows after a won sale`,
-      'gap',
     );
   });
 
@@ -742,6 +741,15 @@ try {
       `lead.link_id ${lead.link_id}; link ${linkId}`,
     );
     check('o2', 'The lead stays won, it is not counted as a new lead again', lead.kind === 'won', lead.kind);
+    // wave C (terms_from_sale_on_link): accepting starts the term from the sale's offer where it has a fee, or a
+    // sale paid in one; a plan in instalments with no fee on the offer is left for the coach (nothing worked out)
+    const started = await sql('client_terms', q => q.eq('coach_id', ws).eq('client_ref', String(linkId)));
+    check(
+      '$2',
+      'Accepting starts no term from a plan in instalments with no fee on the offer; the coach types it',
+      started.length === 0,
+      `${started.length} terms after accepting`,
+    );
     const link = (await sql('coach_links', q => q.eq('id', linkId)))[0];
     check(
       'o4',

@@ -243,7 +243,7 @@ function termCard(c) {
     ${trmOutcomeLine(c, t)}
     ${typeof trmPauseLine === 'function' ? trmPauseLine(c, t) : ''}
     ${typeof trmShowHtml === 'function' ? trmShowHtml(c) : ''}
-    <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button>${typeof trmPauseBtn === 'function' ? trmPauseBtn(c, t) : ''}</div>
+    <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button>${typeof trmPauseBtn === 'function' ? trmPauseBtn(c, t) : ''}${typeof trmAskBtn === 'function' ? trmAskBtn(c, t) : ''}</div>
     ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : x.closed === 'paused' ? ' · paused' : ''}</span></div>`).join('')}</details>` : ''}
     ${trmPaysHtml(c)}
     <p class="tiny muted">Only you see this. Figures are what you typed in${sample ? '; a sample client’s are made up on this device' : ''}.</p></section>`;
