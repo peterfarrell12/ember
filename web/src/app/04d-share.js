@@ -39,6 +39,8 @@ function rsDrain() {
   const got = LS.get(RS_KEY);
   LS.del(RS_KEY);
   if (!got || Date.now() - (got.at || 0) > 864e5) return;
+  // a person's profile or a chat, shared by a coach, goes to Sales (08vz-salesin.js)
+  if (typeof slShareTake === 'function' && slShareTake(got)) return;
   if (!recipeLinkOn()) return toast('Sign in to bring a recipe into Ember.');
   closeAll();
   rsStart(got);

@@ -192,12 +192,14 @@ export const SL_SRC = [
   ['download', 'A download from your page'],
   ['book', 'Your booking page'],
   ['form', 'Your enquiry form'],
+  ['stripe', 'Paid through your Stripe link'],
+  ['x', 'X'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
 export const SL_SRC_PICK = SL_SRC.filter(
-  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download', 'book', 'form'].includes(x[0]),
+  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download', 'book', 'form', 'stripe'].includes(x[0]),
 );
 
 /** How a conversation was had. */
@@ -621,7 +623,9 @@ export function eventWords(e, ctx = {}) {
                   ? 'Carried over from your enquiries'
                   : b.how === 'import'
                     ? 'Brought in from a file'
-                    : who + ' added them',
+                    : b.how === 'stripe'
+                      ? 'Paid through your Stripe link'
+                      : who + ' added them',
         text: b.src ? 'From ' + (srcWords(b.src) || b.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase()) : '',
         tone: 'sys',
       };
@@ -650,7 +654,11 @@ export function eventWords(e, ctx = {}) {
     case 'stage':
       return {
         head: (e.by ? who + ' moved them' : 'Moved') + ' to ' + stage(b.to),
-        text: [b.why ? lostWords(b.why) || b.why : '', b.back ? 'Come back on ' + b.back : '']
+        text: [
+          b.why ? lostWords(b.why) || b.why : '',
+          b.back ? 'Come back on ' + b.back : '',
+          b.how === 'stripe' ? 'When they paid through your Stripe link' : '',
+        ]
           .filter(Boolean)
           .join(' · '),
         tone: 'sys',
@@ -766,7 +774,10 @@ export function eventWords(e, ctx = {}) {
       };
     case 'paid':
       return {
-        head: who + (b.refund ? ' typed in a refund' : ' typed in a payment'),
+        head:
+          b.src === 'stripe'
+            ? 'Paid through your Stripe link'
+            : who + (b.refund ? ' typed in a refund' : ' typed in a payment'),
         text: b.on ? 'Dated ' + dayShort(b.on) : '',
         tone: 'sys',
       };

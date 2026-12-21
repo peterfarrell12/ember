@@ -106,6 +106,10 @@ export function payDb(admin) {
     /** is this person offered a plan to buy (ember_settings plan_sales)? */
     salesFor: async (userId) => (UUID.test(userId) ? !!must(await admin.rpc("plan_sales_for", { p_user: userId })) : false),
 
+    /** a lead who paid through a coach's payment link: the sale and its payment, written once (sales_stripe_paid) */
+    salesStripePaid: async (ws, p) =>
+      must(await admin.rpc("sales_stripe_paid", { p_ws: ws, p: { ...p, at: iso(p.at) } })),
+
     /* Stripe's notices already dealt with */
     seenEvent: async (id) => !!must(await admin.from("pay_events").select("id").eq("id", id).maybeSingle()),
     markEvent: async (id) => {

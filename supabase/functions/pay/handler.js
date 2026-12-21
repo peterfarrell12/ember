@@ -159,6 +159,21 @@ const shown = (r) => ({
  *   now?: () => number, random?: () => string,
  * }} deps
  */
+/**
+ * A price on a coach's own Stripe account, as Sales lists it to bring in: its name and amount as Stripe holds
+ * them, and how it repeats. Nothing is worked out; a price with no fixed amount has amount null.
+ */
+export function saleablePrice(p) {
+  const prod = p && typeof p.product === "object" && p.product ? p.product : {};
+  return {
+    id: String((p && p.id) || ""),
+    name: String(prod.name || (p && p.nickname) || "").slice(0, 60),
+    amount: p && p.unit_amount > 0 && (!p.billing_scheme || p.billing_scheme === "per_unit") ? Number(p.unit_amount) : null,
+    currency: String((p && p.currency) || "eur"),
+    recurring: p && p.recurring ? { interval: String(p.recurring.interval), count: Number(p.recurring.interval_count) || 1 } : null,
+  };
+}
+
 export function createHandler(deps) {
   const now = deps.now || (() => Date.now());
   const db = deps.db;
@@ -350,8 +365,33 @@ export function createHandler(deps) {
   };
 
   /* ---------- Stripe's notices ---------- */
+  // A lead paid through a payment link Ember made for a coach's package (Sales round 3). The notice is only a
+  // nudge: the session is read again from Stripe, and only one Stripe says is paid is written down.
+  const onSalePaid = async (s, account, at) => {
+    const acct = await db.accountByStripe(account);
+    if (!acct || acct.coach_id !== String((s.metadata || {}).ws || "") || !db.salesStripePaid) return;
+    const got = await stripe(
+      "GET",
+      "/checkout/sessions/" + encodeURIComponent(String(s.id)),
+      { expand: ["line_items"] },
+      account,
+    );
+    if (got.payment_status !== "paid" || !(got.amount_total > 0)) return;
+    const who = got.customer_details || {};
+    const line = ((got.line_items && got.line_items.data) || [])[0] || {};
+    await db.salesStripePaid(acct.coach_id, {
+      ref: String(got.id),
+      email: String(who.email || ""),
+      name: String(who.name || ""),
+      amount: Number(got.amount_total),
+      currency: String(got.currency || "eur"),
+      price: String((line.price && line.price.id) || ""),
+      at: got.created > 0 ? got.created * 1000 : at,
+    });
+  };
   const onSession = async (s, account, at) => {
     const meta = s.metadata || {};
+    if (account && meta.ember === "sale") return onSalePaid(s, account, at);
     if (account) {
       const r = await db.getRequest(String(meta.request || s.client_reference_id || ""));
       const acct = r ? await db.getAccount(r.coach_id) : null;
@@ -697,6 +737,48 @@ export function createHandler(deps) {
             cancel_at_period_end: stopping,
           });
           return ok(await syncEntitlement(ent, ent.stripe_subscription));
+        }
+        /* --- Sales: a coach's own Stripe prices as what they sell (Sales round 3) --- */
+        if (action === "stripe_prices" || action === "stripe_import") {
+          if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          if (!connectOn()) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
+          const acct = await db.getAccount(user.id);
+          if (!acct || !acct.ready) return fail(409, "not_connected", "Connect your Stripe account first.");
+          if (action === "stripe_prices") {
+            const got = await stripe(
+              "GET",
+              "/prices",
+              { active: true, limit: 100, expand: ["data.product"] },
+              acct.stripe_account,
+            );
+            const prices = (got.data || [])
+              .filter((p) => p && p.product && typeof p.product === "object" && p.product.active !== false)
+              .map(saleablePrice);
+            return ok({ prices });
+          }
+          // one payment link a price, made on the coach's own account, named for Ember so its notice finds the sale
+          const id = String(body.price || "");
+          if (!/^price_[A-Za-z0-9]{6,60}$/.test(id)) return fail(400, "bad_request", "Which price?");
+          const p = await stripe("GET", "/prices/" + encodeURIComponent(id), { expand: ["product"] }, acct.stripe_account);
+          const row = saleablePrice(p);
+          if (!p.active || !(row.amount > 0)) return fail(409, "not_saleable", "That price cannot be sold through a link.");
+          const sub = !!p.recurring;
+          const link = await stripe(
+            "POST",
+            "/payment_links",
+            {
+              line_items: [{ price: id, quantity: 1 }],
+              metadata: { ember: "sale", ws: user.id },
+              ...(sub
+                ? { subscription_data: { metadata: { ember: "sale", ws: user.id } }, ...(fee > 0 ? { application_fee_percent: fee } : {}) }
+                : fee > 0
+                  ? { application_fee_amount: Math.round((row.amount * fee) / 100) }
+                  : {}),
+            },
+            acct.stripe_account,
+            "ember-sale-link-" + user.id + "-" + id,
+          );
+          return ok({ price: row, url: String(link.url || "") });
         }
         return fail(400, "bad_request", "Unknown action.");
       } catch (e) {

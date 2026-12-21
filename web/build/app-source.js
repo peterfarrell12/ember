@@ -117,6 +117,8 @@ export const MODULES = [
   'salestidy.js',
   'salesnext.js',
   'salesone.js',
+  'salesin.js',
+  'contacts.js',
   'areahelp.js',
   'cmyhome.js',
   'sales.js',
