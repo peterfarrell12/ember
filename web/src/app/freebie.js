@@ -82,7 +82,14 @@ export function recipeSection(it, per) {
     blocks.push({ k: 'h', x: 'Method' });
     b.steps.forEach((s, i) => blocks.push({ k: 'li', n: i + 1, x: flat(s, 600) }));
   }
-  if (b.al) blocks.push({ k: 'note', x: 'A note from the coach: ' + flat(b.al, 300) });
+  if (b.al)
+    blocks.push({
+      k: 'note',
+      x:
+        'A note from the coach: ' +
+        flat(b.al, 300) +
+        ' This is the coach’s own note. Ember has not checked it, so read the labels on what you buy.',
+    });
   return { title: flat(it && it.title, 80) || 'A recipe', blocks, guide: true };
 }
 const hostOf = u =>

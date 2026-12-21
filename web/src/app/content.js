@@ -21,6 +21,8 @@ export const contentSt = (/** @type {string} */ k) => (CONTENT_STATUS.find(p => 
 export const CONTENT_WORDS = {
   lead: 'What you plan to post, by week. Write a piece, copy it with one of your links, post it yourself, and mark it posted. Ember posts nothing for you.',
   ai: 'Drafted by Ember AI · not saved',
+  weekNote:
+    'Plan my week also tells Ember AI four counts from your week (check-ins answered, new personal bests, new clients, clients coached) and the names of your newest recipes and free download. Never a name or anything a client wrote.',
   aiNote:
     'Ember AI is given what you type here, the words on your page and the words you never use. It is given nothing about a lead or a client.',
   full: 'That is 200 pieces. Delete some you no longer need first.',

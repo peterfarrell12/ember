@@ -228,7 +228,7 @@ A.mfCard = d => {
   const it = ktItem(d.id);
   if (!it) return;
   MFC.id = it.id;
-  const linkOk = !!(CG.page && CG.page.slug && wpShareOk());
+  const linkOk = !!(CG.page && CG.page.slug && !wpShut());
   const links = linkOk ? (WEB.links || []).filter(l => l.code && !l.gone) : [];
   if (!MFC.code && links.some(l => l.code === 'post')) MFC.code = 'post';
   openSheet(
@@ -361,7 +361,7 @@ async function mfcBlob() {
   );
   y += bh;
   // a link and its QR code once the page is live
-  if (p.slug && wpShareOk()) {
+  if (p.slug && !wpShut()) {
     const link = webLink(p.slug, MFC.code || '');
     const qs = Math.round(W * (tall ? 0.36 : 0.24)),
       qx = W - m - qs,
@@ -380,7 +380,7 @@ async function mfcBlob() {
     }
     c.fillStyle = ink;
     c.font = font(600, W * 0.034);
-    c.fillText('The full recipe and more:', m, H - m - Math.round(W * 0.1), qx - m - pad * 2);
+    c.fillText('More from me:', m, H - m - Math.round(W * 0.1), qx - m - pad * 2);
     c.fillText(`embertrain.com/${p.slug}`, m, H - m - Math.round(W * 0.05), qx - m - pad * 2);
   }
   return new Promise(res => cv.toBlob(bl => res(bl), 'image/png'));
