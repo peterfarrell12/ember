@@ -267,6 +267,14 @@ await ph.context().close();
     await ad.fill('#ecEdN', 'The Wicklow Way in February');
     await ad.fill('#ecEdA', 'Marlay Park to Clonegal.');
     await ad.selectOption('#ecEdR', 'wicklow');
+    // a first day of its own: on a Monday the form offers today, and the challenge would already be under way
+    await ad.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      const i = document.querySelector('#ecEdS');
+      i.value = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await ad.fill('#ecEdD', '14');
     await tap(ad, '[data-act="ecEdSuggest"]');
     assert.equal(await ad.inputValue('#ecEdF'), '910');
