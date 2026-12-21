@@ -36,7 +36,7 @@ const step = async (name, run) => {
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
 /* a person with a diary, past the first run, switched to the coach view with its sample clients */
-const coach = async (width, height = 900, colorScheme = 'light') => {
+const coach = async (width, height = 900, colorScheme = 'light', sales = null) => {
   const ctx = await browser.newContext({
     viewport: { width, height },
     colorScheme,
@@ -69,6 +69,8 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
   });
+  // the Sales area's stand-in, for the cards that read it
+  if (sales) await ctx.addInitScript(o => (window.__salesStand = o), sales);
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto(APP);
@@ -276,6 +278,47 @@ try {
     assert.ok(await fits(d));
     await shot(d, 'biz-1280-dark');
     await d.context().close();
+  });
+
+  const stay = {
+    leads: 'people',
+    stay: [
+      { by: 'src', k: 'ig', joined: 9, due: 6, stayed: 5 },
+      { by: 'src', k: 'referral', joined: 7, due: 5, stayed: 2 },
+      { by: 'src', k: 'page', joined: 2, due: 0, stayed: 0 },
+      { by: 'setter', k: 'x', joined: 9, due: 9, stayed: 9 },
+    ],
+  };
+  await step('Clients who stay: twelve months by source, never on the sample, and into Sales’ report', async () => {
+    const d = await coach(1440, 1500, 'light', stay);
+    await half(d, false);
+    await d.waitForSelector('#bkStay');
+    const t = await d.innerText('#bkStay');
+    assert.match(t, /Last 12 months/);
+    assert.match(t, /83% still coaching \(5 of 6\)/);
+    assert.match(t, /None at three months yet/);
+    assert.equal(await d.locator('#bkStay .slb-sr').count(), 3, 'by source only');
+    assert.match(await d.innerText('#bkStayLine'), /Clients from Instagram stay best: 5 of 6/);
+    assert.ok(await fits(d));
+    await shot(d, 'biz-stay-1440');
+    await d.click('[data-act="bkSample"] >> nth=0');
+    await d.waitForSelector('#bkSample');
+    assert.equal(await d.locator('#bkStay').count(), 0, 'never beside the sample');
+    await d.click('#bkSample [data-act="bkSample"]');
+    await d.click('#bkStay [data-act="slOpen"]');
+    await d.waitForSelector('#slStay');
+    await d.context().close();
+    for (const [w, c] of [
+      [390, 'light'],
+      [320, 'dark'],
+    ]) {
+      const ph = await coach(w, 1500, c, stay);
+      await half(ph, false);
+      await ph.waitForSelector('#bkStay');
+      assert.ok(await fits(ph));
+      await shot(ph, 'biz-stay-' + w);
+      await ph.context().close();
+    }
   });
 
   await step('on a phone at 390, the switch under the header and the tiles two across', async () => {

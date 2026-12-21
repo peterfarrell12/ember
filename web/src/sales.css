@@ -2783,6 +2783,14 @@ button.sl-jr-s:focus-visible {
   display: grid;
   gap: 6px;
 }
+.slg-again {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
 .slg-list {
   display: grid;
   gap: 2px;
