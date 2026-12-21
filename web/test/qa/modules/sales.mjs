@@ -315,6 +315,13 @@ export default {
     ]),
     f('Calls', 'A line and a link shown to the lead after they book', ['src:slcAfter', 'test:ldAfter']),
     f('The record', 'Referred by a client, as the coach\u2019s own note', ['src:slRefBy', 'test:cvRefs']),
+    f('Instagram', 'Comments beside the inbox, behind the same switch, answered once each way on a press', [
+      'src:slgComDraw',
+      'sql:function public\\.ig_comment_claim',
+      'fn:instagram_business_manage_comments',
+      'test:ig_comment_claim',
+    ]),
+    f('Telling', 'The tour shows what follows a yes on a won lead', ['src:sales\\.track', 'test:co-sales']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
   ],
 };

@@ -211,20 +211,27 @@ for (const [width, theme] of [
 const igStand = `(() => {
   const now = Date.now(), ago = h => new Date(now - h * 36e5).toISOString();
   const was = sessionStorage.getItem('igc') === '1';
-  const st = { offered: true, connected: was, username: was ? 'coach.ig' : '', unread: 0 };
+  const st = { offered: true, connected: was, username: was ? 'coach.ig' : '', unread: 0, comments: false };
   const threads = [
     { id: 't1', username: 'aoife.runs', name: 'Aoife', lead: null, last_in_at: ago(2), open_until: new Date(now + 22 * 36e5).toISOString(), last_at: ago(2), last_line: 'How much is coaching?', last_dir: 'them', unread: 1 },
     { id: 't2', username: 'old.chat', name: '', lead: null, last_in_at: ago(40), open_until: ago(16), last_at: ago(40), last_line: 'Thanks', last_dir: 'them', unread: 0 },
   ];
   const msgs = { t1: [{ dir: 'them', t: 'How much is coaching?', at: ago(2) }], t2: [{ dir: 'them', t: 'Thanks', at: ago(40) }] };
+  const coms = [
+    { id: 'c1', username: 'roisin.lifts', t: 'How do I start?', at: ago(3), post: 'Three things I would do again', link: 'https://www.instagram.com/reel/abc/', lead: null, new: true, pub: '', priv: '', dm_until: new Date(now + 165 * 36e5).toISOString() },
+    { id: 'c2', username: 'old.fan', t: 'Class', at: ago(24 * 9), post: '', link: '', lead: null, new: false, pub: '', priv: '', dm_until: ago(48) },
+  ];
   window.__igSent = [];
   window.__igStand = async (name, a) => {
-    if (name === 'ig_state') return { ...st, unread: threads.reduce((n, t) => n + t.unread, 0) };
+    if (name === 'ig_state') return { ...st, unread: threads.reduce((n, t) => n + t.unread, 0), comments: st.connected && !window.__igOldLink, comments_new: coms.filter(c => c.new).length };
     if (name === 'fn:start') { sessionStorage.setItem('igc', '1'); return { url: 'https://www.instagram.com/oauth/authorize?x=1' }; }
     if (name === 'ig_threads_list') return threads.map(t => ({ ...t }));
     if (name === 'ig_thread_read') { const t = threads.find(x => x.id === a.p_thread); t.unread = 0; return { ...t, messages: msgs[t.id].slice() }; }
     if (name === 'fn:send') { const t = threads.find(x => x.id === a.thread); if (new Date(t.open_until) < new Date()) throw { code: 'window_shut' }; window.__igSent.push(a); msgs[t.id].push({ dir: 'us', t: a.text, at: new Date().toISOString() }); return { ok: true, text: a.text }; }
     if (name === 'ig_thread_lead') { const t = threads.find(x => x.id === a.p_thread); t.lead = 'igl1'; return 'igl1'; }
+    if (name === 'ig_comments_list') { const out = coms.map(c => ({ ...c })); coms.forEach(c => (c.new = false)); return out; }
+    if (name === 'fn:comment') { const c = coms.find(x => x.id === a.comment); if (c[a.how]) throw { code: 'answered' }; c[a.how] = a.text; window.__igSent.push(a); return { ok: true, text: a.text }; }
+    if (name === 'ig_comment_lead') { coms.find(x => x.id === a.p_comment).lead = 'igl2'; return 'igl2'; }
     if (name === 'ig_disconnect') { st.connected = false; return true; }
     throw new Error('not expected: ' + name);
   };
@@ -248,7 +255,7 @@ await step(
     await pg.reload();
     await open(pg);
     await pg.waitForSelector('#slIg');
-    assert.match(await pg.innerText('#slIg'), /1 new on Instagram/);
+    assert.match(await pg.innerText('#slIg'), /2 new on Instagram\s+1 message and 1 comment to @coach\.ig/);
     await pg.click('#slIgOpen');
     await pg.waitForSelector('#slgBox .slg-row');
     assert.equal(await pg.locator('#slgBox .slg-row').count(), 2);
@@ -271,6 +278,74 @@ await step(
     assert.equal(wide, false);
   },
 );
+
+for (const [width, theme] of [
+  [390, 'light'],
+  [320, 'dark'],
+  [1440, 'dark'],
+]) {
+  await step(`Instagram comments at ${width}: read, answered privately and under the post only by Send`, async () => {
+    const pg = await coachPage(br, s.url, {
+      width,
+      theme,
+      init: { content: seed(world).content + `sessionStorage.setItem('igc', '1');` + igStand },
+    });
+    watch(pg);
+    await open(pg);
+    await pg.waitForSelector('#slIg');
+    await pg.click('#slIgOpen');
+    await pg.waitForSelector('#slgBox .slg-row');
+    assert.match(await pg.innerText('#slgViews'), /Messages \(1\)\s*Comments \(1\)/);
+    await pg.click('#slgViews [data-v="coms"]');
+    await pg.waitForSelector('#slgComs .slg-row');
+    assert.equal(await pg.locator('#slgComs .slg-row').count(), 2);
+    assert.match(await pg.innerText('#slIg'), /1 new on Instagram\s+1 message to/, 'the card under the sheet follows');
+    await shot(pg, `salesbeyond-comments-${width}`);
+    await pg.click('#slgComs [data-id="c1"]');
+    await pg.waitForSelector('#slgHow');
+    assert.match(await pg.innerText('#slgPost'), /Three things I would do again/);
+    assert.match(await pg.innerText('#slgHowSay'), /Only they see this/);
+    assert.equal(await pg.evaluate(() => window.__igSent.length), 0, 'nothing sent by opening');
+    await pg.fill('#slgText', 'Hi Roisin, start with two days a week.');
+    await pg.click('#slgHow [data-k="pub"]');
+    assert.equal(await pg.inputValue('#slgText'), 'Hi Roisin, start with two days a week.', 'the words are kept');
+    assert.match(await pg.innerText('#slgHowSay'), /Everyone who sees the post/);
+    assert.match(await pg.innerText('#slgSend'), /Send for everyone/);
+    await shot(pg, `salesbeyond-comment-${width}`);
+    await pg.click('#slgSend');
+    await pg.waitForSelector('.slg-m.us[data-k="pub"]');
+    // the other way is still open, once
+    await pg.fill('#slgText', 'I sent you a line here too.');
+    await pg.click('#slgSend');
+    await pg.waitForSelector('.slg-m.us[data-k="priv"]');
+    assert.deepEqual(await pg.evaluate(() => window.__igSent.map(x => x.how)), ['pub', 'priv']);
+    assert.equal(await pg.locator('#slgText').count(), 0, 'each way once');
+    await pg.click('#slgComAdd');
+    await pg.waitForSelector('#slgComAdd', { state: 'detached' });
+    // nine days on, only under the post
+    await act(pg, 'slgList');
+    await pg.click('#slgComs [data-id="c2"]');
+    await pg.waitForSelector('#slgText');
+    assert.equal(await pg.locator('#slgHow').count(), 0);
+    assert.match(await pg.innerText('#slgSend'), /Send for everyone/);
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await pg.close();
+  });
+}
+await step('connected before comments: told to connect again, and messages carry on', async () => {
+  const pg = await coachPage(br, s.url, {
+    width: 390,
+    init: { content: seed(world).content + `window.__igOldLink = 1; sessionStorage.setItem('igc', '1');` + igStand },
+  });
+  watch(pg);
+  await open(pg);
+  await pg.waitForSelector('#slIg');
+  await act(pg, 'slgSetup');
+  await pg.waitForSelector('#slgAgain');
+  assert.match(await pg.innerText('#slgAgain'), /Connect again/);
+  await shot(pg, 'salesbeyond-ig-again-390');
+  await pg.close();
+});
 
 await step('no page errors', async () => {
   assert.deepEqual(errors, []);

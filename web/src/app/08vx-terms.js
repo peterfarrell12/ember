@@ -691,7 +691,8 @@ async function ciTermPut(linkId, name) {
   CIT.fee = $('#ciFee').value.trim();
   CIT.every = $('#ciEvery').value;
   CIT.len = $('#ciLen').value;
-  if (!CIT.fee) return true;
+  // a length with no fee is a term too: its dates are kept, and it counts in no figure until a fee is typed
+  if (!CIT.fee && !CIT.len) return true;
   const r = cleanTerm(
     {
       starts_on: today(),
@@ -709,7 +710,7 @@ async function ciTermPut(linkId, name) {
       p: { ...r.p, link_id: linkId, name: shortName(name), ...(CI && CI.sale ? { sale_id: CI.sale } : {}) },
     });
     TRN.at = 0;
-    CIT.fee = '';
+    CIT.fee = CIT.len = '';
     return true;
   } catch (e) {
     return false;

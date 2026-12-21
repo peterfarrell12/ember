@@ -199,6 +199,12 @@ const TOUR_GO = {
         l = open.find(x => x.next) || open[0] || SLS.leads[0];
       if (l) A.slLeadOpen({ id: l.id });
     }),
+  // the sample's person who said yes, for the track of what comes after
+  'co.salesWon': () =>
+    tuSales(() => {
+      const l = SLS.leads.find(x => x.kind === 'won');
+      if (l) A.slLeadOpen({ id: l.id });
+    }),
   /* the areas of the business, each by its own page */
   'co.mkt': () => {
     closeAll();
