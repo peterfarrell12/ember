@@ -4,7 +4,7 @@ import path from 'node:path';
 import { appSource } from './app-source.js';
 
 const ID = 'virtual:ember-app';
-const RESOLVED = '\0' + ID;
+const RESOLVED = ID; // not marked with \0 as virtual modules often are: the bundler leaves those out of its maps
 
 /* a number as a source map writes it (base 64, five bits at a time, the sign last) */
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
