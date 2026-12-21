@@ -216,6 +216,7 @@ async function logEntries(entries, via, opts = {}) {
               ? 'Your streak starts today. Log again tomorrow to make it two.'
               : 'Logged again. Keep the fire going.',
           rewards: day1 ? ['1 streak freeze to begin with'] : [],
+          now: day1, // the first food of all is answered at once, with the Add sheet still open
           confetti: [3, 7, 14, 30, 50, 100, 200, 365].includes(c),
         });
       }

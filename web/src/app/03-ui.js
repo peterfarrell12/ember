@@ -31,7 +31,7 @@ let celeOpen = false,
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
   // someone logging a few foods in a row is not stopped at the first: the card comes once they are done adding
-  celeHeld = guided() && sheets.some(w => w.querySelector('#q'));
+  celeHeld = guided() && !celeQ.some(q => q.now) && sheets.some(w => w.querySelector('#q'));
   if (celeHeld) return;
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
   // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
