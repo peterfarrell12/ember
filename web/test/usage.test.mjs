@@ -88,39 +88,18 @@ test('every name fits the database rule', () => {
   );
 });
 
-test('the calls go to the three database functions with these arguments', async () => {
+test('the calls go to the two database functions with these arguments', async () => {
   const calls = [];
   const client = { rpc: async (fn, args) => (calls.push([fn, args]), { error: null }) };
   const api = usageApi(client);
   await api.add({ counts: { app_open: 1 }, role: 'client', platform: 'ios', version: 'v2' });
   await api.forget();
-  await api.feedback({
-    kind: 'idea',
-    body: 'More recipes',
-    role: 'self',
-    screen: 'you',
-    platform: 'web',
-    version: 'v2',
-    contact: true,
-  });
   assert.deepEqual(calls, [
     ['usage_add', { p_counts: { app_open: 1 }, p_role: 'client', p_platform: 'ios', p_version: 'v2' }],
     ['usage_forget', undefined],
-    [
-      'feedback_send',
-      {
-        p_kind: 'idea',
-        p_body: 'More recipes',
-        p_role: 'self',
-        p_screen: 'you',
-        p_platform: 'web',
-        p_version: 'v2',
-        p_contact: true,
-      },
-    ],
   ]);
-  const limited = usageApi({ rpc: async () => ({ error: { message: 'too_much_feedback' } }) });
-  await assert.rejects(limited.feedback({}), { code: 'too_much_feedback' });
+  const out = usageApi({ rpc: async () => ({ error: { message: 'not_signed_in' } }) });
+  await assert.rejects(out.forget(), { code: 'not_signed_in' });
 });
 
 test('what is waiting survives the page closing, the same day only', async () => {

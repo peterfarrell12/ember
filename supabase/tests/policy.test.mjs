@@ -2137,8 +2137,12 @@ try {
       );
     });
     await check(
-      "feedback: sent through the function, five a day, the writer reads only their own",
+      "feedback: sent through the function, twenty a day, the writer reads only their own",
       async () => {
+        const send = async (p) => {
+          const { error } = await a.client.rpc("report_send", { p });
+          if (error) throw error;
+        };
         const fb = (body, kind = "idea") => ({
           kind,
           body,
@@ -2148,11 +2152,11 @@ try {
           version: "test",
           contact: false,
         });
-        await ua.feedback(fb("The check-in form is great", "like"));
-        await assert.rejects(ua.feedback(fb("no", "idea")));
-        await assert.rejects(ua.feedback(fb("A real note", "rant")));
+        await send(fb("The check-in form is great", "like"));
+        await assert.rejects(send(fb("no", "idea")));
+        await assert.rejects(send(fb("A real note", "rant")));
         await assert.rejects(
-          ua.feedback({ ...fb("A real note"), role: "boss" }),
+          send({ ...fb("A real note"), role: "boss" }),
         );
         assert.ok(
           (
@@ -2161,14 +2165,14 @@ try {
               .insert({ kind: "idea", body: "direct write" })
           ).error,
         );
-        for (let i = 0; i < 4; i++) await ua.feedback(fb("Note number " + i));
-        await assert.rejects(ua.feedback(fb("One too many")), {
-          code: "too_much_feedback",
+        for (let i = 0; i < 19; i++) await send(fb("Note number " + i));
+        await assert.rejects(send(fb("One too many")), {
+          message: "too_much_feedback",
         });
         const mine = (
           await a.client.from("feedback").select("body,kind,contact")
         ).data;
-        assert.equal(mine.length, 5);
+        assert.equal(mine.length, 20);
         assert.equal(
           (await u2.client.from("feedback").select("body")).data.length,
           0,

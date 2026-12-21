@@ -1196,7 +1196,7 @@ A.csQrSave = async () => {
 A.csAsk = () => {
   openSheet(
     `${sh('Stuck? Ask')}<div class="sheet-b"><label class="f">Your question<input class="inp" id="csQ" maxlength="300" placeholder="How do clients pay me?" autocomplete="off"></label>
-    <div id="csA" aria-live="polite"></div><p class="tiny muted">Ember AI answers from Ember's own notes on how it works. If they do not cover it, write to hello@embertrain.com.</p>${tuOn() ? `<button class="link" data-act="tuOpen" style="align-self:flex-start">Or take the tour of the coach view</button>` : ''}</div>
+    <div id="csA" aria-live="polite"></div><p class="tiny muted">Ember AI answers from Ember's own notes on how it works. If they do not cover it, write to hello@embertrain.com.</p>${feedbackOn() ? `<button class="link" data-act="feedback" style="align-self:flex-start">Something is not working? Report it</button>` : ''}${tuOn() ? `<button class="link" data-act="tuOpen" style="align-self:flex-start">Or take the tour of the coach view</button>` : ''}</div>
     <div class="sheet-f"><button class="btn" data-act="csAskGo" id="csAskGo">Ask</button></div>`,
   );
   setTimeout(() => $('#csQ') && $('#csQ').focus(), 50);

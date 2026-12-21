@@ -542,7 +542,7 @@ function viewMoreNew() {
           'Apps and devices',
           conn.length ? esc(conn.join(', ')) : 'Apple Health, Health Connect, WHOOP and more',
         ),
-        feedbackOn() ? row('feedback', 'chat', 'Tech support', 'A problem or a question for the Ember team') : '',
+        feedbackOn() ? row('feedback', 'chat', 'Tech support', 'Report a problem, or ask the Ember team') : '',
         row(
           'stOpen',
           'sliders',

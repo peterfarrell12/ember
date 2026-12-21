@@ -971,6 +971,7 @@ export const TOURS = {
 /** @type {Record<string, Record<string, string>>} */
 export const TOUR_LEFT_OUT = {
   coach: {
+    'nav.feedback': 'Report a problem says what it does on its own line, and its sheet explains the rest',
     'nav.inbox': 'A check-in, start to finish opens Check-ins by its move and lights the page itself',
     'nav.cgInvite': 'The Your first real client chapter shows inviting through Add a client, which every frame has',
     'nav.cdMany': 'Adding several at once is one of the three ways in that Your first real client shows',
@@ -997,6 +998,7 @@ export const TOUR_LEFT_OUT = {
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
   me: {
+    'nav.feedback': 'Report a problem says what it does on its own line, and its sheet explains the rest',
     'nav.today': 'The Overview chapter walks the page itself, and it is the screen the app opens on',
     'nav.train': "Fitness waits for the person's training chapter, not written yet",
     'nav.nutrition': "Waits for the person's logging chapter, not written yet",

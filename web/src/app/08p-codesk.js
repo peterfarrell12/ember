@@ -162,8 +162,8 @@ const coTopRight = () =>
    calls, Clients and data, Plan and payments), and on a phone Home shortcuts. */
 function sbFrame(main, list, bare = false) {
   // bare: the coach's frame with an account, whose main button and search are in the bar across the top
-  if (bare) return `<div class="sb-top bare">${modeSideHtml()}</div><div class="sb-list">${list}</div>`;
-  return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}</div>`;
+  if (bare) return `<div class="sb-top bare">${modeSideHtml()}</div><div class="sb-list">${list}${rpSide()}</div>`;
+  return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}${rpSide()}</div>`;
 }
 /* A group of the coach's side bar (or of More on a phone) folds by its heading. Folded or open is kept on
    this device (ember:sbShut, a list of group keys), never sent. The group holding the open page is always

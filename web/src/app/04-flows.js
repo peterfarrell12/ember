@@ -8,8 +8,9 @@ document.addEventListener('click', e => {
   const fn = A[el.dataset.act];
   if (fn) {
     usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
+    rpTap(el.dataset.act); // where the person was, should they report a problem (08wr-report.js)
     const r = fn(el.dataset, el, e);
-    if (r && r.catch) r.catch(err => console.warn('action failed', el.dataset.act, err));
+    if (r && r.catch) r.catch(err => rpFailed(el.dataset.act, err));
   }
 });
 const onInput = e => {
@@ -2404,12 +2405,12 @@ function dayChecks() {
   checkBoss();
   if (used || lg || (hadBoss && !P.boss)) saveProfile();
 }
-let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
   if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices', 'cal'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
+  rpWire(); // from here on, an error nobody expected is reported (08wr-report.js)
   try {
     await offerMove();
     const p = await Store.get('profile');
@@ -2428,6 +2429,7 @@ async function boot() {
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {
+    rpSeen(e);
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
@@ -2452,18 +2454,7 @@ async function boot() {
   if (P.onboarded) usageAsk();
   cyOffer();
   cyHkTick(); // periods from Apple Health, where she switched that on
-  if (Store.durable && !errorsWired) {
-    // unexpected errors go to the project's own database, stripped of anything that could be diary content (errors.js)
-    errorsWired = true;
-    reportErrors({
-      version: __APP_VERSION__,
-      screen: () => S.tab,
-      send: async row => {
-        const { error } = await (await supabaseClient()).from('client_errors').insert(row);
-        if (error) throw error;
-      },
-    });
-  }
+  rpMineLoad(); // an answer from Ember to something they reported (08wr-report.js)
   initAI();
   loadDB('gen');
   pullAssign();

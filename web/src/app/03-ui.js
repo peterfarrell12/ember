@@ -285,6 +285,7 @@ function render() {
                                     : S.tab === 'settings' && guided()
                                       ? viewMySettings()
                                       : viewMore()) +
+    rpFoot() +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

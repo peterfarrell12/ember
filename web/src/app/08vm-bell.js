@@ -131,6 +131,7 @@ function bellItems() {
   // a coaching team: a move asked of this coach, how a move they asked went, and who joined or left (08vw-team.js)
   if (coachingOn()) out.push(...tmBellRows());
   if (typeof aiBellRows === 'function') out.push(...aiBellRows());
+  out.push(...rpBellRows()); // an Ember admin: problems people reported (08wr-report.js)
   // the coach's own Ember plan: a payment that did not go through, once for each time it happens (08o-pay.js)
   out.push(...planBellRows());
   // a coach's email sender paused, or with a warning (08vn-mail.js)
@@ -276,6 +277,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'former') return A.fmOpen();
   if (i.go === 'ecadm') return A.ecAdmin();
   if (i.go === 'aiadm') return A.aiAdmin();
+  if (i.go === 'rpadm') return A.rpAdmin();
   if (i.go === 'mail') return A.stOpen({ sec: 'mail' });
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'sales') return A.slOpen({ lead: i.lead });

@@ -694,9 +694,12 @@ function coSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
+    feedbackOn() &&
+      stLink('feedback', 'Report a problem', 'Something not right, or an idea. It goes to the people who build Ember'),
     ecAdminRow(),
     mtAdminRow(),
     aiAdminRow(),
+    rpAdminRow(),
     wpAdminRow(),
     slnAdminRow(),
     mhAdminRow(),

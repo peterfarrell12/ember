@@ -23,6 +23,7 @@ export const MODULES = [
   'scanner.js',
   'product-server.js',
   'errors.js',
+  'report.js',
   'native.js',
   'reminders.js',
   'squads.js',
