@@ -295,7 +295,7 @@ async function askRun(x) {
         x.ids = cs.map(k => k.id);
         x.rows = cs.map(k => ({
           t: k.name,
-          s: alertsFor(k.st)[0] || k.st.progN || '',
+          s: alertsFor(k.st, k)[0] || k.st.progN || '',
           act: 'coClient',
           d: { id: k.id },
           sample: k.kind === 'sample',

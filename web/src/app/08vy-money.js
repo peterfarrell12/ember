@@ -33,7 +33,7 @@ function mnData() {
       offers: TRN.offers || [],
       sample: false,
     };
-  const cs = clientList().filter(c => c.kind === 'sample'),
+  const cs = clientsAll().filter(c => c.kind === 'sample'),
     terms = [],
     pays = [];
   cs.forEach(c => {
@@ -321,7 +321,7 @@ A.mnWhyGo = async ({ ref }, el) => {
 /* ---------- what happened as a term came to its end ---------- */
 const mnTermById = id => mnData().terms.find(t => t.id === id) || TRN.rows.find(t => t.id === id) || mnSampleTerm(id);
 function mnSampleTerm(id) {
-  for (const c of clientList().filter(x => x.kind === 'sample')) {
+  for (const c of clientsAll().filter(x => x.kind === 'sample')) {
     const t = trmSample(c).terms.find(x => x.id === id);
     if (t) return { ...t, name: c.name };
   }
@@ -413,7 +413,7 @@ A.mnOutGo = async (_, el) => {
   if ((o.k === 'renewed' || o.k === 'extended') && o.kind !== 'rolling' && !(p.len >= 1))
     return toast('How many ' + (o.kind === 'weeks' ? 'weeks' : 'months') + '?');
   if (t.sample) {
-    const c = clientList().find(x => x.kind === 'sample' && trmSample(x).terms.some(y => y.id === t.id)),
+    const c = clientsAll().find(x => x.kind === 'sample' && trmSample(x).terms.some(y => y.id === t.id)),
       s = c && trmSample(c),
       r = s && applyOutcome(s.terms, t.id, p, today());
     if (!r || !r.ok) return toast('That did not go through.');

@@ -289,8 +289,9 @@ await ph.context().close();
     assert.equal(made.stops.length, 8);
     assert.match(await ad.innerText(`#ecAdmB .ec-adm[data-id="${made.id}"]`), /Draft/);
     await tap(ad, `#ecAdmB .ec-adm[data-id="${made.id}"] [data-act="ecAdmState"]`);
+    // the first day offered is the next Monday, which on a Monday is today: it is then under way at once
     await ad.waitForFunction(
-      id => /Open to join/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
+      id => /Open to join|Under way/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
       made.id,
     );
     await act(ad, 'close');

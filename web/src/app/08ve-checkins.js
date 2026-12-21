@@ -269,6 +269,11 @@ function sampleCkReply(c, id, text) {
 /* ---------- where a client stands with their check-in ---------- */
 /* { k, label, tone, sort, sub }: to answer, late, answered, due, or none set. For a real client it is read from
    the form the coach set for them and what has come in; for a sample, from the sample check-ins. */
+/* the day has passed with nothing in: read by To do, the check-ins card and a question about the client list */
+const ckLateNow = (c, f, last) =>
+  !firstCkAhead(f, attnSince(c), today(), last) &&
+  weeksSince(last) >= (f.every || 1) &&
+  wdOf(today()) > (f.wd || 0) + 1;
 function ckStatus(c) {
   if (!c || c.kind === 'me') return null;
   const sample = c.kind === 'sample';
@@ -296,8 +301,11 @@ function ckStatus(c) {
   const every = form.every || 1,
     wd = form.wd || 0,
     since = weeksSince(xl && !(last && last.week >= xl) ? xl : last && last.week),
-    // late: a whole period with nothing in it, or this period's day has passed with nothing in
-    late = since > every || (since === every && wdOf(today()) > wd + 1);
+    // late: a whole period with nothing in it, or this period's day has passed with nothing in. A new client's
+    // first check-in is not late before its day has come round
+    late =
+      !firstCkAhead(form, xl || sample ? '' : attnSince(c), today(), last && last.week) &&
+      (since > every || (since === every && wdOf(today()) > wd + 1));
   // the round the server opened on schedule, if this check-in sends itself and it is not answered yet
   const r = !sample && ckSendOn(form) ? (CG.rounds || []).find(x => x.link_id === c.link && !x.answered_at) : null,
     out = r && !(last && last.week >= r.week) ? r : null,

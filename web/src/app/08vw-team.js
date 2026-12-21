@@ -1064,7 +1064,10 @@ async function tmInviteForGo(ci, name, mail, go) {
     const first = (ci.first || '').trim();
     $('#ciOut').innerHTML =
       `<div class="card stack ci-done" style="margin-top:10px" id="ciForOut"><h3>${esc(first)} is added for ${esc(who)}</h3><p class="small">${esc(who)} is told. ${esc(first)} joins ${esc(who)} with this code, and is asked then whether you may see what they share.</p><div class="tiny muted">${esc(first)}'s code</div><div class="sq-code">${esc(inv.code)}</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button></div><p class="tiny muted">Send it however you like. It works once.</p></div>`;
+    $('#ciB').classList.add('ci-made');
+    $('#ciB').scrollTop = 0;
     go.textContent = 'Add another client';
+    go.classList.add('ghost');
     go.dataset.act = 'ciAgain';
     go.disabled = false;
     tmLoad(true);

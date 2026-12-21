@@ -131,12 +131,7 @@ function findRows() {
           idle: st.upd ? daysAgo(st.upd) : null,
           unread: unreadFrom(c),
           waiting: (CG.inbox2 || []).filter(k => k.link_id === c.link && ckWaits(k)).length,
-          late:
-            f && f.qs && f.qs.length
-              ? weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1
-                ? 1
-                : 0
-              : null,
+          late: f && f.qs && f.qs.length ? (ckLateNow(c, f, last) ? 1 : 0) : null,
           stalled: weeks ? (stall({ weeks, thisWeek: ckWeek() }) ? 1 : 0) : null,
           streak: st.streak ?? null,
         },
@@ -168,7 +163,7 @@ A.coAsk = async ({ q }) => {
     ASK = { ids };
     b.innerHTML = `<p class="small muted">${esc(question)}</p><div><b>${esc(f.words || 'Clients who match')}</b><p class="tiny muted">${cs.length} of your clients. Ember AI read only your question; the list is worked out here from what your clients share, and a client who does not share the figure is left out.</p></div>${
       cs.length
-        ? `<section class="card" style="padding:4px 14px">${cs.map(c => `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b><span class="small muted" style="display:block">${esc(alertsFor(c.st)[0] || c.st.progN || '')}</span></span>${ic('chev-r')}</button>`).join('')}</section><button class="btn ghost" data-act="coAskMsg">${ic('chat')} Message ${cs.length === 1 ? 'them' : 'these ' + cs.length}</button>`
+        ? `<section class="card" style="padding:4px 14px">${cs.map(c => `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b><span class="small muted" style="display:block">${esc(alertsFor(c.st, c)[0] || c.st.progN || '')}</span></span>${ic('chev-r')}</button>`).join('')}</section><button class="btn ghost" data-act="coAskMsg">${ic('chat')} Message ${cs.length === 1 ? 'them' : 'these ' + cs.length}</button>`
         : `<p class="empty">Nobody matches.</p>`
     }`;
   } catch (e) {
@@ -303,7 +298,8 @@ const auLocalClients = () =>
       c.kind !== 'me' &&
       !coArchived(c) &&
       !c.paused &&
-      (c.kind === 'sample' || c.kind === 'manual' || (c.kind === 'live' && !auServer())),
+      // with an account a rule never runs on a Sample client: it would fill the coach's own To do and use their Ember AI
+      ((c.kind === 'sample' && !coachingOn()) || c.kind === 'manual' || (c.kind === 'live' && !auServer())),
   );
 
 /* what the device knows of one client for the rules: the same things the server reads, from the shared copy */
@@ -478,7 +474,7 @@ async function auDraft(r) {
   let text = '';
   // only once the coach has said yes to Ember AI: a rule never asks them that question by itself
   const aiOk = AI.sample && (consentOf(CONSENT).ai === true || !guided());
-  if (c && aiOk)
+  if (c && aiOk && !(c.kind === 'sample' && coachingOn()))
     try {
       if (r.kind === 'answered') {
         if (c.kind === 'live') await cgCkLoad(c);

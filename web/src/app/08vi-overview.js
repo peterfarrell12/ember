@@ -302,7 +302,7 @@ function ovNeeds(c, D) {
       ),
     );
   // on a break the coach set, what the client logs is not a reason (08va-break.js)
-  for (const a of brkOnFor(c) ? [] : alertsFor(c.st))
+  for (const a of brkOnFor(c) ? [] : alertsFor(c.st, c))
     out.push(
       row('bad', esc(a) + '.', `<button class="btn sm ghost" data-act="chat" data-id="${c.id}">Message</button>`),
     );

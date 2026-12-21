@@ -9,9 +9,9 @@
 
 /** How long a term runs. */
 export const TERM_KINDS = /** @type {const} */ ([
-  ['rolling', 'Rolling, until stopped'],
-  ['weeks', 'A number of weeks'],
-  ['months', 'A number of months'],
+  ['rolling', 'Ongoing'],
+  ['weeks', 'Set weeks'],
+  ['months', 'Set months'],
 ]);
 
 /** How often the fee is paid: the key, the words in a list, and the words after an amount ("€150 a month"). */

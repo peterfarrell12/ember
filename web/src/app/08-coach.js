@@ -115,12 +115,14 @@ function habitDayEvents() {
 }
 /* a client's alerts in words: the reasons their own status gives, by the one rule (attention.js) at the coach's
    thresholds. Who needs the coach is attnOf (08va-attention.js), which adds check-ins and the first fortnight. */
-function alertsFor(st) {
+function alertsFor(st, c) {
   if (!st) return [];
+  const since = c && c.kind !== 'me' ? attnSince(c) : '';
   return statusReasons(st, {
     set: typeof CO === 'object' && CO ? CO.attn : null,
     idle: daysAgo(st.upd),
     lastSess: daysAgo(st.lastSess),
+    days: since ? daysAgo(since) : null, // someone who joined this week is not behind on the week before
   }).map(r => r.words);
 }
 const SEED_V = 3;
@@ -390,8 +392,28 @@ const needSeed = () => CO.demo !== false && (CO.seedV || 0) < SEED_V;
 /* The clients a coach's lists show. With an account the coach's own diary is "My view", not a client in the
    list with alerts of its own; on a device alone it stays, as in the prototype. */
 const clientsShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()));
-/* Every client in one shape, whatever their source. */
-function clientList() {
+/* The Sample clients, with an account, are somewhere to look round and never part of the coach's own day: they are
+   on the screens only while the coach has them switched on (for this visit, kept in the tab) or a coach chapter of
+   the tour is open. The device-only mode shows them always, as the prototype does. */
+const SMP_KEY = 'ember:smp';
+function smpSwitched() {
+  try {
+    return sessionStorage.getItem(SMP_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+function smpSet(on) {
+  try {
+    if (on) sessionStorage.setItem(SMP_KEY, '1');
+    else sessionStorage.removeItem(SMP_KEY);
+  } catch (e) {}
+}
+const smpTour = () => !!TU.ch && TU.side === 'coach';
+const smpOn = () => !coachingOn() || smpSwitched() || smpTour();
+/* Every client in one shape, whatever their source, with the Sample clients only while they are on (smpOn). */
+const clientList = () => (smpOn() ? clientsAll() : clientsAll().filter(c => c.kind !== 'sample'));
+function clientsAll() {
   const out = [
     {
       id: 'me',
@@ -817,7 +839,7 @@ function viewCoach() {
 function coClients() {
   const cs = clientsShown().filter(c => !coArchived(c)),
     arch = clientsShown().filter(coArchived),
-    withAl = cs.map(c => ({ c, al: alertsFor(c.st) }));
+    withAl = cs.map(c => ({ c, al: alertsFor(c.st, c) }));
   const flagged = withAl.filter(x => x.al.length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null);
   const row = ({ c, al }) => {
@@ -837,7 +859,23 @@ function coClients() {
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
+/* over any page while the Sample clients are switched on, with the way back to the coach's own */
+const smpBanner = () =>
+  coachingOn() && smpSwitched() && !smpTour()
+    ? `<div class="banner smp-on" id="smpOn">${ic('users')}<span><b>You are looking round with the Sample clients.</b> They are invented, and nothing you do with them reaches anyone. <button class="link" data-act="coDropSamples">Put them away</button></span></div>`
+    : '';
+/* the way in, on a page that is empty until there is a client */
+const smpOffer = () =>
+  coachingOn() && !smpOn()
+    ? `<button class="btn sm ghost" data-act="coDemoOn" style="align-self:flex-start;width:auto">${ic('users')} See it with Sample clients</button>`
+    : '';
 A.coDropSamples = () => {
+  if (coachingOn()) {
+    smpSet(false);
+    closeAll();
+    render();
+    return toast('Sample clients put away. They are in Settings, Clients and data.');
+  }
   Object.keys(CO.clients).forEach(k => {
     if (CO.clients[k].kind === 'sample') delete CO.clients[k];
   });
@@ -848,6 +886,13 @@ A.coDropSamples = () => {
   toast('Demo data removed');
 };
 A.coDemoOn = () => {
+  if (coachingOn()) {
+    if (!clientsAll().some(c => c.kind === 'sample')) seedSamples();
+    smpSet(true);
+    closeAll();
+    render();
+    return toast('Looking round with the Sample clients. Nothing you do with them reaches anyone.');
+  }
   CO.demo = true;
   CO.seedV = 0;
   seedSamples();

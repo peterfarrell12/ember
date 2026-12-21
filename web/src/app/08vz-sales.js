@@ -116,6 +116,9 @@ function slAgo(at) {
   return Math.floor(ms / (7 * 864e5)) + 'w';
 }
 
+/* the same after "They wrote", or on its own with a capital: a minute gone by is "just now", never "now ago" */
+const slSince = (at, cap = false) => (slAgo(at) === 'now' ? (cap ? 'Just now' : 'just now') : slAgo(at) + ' ago');
+
 /* ---------- loading ---------- */
 async function slLoad(force) {
   if (!slOn() || SLS.busy || (!force && Date.now() - SLS.at < 15000)) return;
@@ -239,7 +242,7 @@ function slPage() {
   const g = todayGroups(mineNow, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
     open = SLS.leads.filter(l => SL_OPEN.includes(l.kind)).length;
   const sub = SLS.leads.length
-    ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
+    ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g, slnShowAsks().length + slnEndAsks().length))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
   const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
   return wrap(
@@ -255,9 +258,11 @@ function slPage() {
               : view === 'list'
                 ? slToolsRow() + slList()
                 : slbMorning(g) +
+                  // a call that has been is the first thing asked: every step after it waits on the answer
+                  slnShowCard() +
+                  slnEndCard() +
                   slFigRow() +
                   slWorkCard(g) +
-                  slnShowCard() +
                   slnDayCard() +
                   slcBookedCard() +
                   slcTodayCard() +
@@ -266,7 +271,8 @@ function slPage() {
                   slaStuckCard() +
                   slbWinCard() +
                   slgTodayCard() +
-                  ((slcBookedCard() || slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length)
+                  ((slnShowCard() || slnEndCard() || slcBookedCard() || slcTodayCard() || slxOwedCard()) &&
+                  !SL_TODAY.some(([k]) => g[k].length)
                     ? ''
                     : slToday(g))
     }${slFoot()}`,
@@ -432,7 +438,7 @@ function slEmpty() {
     <div class="sl-empty-i">${ic('users')}</div>
     <h2>Your pipeline starts with one person</h2>
     <p class="muted">Add someone who asked about coaching, and Ember keeps what was said, what you promised to do next and where they stand. ${page ? 'Anyone who applies from your page arrives here by themselves.' : ''}</p>
-    <div class="row sl-empty-a"><button class="btn ember" data-act="slAdd">${ic('plus')} Add your first lead</button>${SLS.sample ? '' : `<button class="btn ghost" data-act="slSampleOn" id="slSampleOn">See it with sample people</button>`}</div>
+    <div class="row sl-empty-a"><button class="btn ember" data-act="slQuick">${ic('plus')} Add your first lead</button>${SLS.sample ? '' : `<button class="btn ghost" data-act="slSampleOn" id="slSampleOn">See it with sample people</button>`}</div>
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
     ${ahCanSet('sales') && !SLS.sample && !setupCount(ahRows('sales')).all ? `<p class="small sl-empty-set">People can also arrive by themselves once your booking page or enquiry form is on. <button class="link" data-act="ahSetup" data-a="sales" id="slEmptySet">Set up Sales</button></p>` : ''}
   </section>`;
@@ -509,7 +515,7 @@ function slFlag(l) {
     const w = waitFacts(l.at, Date.now(), replySet(SLS.settings));
     return `<span class="sl-flag new ${w.late ? 'late' : ''}" data-wait="${w.mins}">New · ${esc(w.words)}</span>`;
   }
-  if (f.waiting) return `<span class="sl-flag wait">They wrote ${slAgo(l.lastAt)} ago</span>`;
+  if (f.waiting) return `<span class="sl-flag wait">They wrote ${slSince(l.lastAt)}</span>`;
   if (f.quiet) return `<span class="sl-flag quiet">Quiet ${leadQuiet(l, Date.now())} days</span>`;
   if (l.next) return `<span class="sl-flag">${esc(l.next.what)}: ${esc(inDate(l.next.due))}</span>`;
   if (l.kind === 'nurture' && l.backOn) return `<span class="sl-flag">Back ${esc(inDate(l.backOn))}</span>`;
@@ -875,7 +881,7 @@ function slList() {
   return `<section class="card sl-tblw" id="slList" data-tour="sales.list"><table class="sl-tbl"><thead><tr>${cols.map(th).join('')}<th>Source</th>${slTeam() ? '<th>Setter</th>' : ''}</tr></thead><tbody>${rows
     .map(
       l =>
-        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td>${fit ? `<td>${slFitPill(l)}</td>` : ''}<td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
+        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td>${fit ? `<td>${slFitPill(l)}</td>` : ''}<td class="tn">${l.lastAt ? slSince(l.lastAt, true) : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
     )
     .join('')}</tbody></table></section>`;
 }
@@ -1108,6 +1114,11 @@ A.slEdSave = async (d, el) => {
 /* ---------- what Sales adds to the coach's To do and bell ---------- */
 /* One row a person for whoever is signed in: someone new to answer, a follow-up whose day has come, someone to
    come back to. A sample is never there. Ids begin "sl:", filed under Business in dash.js. */
+/* a call that is this person's: theirs to take or set, or nobody's and they own the pipeline */
+const slCallMine = c => {
+  const me = slMe();
+  return c.closer === me || c.setter === me || (!c.closer && !c.setter && slOwner());
+};
 function slQueueRows() {
   if (!slOn() || SLS.sample) return [];
   if (SLS.home === undefined) slLoad();
@@ -1123,6 +1134,12 @@ function slQueueRows() {
       act: `data-act="slOpen" data-lead="${l.id}"`,
     });
   return [
+    ...slnShowAsks()
+      .filter(c => slCallMine(c) && slLead(c.lead))
+      .map(c => row(slLead(c.lead), 'Did they show?', `${c.n}, ${callWhen(c.at, slcMyTz())}`, 48)),
+    ...slnEndAsks()
+      .filter(slCallMine)
+      .map(c => row(slLead(c.lead), 'How did the call end?', `${c.n}, ${callWhen(c.at, slcMyTz())}`, 47)),
     ...g.fresh
       .filter(l => !slAppWaits(l))
       .map(l => row(l, 'New lead to answer', (l.lastLine || srcWords(l.src) || '').slice(0, 90), 46)),
@@ -1160,7 +1177,7 @@ function slAgendaRows(from, to) {
   // first name and the kind of call, nothing else
   for (const c of SLS.calls || []) {
     if (c.cancelledAt || c.outcome) continue;
-    if (c.closer !== me && c.setter !== me && (c.closer || c.setter || !slOwner())) continue;
+    if (!slCallMine(c)) continue;
     const at = new Date(c.at),
       p2 = n => String(n).padStart(2, '0'),
       d = `${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`;

@@ -34,7 +34,7 @@ function chWhy(c) {
   if (s && s.k === 'wait') out.push('Check-in to answer');
   if (un) out.push(un + ' unread');
   if (s && s.k === 'late') out.push('Check-in late');
-  return out.concat(alertsFor(c.st));
+  return out.concat(alertsFor(c.st, c));
 }
 
 /* ---------- from one client to another ---------- */
@@ -218,39 +218,46 @@ A.chSetUp = (_, el) => {
   openMenu(
     el,
     [
-      it('nfOpen', 'fork', 'Targets and meal plan', { c: c.id }),
-      it('coTargets', 'target', 'Nutrition targets'),
-      it('pgmOpen', 'dumbbell', 'Programme'),
-      it('coHabits', 'check', 'Habits'),
+      { head: 'Food and training' },
+      it('coTargets', 'target', 'Calories and protein'),
+      it('nfOpen', 'fork', 'Calculator and meal plan', { c: c.id }),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
+      it('pgmOpen', 'dumbbell', 'Programme'),
       linked && it('pkgStartFor', 'flag', 'Phase', { c: c.id }),
-      trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
-      (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
       raceCan(c) && it('raceEd', 'flag', 'Race day', { who: 'c' }),
-      calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
-      linked && it('coEv', 'clock', 'Call or event'),
-      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
+      { head: 'Day to day' },
+      it('coHabits', 'check', 'Habits'),
+      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets: steps, water', { who: 'c' }),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
+      calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
+      { head: 'Check-ins and calls' },
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       linked && it('cgCkForm', 'edit', 'Daily check-in', { kind: 'daily' }),
       ckExcCan(c) &&
         (ckExcused(c)
           ? it('ckExcuseUndo', 'edit', "Ask for this week's check-in after all", { id: c.id })
           : it('ckExcuse', 'edit', "Excuse this week's check-in", { id: c.id })),
-      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
-      fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
+      linked && it('coEv', 'clock', 'Call or event'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
       own && it('coCheckin', 'edit', 'Add a check-in'),
+      { head: 'Their coaching' },
+      trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
+      (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
+      fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       it('coTag', 'label', 'Tags'),
+      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
       linked && it('coEndAsk', 'lock', 'End coaching'),
-    ].filter(Boolean),
+    ]
+      .filter(Boolean)
+      // a heading with nothing under it is not drawn
+      .filter((x, i, l) => !x.head || (l[i + 1] && !l[i + 1].head)),
   );
 };
 /* a dot on a section where something waits */
 function chDots(c) {
   const s = ckStatus(c),
-    al = alertsFor(c.st).join(' | ');
+    al = alertsFor(c.st, c).join(' | ');
   return {
     over: guided() && hoUnread(c) ? 'Joined from sales: a note for you' : '',
     ck:

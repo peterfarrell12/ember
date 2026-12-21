@@ -14,6 +14,9 @@ import {
   schedWords,
   wday,
   monday,
+  firstCkDue,
+  firstCkAhead,
+  ckCameWithStart,
 } from '../src/app/cksched.js';
 import { qDailyMoves, qFlags } from '../src/app/ckqueue.js';
 
@@ -124,4 +127,27 @@ test("a day's answers against the day before: a drop of two is a worry, words ar
     { t: 'Sleep 4, was 2', k: 'ok' },
   ]);
   assert.deepEqual(qDailyMoves([{ q: 'A', a: '3' }], null), [{ q: 'A', sc: 3, moved: 0 }]);
+});
+
+test("a new client's first check-in falls due after they join, never for a day gone by", () => {
+  // joined Thursday 10 December: Monday's is the 14th, Sunday's the 13th, and Thursday's a week on
+  assert.equal(firstCkDue('2026-12-10', 0), '2026-12-14');
+  assert.equal(firstCkDue('2026-12-10', 6), '2026-12-13');
+  assert.equal(firstCkDue('2026-12-10', 3), '2026-12-17');
+  assert.equal(firstCkAhead({ wd: 0 }, '2026-12-10', '2026-12-11'), true, 'nothing is late in their first days');
+  assert.equal(firstCkAhead({ wd: 0 }, '2026-12-10', '2026-12-15'), true, "a day's grace after it falls due");
+  assert.equal(firstCkAhead({ wd: 0 }, '2026-12-10', '2026-12-16'), false);
+  assert.equal(firstCkAhead({ wd: 0 }, '2026-12-10', '2026-12-11', '2026-12-07'), false, 'one is in already');
+  assert.equal(firstCkAhead({ wd: 0 }, '', '2026-12-11'), false, 'the day they joined is not known');
+  assert.equal(firstCkAhead(null, '2026-12-10', '2026-12-11'), false);
+  // monthly on the 5th: December's has gone, so January's is the first
+  assert.equal(firstCkAhead({ mo: 1, md: 5 }, '2026-12-10', '2027-01-06'), true);
+  assert.equal(firstCkAhead({ mo: 1, md: 5 }, '2026-12-10', '2027-01-07'), false);
+});
+
+test('only a check-in that came with the start waits: one the coach set afterwards is asked as set', () => {
+  assert.equal(ckCameWithStart({ v: 1000 }, 1000), true);
+  assert.equal(ckCameWithStart({ v: 60000 }, 1000), false);
+  assert.equal(ckCameWithStart({}, 1000), false);
+  assert.equal(ckCameWithStart({ v: 1000 }, 0), false);
 });

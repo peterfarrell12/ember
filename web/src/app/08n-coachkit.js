@@ -327,7 +327,7 @@ function cgInboxCard() {
           .map(k => k.week)
           .sort()
           .pop(),
-        late = weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1;
+        late = ckLateNow(c, f, last);
       return late ? { c, last } : null;
     })
     .filter(Boolean);

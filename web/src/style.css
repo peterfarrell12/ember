@@ -16451,6 +16451,18 @@ th.cd-ce .icon-btn {
   font-weight: 500;
   padding-left: 12px;
 }
+.menu-h {
+  margin: 0;
+  padding: 10px 12px 4px;
+  font: 700 11.5px var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+.menu-h ~ .menu-h {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
 .menu-n {
   margin: 0;
   padding: 10px 12px;

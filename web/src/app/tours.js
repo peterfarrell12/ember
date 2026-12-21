@@ -849,7 +849,7 @@ export const TOURS = {
           at: 'setup.card',
           go: 'co.shut',
           t: 'Get set up',
-          s: 'What is left before your first real invitation, one line each. The tour is its first line, whenever you want it again.',
+          s: 'Your next steps, three at a time, from your first invitation to your first client’s term. The rest are one press away.',
         },
       ],
     },

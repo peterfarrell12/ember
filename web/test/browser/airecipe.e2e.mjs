@@ -209,7 +209,7 @@ await step('what you have becomes a recipe: had and to buy, matched to the food 
   assert.match(await text(pg, '.sheet'), /Chickpea and feta traybake/);
   await pg.click('.sheet [data-act="editRecipe"]');
   assert.match(await text(pg, '#reBody'), /written by Ember AI/i);
-  assert.match(await pg.inputValue('#reHow'), /Warm the chickpeas/);
+  assert.match(await pg.inputValue('#reHow'), /Warm the chickpeas/i, 'the method is in the box, to change');
   await pg.context().close();
 });
 

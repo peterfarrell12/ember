@@ -670,6 +670,7 @@ function cgApplyMore(a, seen) {
       late: a.checkin.late && a.checkin.late.on ? clamp(r0(num(a.checkin.late.n)), 1, 3) : 0,
       // weeks the coach excused: nothing is asked those weeks
       exc: excWeeks(a.checkin.exc),
+      v: a.checkin.v,
     };
     seen.checkin = a.checkin.v;
     changed = true;
@@ -734,6 +735,13 @@ const ckReady = f => {
   const now = new Date();
   return !f.tm || String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') >= f.tm;
 };
+/* the check-in came with the coach's start, and the day it would fall this week was before they joined (or that
+   day): the first one is asked a week later, as the coach was told when they were added */
+const ckBeforeJoin = (f, due) =>
+  !P.ckSent &&
+  !!(CG.coach && CG.coach.accepted_at) &&
+  ckCameWithStart(f, Date.parse(CG.coach.accepted_at)) &&
+  due <= dkey(new Date(CG.coach.accepted_at));
 const nowHm = () => {
   const d = new Date();
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -741,7 +749,7 @@ const nowHm = () => {
 /* a monthly check-in: its date this month (or the last one gone by) has come, and nothing was sent since that week */
 const ckMonthDue = f => {
   const at = dueNow(schedOf(f), today(), nowHm(), '');
-  return !!at && !(P.ckSent && P.ckSent >= monday(at));
+  return !!at && !(P.ckSent && P.ckSent >= monday(at)) && !ckBeforeJoin(f, at);
 };
 /* the coach's daily check-in, when today is one of its days, its time has come, and it is not answered yet */
 const dailyDue = () => {
@@ -777,7 +785,9 @@ function formsDue() {
     f &&
     f.qs.length &&
     !(f.exc || []).includes(ckWeek()) &&
-    (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f))
+    (f.mo
+      ? ckMonthDue(f)
+      : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f) && !ckBeforeJoin(f, addDays(ckWeek(), f.wd || 0)))
   )
     out.push({ kind: 'checkin', form: f, note: 'Your figures for the week are filled in for you.' });
   if (dailyDue())

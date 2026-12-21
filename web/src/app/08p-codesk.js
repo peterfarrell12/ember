@@ -188,14 +188,14 @@ A.sbFold = ({ g }, el) => {
 const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;
 const cdSampleNote = cs =>
-  cs.some(c => c.kind === 'sample')
+  !coachingOn() && cs.some(c => c.kind === 'sample')
     ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see the workspace working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>`
     : '';
 
 /* ---------- dashboard: the day's work, in order ---------- */
 function coDashboard() {
   const cs = clientsShown().filter(c => !coArchived(c)),
-    flagged = cs.filter(c => alertsFor(c.st).length),
+    flagged = cs.filter(c => alertsFor(c.st, c).length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null),
     due = cdToAnswer(),
     paying = PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length,
@@ -388,7 +388,7 @@ const cdPay = c =>
 function cdRows() {
   const q = CD.q.trim().toLowerCase();
   const rows = clientsShown()
-    .map(c => ({ c, al: alertsFor(c.st) }))
+    .map(c => ({ c, al: alertsFor(c.st, c) }))
     .filter(
       ({ c, al }) =>
         (CD.f === 'arch' ? coArchived(c) : !coArchived(c)) &&
@@ -430,7 +430,7 @@ function cdTableBody() {
     return (
       (inv
         ? ''
-        : `<tr><td colspan="${cols.length + 3}"><p class="empty">${cdFiltered() ? (CD.f === 'life:invited' ? 'No invitations are waiting.' : 'No client matches that.') : 'No clients yet. Invite one from Add a client.'}</p></td></tr>`) +
+        : `<tr><td colspan="${cols.length + 3}"><p class="empty">${cdFiltered() ? (CD.f === 'life:invited' ? 'No invitations are waiting.' : 'No client matches that.') : 'No clients yet. Invite one from Add a client.'}</p>${cdFiltered() ? '' : smpOffer()}</td></tr>`) +
       inv
     );
   return (

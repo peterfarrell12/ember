@@ -24,7 +24,7 @@ export const AREA_HELP = {
   command: {
     n: 'Coach Command',
     tab: 'home',
-    s: 'Your day in one place: who needs you, what is due and how the business is doing. Switch between Coaching and Business at the top. Everything on it is counted from what Ember already holds.',
+    s: 'Your day in one place: who needs you, what is due and how the business is doing. Today, This week and Numbers are at the top. Everything on it is counted from what Ember already holds.',
     flow: ['Your day in a line', 'Who needs you', 'The board', 'The business'],
     ch: 'co-desk',
     ready: true,
@@ -32,7 +32,7 @@ export const AREA_HELP = {
   clients: {
     n: 'Clients',
     tab: 'clients',
-    s: 'Everyone you coach. You invite them, they choose what to share, and you check in, reply and adjust their plan from their page. Each client is in one state at a time (invited, joining for their first fortnight, active, on a break you set, stopped sharing or archived), the tabs over the list sort them by it, and the ready views show who is waiting on you. A quick look from any row shows where they stand without leaving the list.',
+    s: 'Everyone you coach. You invite them, they choose what to share, and you check in, reply and adjust their plan from their page. The tabs over the list sort them by where they are, from invited to archived, and show who is waiting on you.',
     flow: ['Invite', 'They share', 'Weekly check-in', 'You adjust'],
     ch: 'co-list',
     ready: true,
@@ -40,7 +40,7 @@ export const AREA_HELP = {
   sales: {
     n: 'Sales',
     tab: 'biz',
-    s: 'Everyone who asks about coaching, from the first message to a yes. People arrive from your page, your booking link or a message; you talk, book a call and note how it went. A yes becomes a client with the package they bought. Ember sends nothing to a lead by itself.',
+    s: 'Everyone who asks about coaching, from the first message to a yes. You talk, book a call and note how it went, and a yes becomes a client. Ember sends nothing to a lead by itself.',
     flow: ['Someone asks', 'You talk', 'A call', 'A yes', 'A client'],
     ch: 'co-sales',
     ready: true,
@@ -64,7 +64,7 @@ export const AREA_HELP = {
   ai: {
     n: 'Ember AI',
     tab: 'ai',
-    s: 'Ember AI drafts and you decide. Your day lists what needs you with a draft for each, Your numbers reads your week and your month from the figures Ember counted, and a sales call becomes ideas for posts. It never sends anything by itself, and you can see and wipe what it knows about your business.',
+    s: 'Ember AI drafts and you decide. Ask it anything, have replies drafted, and get a read of your week from the figures Ember counted. It never sends anything by itself, and you can see and wipe what it knows.',
     flow: ['Your day', 'It drafts', 'You check', 'You send'],
     ch: 'co-ai',
     ready: true,
@@ -238,7 +238,8 @@ export function marketingSetup(f) {
       s: 'A short page about you and your coaching, with your photo, that people reach from your bio.',
       done: has && !!p.about && !!p.photo,
       go: 'Write it',
-      act: 'cgPage',
+      act: 'mhGo',
+      data: { v: 'page' },
     },
     {
       k: 'publish',
