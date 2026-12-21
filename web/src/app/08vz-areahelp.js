@@ -18,6 +18,8 @@ function ahCanSet(/** @type {string} */ a) {
   if (a === 'money') return coach && areaOn('money') && trmServer();
   if (a === 'ai') return coach && areaOn('ai');
   if (a === 'team') return coach && teamOn() && TM.mine !== undefined && (!TM.mine || tmOwner());
+  if (a === 'community')
+    return !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode()) && areaOn('community');
   return false;
 }
 /* what each area has saved, gathered for its rows */
@@ -54,6 +56,7 @@ function ahMoneyFacts() {
     connect: !!(s && s.set_up && s.connect !== false),
     cards: !!(PAY.acct && PAY.acct.ready),
     offers: (PAY.offers || []).length,
+    how: !!payHowClean(CO.payHow),
   };
 }
 function ahAiFacts() {
@@ -62,8 +65,11 @@ function ahAiFacts() {
     tone: !!CO.tone,
     facts: rows.filter(r => r.kind === 'fact').length,
     avoid: rows.filter(r => r.kind === 'avoid').length,
+    targets: ahCount(typeof bkTargets === 'function' ? bkTargets() : null),
+    plan: !!(CO.aiDay && monthPlanClean(CO.aiDay.plan)),
   };
 }
+const ahCount = x => (Array.isArray(x) ? x.length : x && typeof x === 'object' ? Object.keys(x).length : 0);
 function ahTeamFacts() {
   const ms = ((TM.mine && TM.mine.members) || []).filter(m => m.status !== 'removed' && !inviteGone(m));
   return {
@@ -80,6 +86,8 @@ function ahCmdFacts() {
     biz: bkOn(),
     targets: bkTargets().length,
     dash: !!CO.dash,
+    lights: Object.values(CO.clients || {}).filter(r => r && r.tl && r.tl.c).length,
+    revDay: CO.cmRevDay != null,
     canFeed: calfCan(),
     feed: !!CO.feed,
     tour: tuOn() ? tourProgress('coach', CO.tour, tuWho('coach')) : undefined,
@@ -112,6 +120,7 @@ function ahRows(/** @type {string} */ a) {
   if (a === 'money') return moneySetup(ahMoneyFacts());
   if (a === 'ai') return aiSetup(ahAiFacts());
   if (a === 'team') return teamSetup(ahTeamFacts());
+  if (a === 'community') return communitySetup(cmhFacts());
   return [];
 }
 function ahLinks(/** @type {string} */ a) {
@@ -122,6 +131,7 @@ function ahLinks(/** @type {string} */ a) {
   if (a === 'money') return moneyLinks();
   if (a === 'ai') return aiLinks();
   if (a === 'team') return teamLinks();
+  if (a === 'community') return communityLinks({ casts: coachingOn() });
   return [];
 }
 /** the area's chapter, if this person can take it */

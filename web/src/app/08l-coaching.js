@@ -886,7 +886,7 @@ A.myCoach = () => {
   openSheet(
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
       ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}${wrShareRow()}</div>`}
-      ${CG_PROMISE}</div>
+      ${CG_PROMISE}${guided() && !cgOwn(l) ? `<p class="tiny muted" id="cgAiLine">${esc(AIDAY_WORDS.clientLine)}</p>` : ''}</div>
     ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}

@@ -494,6 +494,7 @@ function viewHub() {
   return `<div class="nv-h1">Hub</div>
   ${co && CG.coach.status === 'paused' ? `<div class="banner">${ic('lock')}<span>You have stopped sharing. ${who} sees nothing until you share again.</span></div>` : ''}
   ${hubCheckin()}
+  ${co ? hubCmy() : ''}
   ${tiles.length ? `<div class="hub-g" id="hubTiles" data-tour="hub.tiles">${tiles.join('')}</div>` : ''}
   ${
     co
