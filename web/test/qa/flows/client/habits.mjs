@@ -276,7 +276,7 @@ export default [
       // ask the coach about it: the conversation opens with the habit attached
       await ctx.act(b, 'hbPage', { id: tick });
       await b.waitForSelector('#hbPage [data-act="askCoach"]');
-      assert.match(await b.innerText('#hbPage [data-act="askCoach"]'), /Ask Coach about this/);
+      assert.match(await b.innerText('#hbPage [data-act="askCoach"]'), /Ask Coach Ann about this/);
       await b.click('#hbPage [data-act="askCoach"]');
       await b.waitForSelector('#chT');
       assert.equal(await b.locator('#hbPage').count(), 0, 'the habit page stepped aside for the conversation');
