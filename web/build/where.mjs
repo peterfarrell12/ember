@@ -8,7 +8,7 @@ import { SourceMap } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const [version, ...places] = process.argv.slice(2);
 const spots = places
@@ -34,17 +34,6 @@ try {
     [path.join(web, 'node_modules/vite/bin/vite.js'), 'build', '--sourcemap', 'hidden', '--logLevel', 'error'],
     { cwd: at, stdio: 'inherit' },
   );
-  // the numbered files are built as one: which file a line of that one came from
-  const { appSource } = await import(pathToFileURL(path.join(at, 'build/app-source.js')).href),
-    dir = path.join(at, 'src/app'),
-    { code, files } = appSource(dir),
-    joined = code.split('\n');
-  let line = joined.indexOf('(() => {') + 1; // counted from 0: the first line of the first file
-  const starts = files.map(f => {
-    const s = { f: 'web/src/app/' + path.basename(f), at: line, n: fs.readFileSync(f, 'utf8').split('\n').length };
-    line += s.n;
-    return s;
-  });
   const assets = path.join(at, 'dist/assets');
   for (const [, file, l, c] of spots) {
     const said = file + ':' + l + ':' + c;
@@ -58,14 +47,11 @@ try {
       console.log(said + '  could not be found in the map');
       continue;
     }
-    const src = e.originalSource.includes('virtual:ember-app')
-      ? starts.find(s => e.originalLine >= s.at && e.originalLine < s.at + s.n)
-      : null;
-    const where = src
-      ? src.f + ':' + (e.originalLine - src.at + 1)
-      : e.originalSource.replace(/^(\.\.\/)+/, 'web/') + ':' + (e.originalLine + 1);
-    const text = src ? joined[e.originalLine].trim().slice(0, 140) : '';
-    console.log(said + '  ' + where + (text ? '\n    ' + text : ''));
+    const src = path.resolve(assets, e.originalSource),
+      text = fs.existsSync(src) ? fs.readFileSync(src, 'utf8').split('\n')[e.originalLine] || '' : '';
+    console.log(
+      said + '  ' + path.relative(tree, src) + ':' + (e.originalLine + 1) + '\n    ' + text.trim().slice(0, 140),
+    );
   }
 } finally {
   try {
