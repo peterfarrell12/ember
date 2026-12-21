@@ -72,6 +72,9 @@ function cmInfo(c) {
     tl,
     own: !!(tl && tl.c), // the coach chose this colour
     light: (tl && tl.c) || sug,
+    sug,
+    // the reasons behind Ember's suggestion, in the one rule's words, said on a dashed card and in the sheet
+    why: attnWhyWords(at).length ? attnWhyWords(at) : ['Check-ins in and nothing flagged'],
     comp: cmCompliance(c),
   };
 }
@@ -184,18 +187,21 @@ function cmCard(x) {
     // a note written before this week began is last week's; one written since is this week's
     old = note && tl.at && dkey(new Date(tl.at)) < ckWeek(),
     flag = cmFlag(x),
-    st = CM_STAND[x.stand];
-  return `<div class="cm-card${x.own ? '' : ' sug'}" draggable="true" data-tlc="${c.id}"${x.own ? '' : ` title="Ember's suggestion, until you set it"`}><button class="cm-open" data-act="coClient" data-id="${c.id}" aria-label="Open ${esc(c.name)}"><span class="cm-top"><b class="ell">${esc(cmShort(c.name))}</b>${
+    st = CM_STAND[x.stand],
+    was = cmWasOf(c.id),
+    mo = cmDropMonth(c),
+    tip = x.own ? '' : "Ember's suggestion, until you set it: " + x.why.join(', ').toLowerCase();
+  return `<div class="cm-card${x.own ? '' : ' sug'}" draggable="true" data-tlc="${c.id}"${tip ? ` title="${esc(tip)}"` : ''}><button class="cm-open" data-act="coClient" data-id="${c.id}" aria-label="Open ${esc(c.name)}"><span class="cm-top"><b class="ell">${esc(cmShort(c.name))}</b>${
     x.comp
       ? `<span class="cm-pct tn" title="Compliance: ${esc(x.comp.parts.join(', '))}. Counted from what ${esc(dhFirst(c))} shares.">${x.comp.pct}%</span>`
       : ''
-  }</span>${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
+  }</span>${was && was !== x.light ? `<span class="cm-was tiny muted">Was ${esc(cmLightName(was))} last week</span>` : ''}${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
     flag
       ? `<span class="cm-flag" data-why title="${esc(attnWhyWords(x.at).join(' · '))}">${ic('alert')}<span>${esc(flag)}</span></span>`
       : ''
   }${
-    st || c.kind === 'sample' || c.self
-      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
+    st || c.kind === 'sample' || c.self || mo
+      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${mo ? `<span class="pill cm-mo" title="Months 3 to 6, when coaching most often stops">Month ${mo}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
       : ''
   }</button><button class="icon-btn cm-set" data-act="cmLight" data-id="${c.id}" aria-label="Set the light and note for ${esc(c.name)}" title="Light and note">${ic('more')}</button></div>`;
 }
@@ -283,13 +289,15 @@ A.cmLightUndo = () => {
 
 /* the light and the note in one sheet */
 function cmLightBody(c) {
-  const tl = lightOf(c);
+  const tl = lightOf(c),
+    x = cmInfo(c),
+    sugName = cmLightName(x.sug);
   return `<div class="stack" style="gap:14px"><div class="cm-pick" role="radiogroup" aria-label="Light">${LIGHTS.map(
     ([k, name, word]) =>
       `<button class="cm-pk" role="radio" data-act="cmLightPick" data-c="${k}" aria-checked="${CM.ed.c === k}"><i class="cm-dot ${k}"></i><span><b>${name}</b><small class="tiny muted">${word}</small></span></button>`,
   ).join(
     '',
-  )}</div><label class="f">A note for next week<textarea class="inp" id="cmNote" rows="3" maxlength="${LIGHT_NOTE}" placeholder="Keep 2,100, add a fourth set to the press">${esc((tl && tl.n) || '')}</textarea></label><p class="tiny muted">Your own judgement and your own note, kept with your account. ${esc(dhFirst(c))} never sees either.${tl && tl.c ? '' : " The colour marked is Ember's suggestion, from their check-ins and what they share."}</p>${tl ? `<button class="link" data-act="cmLightClear" style="align-self:flex-start">Go back to Ember's suggestion</button>` : ''}</div>`;
+  )}</div><label class="f">A note for next week<textarea class="inp" id="cmNote" rows="3" maxlength="${LIGHT_NOTE}" placeholder="Keep 2,100, add a fourth set to the press">${esc((tl && tl.n) || '')}</textarea></label>${sugName ? `<div class="cm-why" id="cmWhy"><span class="tiny muted">Ember suggests ${esc(sugName)}, because</span><ul class="tiny">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}<p class="tiny muted">Your own judgement and your own note, kept with your account. ${esc(dhFirst(c))} never sees either.${tl && tl.c ? '' : " The colour marked is Ember's suggestion, from their check-ins and what they share."}</p>${tl ? `<button class="link" data-act="cmLightClear" style="align-self:flex-start">Go back to Ember's suggestion</button>` : ''}</div>`;
 }
 A.cmLight = ({ id }) => {
   const c = getClient(id);

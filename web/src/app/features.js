@@ -18,6 +18,9 @@
    winAsk     off. "Ask to share this" on a client's win (Clients C2, 08vq-clienthub.js): it opens the results ask
               of the coach's page (A.wpResOpen) for that client, unchanged. Off until the owner decides whether a
               coach is prompted to ask (decision 10 of the Clients report).
+   cmRevPush  off. A reminder on the phone on the coach's review day, "Your weekly review is ready" (Coach
+              Command, 08vr-cmweek.js), scheduled with the other reminders. Off until the owner decides whether
+              coaches are reminded, and approves the words.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -31,6 +34,7 @@ export const FEATURES = {
   salesPayLink: true,
   referLink: false,
   winAsk: false,
+  cmRevPush: false,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

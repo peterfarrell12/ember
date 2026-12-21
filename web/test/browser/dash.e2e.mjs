@@ -35,6 +35,12 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
+/* this week's Wednesday at the time it is now: the review (Friday) is not yet due on it */
+const midweek = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 2);
+  return d;
+};
 /* a person with a diary, past the first run, switched to the coach view with its sample clients */
 const coach = async (width, height = 900, colorScheme = 'light') => {
   const ctx = await browser.newContext({
@@ -42,6 +48,9 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
     colorScheme,
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
+  // the weekly review is due from its day (Friday until chosen) and is then a row in Needs you; these steps count
+  // that list, so the page's clock is put on this week's Wednesday, at the time it is now, whatever day the run is
+  await ctx.clock.install({ time: midweek() });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
   // a stand-in for Ember AI's ideas for a message, which keeps what it was told; everything else as before
   await ctx.addInitScript(() => {
@@ -441,8 +450,10 @@ try {
     assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz']);
     assert.deepEqual(
       await pg.locator('.dash.dh > .stack:first-child > section').evaluateAll(els => els.map(e => e.id)),
-      ['coQueue', 'dhWeek'],
+      ['dhWeek'],
     );
+    // Needs you is not one of the columns: it leads the page, above the board
+    assert.equal(await pg.locator('.dash.dh #coQueue').count(), 0);
     // the brief, activity and group chats sit beside the board
     assert.deepEqual((await pg.locator('.cm-r > section').evaluateAll(els => els.map(e => e.id))).slice(0, 2), [
       'cmBrief',
@@ -505,6 +516,178 @@ try {
     assert.equal(await pg.locator('[data-act="attnReset"]').count(), 0);
     await pg.keyboard.press('Escape');
     await pg.evaluate(() => document.querySelector('#__attn').remove());
+  });
+
+  await step('Today leads with Needs you, above the board, under Today at a glance', async () => {
+    const top = async sel => (await pg.locator(sel).boundingBox()).y;
+    assert.equal(await pg.innerText('#coQueue h2'), 'Needs you');
+    assert.ok((await top('#coQueue')) < (await top('#cmBoard')), 'Needs you is above the board');
+    assert.ok((await top('#coQueue')) < (await top('#cmNums')), "Needs you is above the day's numbers");
+    assert.ok((await top('#cmGlance')) < (await top('#coQueue')), 'the glance is above Needs you');
+    // each count opens its list: check-ins to answer opens the Check-ins page
+    assert.match(await pg.innerText('#cmGlance'), /Check-ins to answer/);
+    await pg.click('#cmGlance [data-k="ck"]');
+    await pg.waitForFunction(() => !document.querySelector('#cmBoard'));
+    await pg.click('.sb-i[data-tab="home"]');
+    await pg.waitForSelector('#cmBoard');
+  });
+
+  await step('a dashed card says why Ember suggests its colour, and so does the sheet', async () => {
+    const niamh = cardOf('Niamh K.');
+    assert.match(await niamh.getAttribute('title'), /^Ember's suggestion, until you set it: .*(check-in missed|no check-in for)/);
+    await niamh.locator('[data-act="cmLight"]').click();
+    await pg.waitForSelector('#cmWhy');
+    assert.match(await pg.innerText('#cmWhy'), /Ember suggests Book a call, because[\s\S]*(A check-in missed|No check-in for)/);
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('#cmLightB', { state: 'detached' });
+  });
+
+  await step('Command is three views: Today, This week and Numbers, by the switch and by T, W and N', async () => {
+    assert.deepEqual(await pg.locator('#cmSwitch button').allInnerTexts(), ['Today', 'This week', 'Numbers']);
+    await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmWeek');
+    assert.equal(await pg.locator('#cmBoard').count(), 0);
+    await pg.keyboard.press('n');
+    await pg.waitForSelector('#bkHalf');
+    assert.equal(await pg.locator('#cmSources').count(), 1, 'Numbers says where its figures come from');
+    await pg.keyboard.press('t');
+    await pg.waitForSelector('#cmBoard');
+    await pg.keyboard.press('w');
+    await pg.waitForSelector('#cmWeek');
+  });
+
+  await step(
+    'This week: the coaching week, the lights, one improvement kept and the week marked reviewed',
+    async () => {
+      assert.match(
+        await pg.innerText('#cmWkCoach'),
+        /Check-ins answered[\s\S]*On track[\s\S]*Check in[\s\S]*Book a call/,
+      );
+      // the first week has nothing to compare with, and says so instead of showing a move
+      assert.match(await pg.innerText('#cmWkCoach'), /Who moved shows from next week/);
+      assert.equal(await pg.locator('#cmMoved').count(), 0);
+      // with only Sample clients, the clients source says so rather than counting them
+      assert.match(await pg.innerText('#cmSources [data-src="clients"]'), /Only Sample clients so far/);
+      await pg.fill('#cmImp', 'Reply to every check-in within a day');
+      await pg.waitForTimeout(700);
+      await pg.click('#cmRevDone');
+      await pg.waitForSelector('#cmImpCard .pill.good');
+      assert.equal(await pg.inputValue('#cmImp'), 'Reply to every check-in within a day');
+      await pg.waitForTimeout(600);
+      const kept = await pg.evaluate(() =>
+        (localStorage.getItem('mockdb') || '').includes('Reply to every check-in within a day'),
+      );
+      assert.ok(kept, "the review is in the coach's own record");
+      // the review day is the coach's to choose
+      await pg.selectOption('#cmRevDay', '3');
+      await pg.waitForFunction(() => document.querySelector('#cmRevDay').value === '3');
+      await shot(pg, 'dash-week');
+      await pg.click('[data-act="cmRevUndo"]');
+      await pg.waitForSelector('#cmRevDone');
+    },
+  );
+
+  await step(
+    'This week, round 2: who was messaged, who was not, renewals coming up and months 3 to 6, with no amount',
+    async () => {
+      // a count, never against a target
+      assert.match(await pg.innerText('#cmContact'), /Clients you messaged\s*\d+ of \d+/);
+      assert.doesNotMatch(await pg.innerText('#cmContact'), /target|goal/i);
+      if (await pg.locator('#cmQuiet').count()) {
+        assert.match(await pg.innerText('#cmQuiet'), /Not written to this week[\s\S]*Message/);
+        assert.ok((await pg.locator('#cmQuiet [data-act="chat"]').count()) > 0);
+      }
+      // the sample terms include a 12-week block ending this week: it is on the radar, marked Sample, with no money
+      const rn = await pg.innerText('#cmRenew');
+      assert.match(rn, /Renewals coming up[\s\S]*(Ends|Ended)[\s\S]*Sample/);
+      assert.doesNotMatch(rn, /€|EUR|\d+\.\d\d/);
+      // samples started two months and more ago: some are in months 3 to 6, on the card and the board
+      assert.match(await pg.innerText('#cmDrop'), /In months 3 to 6[\s\S]*Month [3-6]/);
+      await pg.click('[data-act="cmRenewAll"]');
+      await pg.waitForFunction(() => /Renewal due/.test(document.body.innerText));
+      await pg.click('.sb-i[data-tab="home"]');
+      await pg.waitForSelector('#cmWeek');
+      await shot(pg, 'dash-week-2');
+    },
+  );
+
+  await step('the business week is set against the week before, and is marked Sample', async () => {
+    await pg.click('#cmSwitch [data-h="b"]');
+    await pg.waitForSelector('#bkHalf');
+    if (await pg.locator('#bkHalf [data-act="bkSample"]').count())
+      await pg.click('#bkHalf [data-act="bkSample"] >> nth=0');
+    await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmWkBiz');
+    const bz = await pg.innerText('#cmWkBiz');
+    assert.match(bz, /Business this week[\s\S]*Sample/);
+    assert.match(bz, /Leads in\s*\d+\s*from \d+/, 'each figure says last week beside it');
+    assert.match(await pg.innerText('#cmWkCoach'), /Coaching this week\s*Sample/, 'a count of Sample clients says so');
+  });
+
+  await step("last week's improvement asks Did you do it, and the answer is kept", async () => {
+    const lw = await pg.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('mockdb') || '{}'),
+        k = Object.keys(d).find(x => d[x] && d[x].cmRev),
+        t = new Date(),
+        m = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7) - 7),
+        key = [m.getFullYear(), String(m.getMonth() + 1).padStart(2, '0'), String(m.getDate()).padStart(2, '0')].join(
+          '-',
+        );
+      d[k].cmRev[key] = { imp: 'Answer every check-in within a day', did: '', at: Date.now() - 6048e5 };
+      localStorage.setItem('mockdb', JSON.stringify(d));
+      return key;
+    });
+    await pg.reload();
+    await pg.waitForSelector('.sb-i[data-tab="home"]');
+    await pg.click('.sb-i[data-tab="home"]');
+    await pg.waitForSelector('#cmSwitch');
+    if (!(await pg.locator('#cmWeek').count())) await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmLast');
+    assert.match(
+      await pg.innerText('#cmLast'),
+      /Last week you planned[\s\S]*Answer every check-in within a day[\s\S]*Did you do it/,
+    );
+    await pg.click('#cmLast [data-act="cmRevDid"][data-v="p"]');
+    await pg.waitForSelector('#cmLast [data-v="p"][aria-pressed="true"]');
+    await pg.waitForTimeout(600);
+    const did = await pg.evaluate(k => {
+      const d = JSON.parse(localStorage.getItem('mockdb') || '{}');
+      const x = Object.values(d).find(v => v && v.cmRev);
+      return x.cmRev[k].did;
+    }, lw);
+    assert.equal(did, 'p');
+  });
+
+  await step('the glance draws only what is counted: no payments tile where payments are not set up', async () => {
+    await pg.click('#cmSwitch [data-h="c"]');
+    await pg.waitForSelector('#cmGlance');
+    assert.equal(await pg.locator('#cmGlance [data-k="pay"]').count(), 0);
+    assert.match(await pg.innerText('#cmGlance [data-k="ck"]'), /Check-ins to answer\s*Sample/);
+    await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmWeek');
+  });
+
+  await step('the review waits in Needs you from its day until it is done', async () => {
+    // the review day set to today: the row is there, under Business, and opens This week
+    await pg.evaluate(() => {
+      const el = document.querySelector('#cmRevDay');
+      el.value = String((new Date().getDay() + 6) % 7);
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await pg.click('#cmSwitch [data-h="c"]');
+    await pg.waitForSelector('#coQueue');
+    const row = pg.locator('#coQueue .dh-row:has(.dh-rb b:text-is("Your week"))');
+    assert.equal(await row.count(), 1);
+    assert.match(await row.innerText(), /Your weekly review/);
+    // the list now holds two areas, so each row names its own
+    assert.match(await row.locator('.dh-area').innerText(), /Your week/);
+    await row.locator('button:has-text("Start")').click();
+    await pg.waitForSelector('#cmWeek');
+    await pg.click('#cmRevDone');
+    await pg.waitForSelector('#cmImpCard .pill.good');
+    await pg.click('#cmSwitch [data-h="c"]');
+    await pg.waitForSelector('#coQueue');
+    assert.equal(await pg.locator('#coQueue .dh-row:has(.dh-rb b:text-is("Your week"))').count(), 0);
   });
 
   await step('at 1280 wide and in the dark it still fits', async () => {

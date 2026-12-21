@@ -437,7 +437,7 @@ export const clientsLinks = () => [
 
 /**
  * What Coach Command needs: Ember with you, told when something needs you, and what you aim for.
- * @param {{ app?: boolean, push?: boolean, canPush?: boolean, targets?: number, biz?: boolean, dash?: boolean, feed?: boolean, canFeed?: boolean, tour?: { all: boolean, done: number, n: number } }} f
+ * @param {{ app?: boolean, push?: boolean, canPush?: boolean, targets?: number, biz?: boolean, dash?: boolean, lights?: number, revDay?: boolean, feed?: boolean, canFeed?: boolean, tour?: { all: boolean, done: number, n: number } }} f
  * @returns {SetupRow[]}
  */
 export function commandSetup(f) {
@@ -473,6 +473,27 @@ export function commandSetup(f) {
       done: (f.targets || 0) > 0,
       go: 'Set them',
       act: 'bkTargets',
+    });
+  rows.push({
+    k: 'lights',
+    part: 'yours',
+    t: 'Your own lights',
+    s: 'Drag a card on the board to give a client the colour you think. Until then it is Ember’s suggestion, dashed.',
+    done: (f.lights || 0) > 0,
+    go: 'The board',
+    act: 'cmHalf',
+    data: { h: 'c' },
+  });
+  if (f.biz)
+    rows.push({
+      k: 'revday',
+      part: 'yours',
+      t: 'Your weekly review',
+      s: 'The day This week asks you to look back and pick one thing to improve. Friday until you choose.',
+      done: !!f.revDay,
+      go: 'Choose the day',
+      act: 'cmHalf',
+      data: { h: 'w' },
     });
   rows.push({
     k: 'arrange',

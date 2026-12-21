@@ -322,6 +322,8 @@ function coQueue(opts = {}) {
       go: 'Open',
       act: `data-act="leadEdit" data-id="${l.id}"`,
     });
+  // the weekly review, from the review day until the week is marked reviewed (08vr-cmweek.js)
+  if (typeof cmRevQueue === 'function') for (const q of cmRevQueue()) add(q);
   // what the coach's own rules have prepared and are waiting to be told to send
   auLocalRun();
   out.push(...auQueue());
@@ -1202,6 +1204,7 @@ A.ckKeys = () =>
       ['G then I', 'Check-ins'],
       ['G then M', 'Messages'],
       ['G then L', 'Library'],
+      ['T, W and N', 'Today, This week and Numbers, on Coach Command'],
       ['J and K', 'Next and previous client, with a client open'],
       ['M', 'Message the client who is open'],
       ['Esc', 'Close what is open'],

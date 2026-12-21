@@ -98,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 5,
+      v: 6,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -125,8 +125,8 @@ export const TOURS = {
         {
           at: 'dash.todo',
           go: 'co.home',
-          t: 'Who needs you, one row a person',
-          s: 'Everything waiting about someone sits on their row, the most pressing first. The chips above keep one kind: check-ins, messages, clients to look at.',
+          t: 'Needs you, first on the page',
+          s: 'Everything waiting about someone sits on their row, the most pressing first, with Sales and money beside your clients. The chips above keep one kind.',
         },
         {
           at: 'dash.brief',
@@ -144,8 +144,8 @@ export const TOURS = {
         {
           at: 'dash.switch',
           go: 'co.home',
-          t: 'Coaching and Business',
-          s: 'Business turns this page to your figures: leads, new clients, who is active, who left and how fast you reply, each against a target you set. C and B switch on a computer.',
+          t: 'Today, This week and Numbers',
+          s: 'This week is your weekly review: who moved, how the business went, and one thing to do better. Numbers is every figure against your targets. T, W and N switch on a computer.',
         },
       ],
     },
