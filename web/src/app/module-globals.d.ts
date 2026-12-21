@@ -1627,6 +1627,7 @@ declare global {
   const splitName: typeof m104.splitName;
   const contactLead: typeof m104.contactLead;
   const stripeEvery: typeof m104.stripeEvery;
+  const cutName: typeof m104.cutName;
   const stripeRow: typeof m104.stripeRow;
   const stripeOffer: typeof m104.stripeOffer;
   const contactsHere: typeof m105.contactsHere;
