@@ -123,7 +123,7 @@ function seatTabs() {
   return (
     tab('today', 'home', 'Today', cur === 'today', n ? `<b class="tab-n">${n}</b>` : '') +
     tab('board', 'users', 'Leads', cur === 'board' || cur === 'list') +
-    `<button class="fab" data-act="slAdd" id="seatAdd" aria-label="Add a lead">${ic('plus')}</button>` +
+    `<button class="fab" data-act="slQuick" id="seatAdd" aria-label="Add a lead">${ic('plus')}</button>` +
     tab('calls', 'cal', 'Calls', cur === 'calls') +
     tab('more', 'more', 'More', cur === 'more' || cur === 'report')
   );
@@ -203,7 +203,7 @@ function slPoolCard() {
       .slice(0, 3)
       .map(
         l =>
-          `<div class="seat-pool-r" data-lead="${esc(l.id)}"><button class="link seat-pool-n" data-act="slLeadOpen" data-id="${esc(l.id)}"><b class="ell">${esc(leadName(l))}</b><span class="tiny muted">${esc(srcWords(l.src) || 'No source')} · ${slAgo(l.at)} ago</span></button><button class="btn sm ghost" data-act="slTake" data-id="${esc(l.id)}">Take</button></div>`,
+          `<div class="seat-pool-r" data-lead="${esc(l.id)}"><button class="link seat-pool-n" data-act="slLeadOpen" data-id="${esc(l.id)}"><b class="ell">${esc(leadName(l))}</b><span class="tiny muted">${esc(srcWords(l.src) || 'No source')} · ${slSince(l.at)}</span></button><button class="btn sm ghost" data-act="slTake" data-id="${esc(l.id)}">Take</button></div>`,
       )
       .join('')}</div></section>`;
 }

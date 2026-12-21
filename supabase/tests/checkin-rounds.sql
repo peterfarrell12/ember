@@ -86,6 +86,25 @@ begin
   if (select body from public.coach_messages where link_id = '10000000-0000-0000-0000-000000000002') <> 'Hi Niamh, your check-in is ready.'
     then raise exception 'Niamh did not get hers'; end if;
 
+  -- a new client's first check-in: the one that came with the coach's start is not asked for the day they joined
+  -- or one before it, and is from the next day it falls due; one the coach set by hand afterwards is asked as set
+  delete from public.coach_ck_rounds where link_id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_links set status = 'active', accepted_at = now() where id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_assign set data = jsonb_set(data, '{checkin,v}', to_jsonb((extract(epoch from now()) * 1000)::bigint))
+    where link_id = '10000000-0000-0000-0000-000000000003';
+  if public.coach_ck_tick() <> 0 then raise exception 'a new client was asked on the day they joined'; end if;
+  update public.coach_links set accepted_at = now() - interval '7 days' where id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_assign set data = jsonb_set(data, '{checkin,v}', to_jsonb((extract(epoch from now() - interval '7 days') * 1000)::bigint))
+    where link_id = '10000000-0000-0000-0000-000000000003';
+  if public.coach_ck_tick() <> 1 then raise exception 'the first check-in was not asked a week after they joined'; end if;
+  delete from public.coach_ck_rounds where link_id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_links set accepted_at = now() where id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_assign set data = jsonb_set(data, '{checkin,v}', to_jsonb((extract(epoch from now()) * 1000)::bigint + 60000))
+    where link_id = '10000000-0000-0000-0000-000000000003';
+  if public.coach_ck_tick() <> 1 then raise exception 'one set by hand after they joined was not asked'; end if;
+  delete from public.coach_ck_rounds where link_id = '10000000-0000-0000-0000-000000000003';
+  update public.coach_links set status = 'paused' where id = '10000000-0000-0000-0000-000000000003';
+
   -- what each person can read: the coach their clients' rounds, a client only their own
   perform pg_temp.as_user('00000000-0000-0000-0000-0000000c1e01');
   set local role authenticated;

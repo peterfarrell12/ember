@@ -166,7 +166,7 @@ const listWords = xs => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', '
 /**
  * The day in one line, from counts alone: what is waiting, by kind, and what is in the diary today.
  * Written by rules, never by Ember AI, so it is there the moment the page opens and says only what is counted.
- * @param {{ rows: number, n: Record<string, number>, calls?: number, due?: number }} d
+ * @param {{ rows: number, n: Record<string, number>, calls?: number, due?: number, none?: boolean }} d
  *   rows: how many rows are waiting. n: rows by kind (kindCounts). calls: calls today. due: check-ins due today.
  * @returns {string}
  */
@@ -187,7 +187,9 @@ export function dayLine(d) {
       ? d.rows === 1
         ? 'One person needs you: ' + listWords(parts).replace(/^1 /, 'a ') + '.'
         : d.rows + ' people need you: ' + listWords(parts) + '.'
-      : 'Nothing is waiting for you.',
+      : d.none
+        ? 'You have no clients on Ember yet. Your next steps are here.'
+        : 'Nothing is waiting for you.',
     second = diary.length ? ' Today: ' + listWords(diary) + '.' : '';
   return first + second;
 }

@@ -413,7 +413,7 @@ A.cvDay = ({ d }) => {
 function cvOverview(c, D) {
   // a client's Overview is the fuller one (08vi-overview.js); this one is your own diary seen as a client
   if (c.kind !== 'me') return ovPage(c, D);
-  const al = alertsFor(c.st),
+  const al = alertsFor(c.st, c),
     pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}${al.length ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>${esc(al.join('. '))}.${c.kind !== 'me' && AI.sample ? ` <button class="link" data-act="coBriefDraft">Draft a message about this</button>` : ''}</span></div>` : ''}
     ${cvWeekTiles(c, D)}${cvFlagsCard(c)}${cvStall(c, D)}${cgClientCheckins(c)}${cgClientEngage(c)}${cvGoals(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}

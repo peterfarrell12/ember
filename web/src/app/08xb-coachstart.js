@@ -358,6 +358,7 @@ function csStarterDraft() {
 A.csStarters = () => {
   if (CS.busy || !csAboutKeep()) return;
   CS.draft = csStarterDraft();
+  CS.week.hours = CS.week.hours || readAbout(CS.about.desc).hours || '';
   CS.ai = false;
   CS.from = { welcome: 'starter', consult: 'starter', checkin: 'starter' };
   CS.src = {};
@@ -499,6 +500,7 @@ function csMerge(/** @type {any} */ ai) {
     if (!CS.about.from && ai.from) CS.about.from = ai.from;
     if (ai.ck && !Number.isInteger(CS.about.wd)) Object.assign(CS.week, { wd: ai.ck.wd, tm: ai.ck.tm });
     if (ai.hours) CS.week.hours = ai.hours;
+    else CS.week.hours = CS.week.hours || readAbout(CS.about.desc).hours || '';
   }
 }
 
@@ -572,8 +574,8 @@ function csSetupStep() {
       ? row(
           'pkg',
           'flag',
-          'First package',
-          `${d.pkg.about ? `<p class="small">${esc(d.pkg.about)}</p>` : ''}<ol class="cs-qs">${d.pkg.lessons.map((l, i) => `<li><b>Week ${i + 1}:</b> ${esc(l.t)}</li>`).join('')}${d.pkg.habits.map(h => `<li><b>Habit:</b> ${esc(h)}</li>`).join('')}</ol><p class="tiny muted">It starts for each new client the day they join. Change it under Packages.</p>`,
+          'First phase',
+          `${d.pkg.about ? `<p class="small">${esc(d.pkg.about)}</p>` : ''}<ol class="cs-qs">${d.pkg.lessons.map((l, i) => `<li><b>Week ${i + 1}:</b> ${esc(l.t)}</li>`).join('')}${d.pkg.habits.map(h => `<li><b>Habit:</b> ${esc(h)}</li>`).join('')}</ol><p class="tiny muted">It starts for each new client the day they join. Change it under Phases in your Library.</p>`,
           true,
         )
       : '',
@@ -842,10 +844,12 @@ function csBringStep() {
         ? big(
             'bring',
             'upload',
-            'Bring your clients over from ' + esc(app),
-            'Export your client list and programmes from ' +
-              esc(app) +
-              ' and drop the files in. You tick who comes over. Ember never asks for your password.',
+            from === 'sheet' ? 'Bring your clients in from a list' : 'Bring your clients over from ' + esc(app),
+            from === 'sheet'
+              ? 'Drop in your spreadsheet or paste your list. You tick who comes over.'
+              : 'Export your client list and programmes from ' +
+                  esc(app) +
+                  ' and drop the files in. You tick who comes over. Ember never asks for your password.',
             true,
           ) + big('invite', 'link', 'Invite one client first', 'A link, a ready message or a QR code.')
         : big(
@@ -1047,6 +1051,11 @@ const csSetupState = () => {
     recipes: (LIB.items || []).filter(x => x.kind === 'recipe' || x.kind === 'menu').length,
     app: isNative() || !!CO.appSeen,
     tour: tourProgress('coach', CO.tour, tuWho('coach')),
+    sales:
+      slOn() && !SLS.sample && Array.isArray(SLS.home) && slOwner()
+        ? { calls: slSetupFacts().types > 0, leads: SLS.leads.length }
+        : null,
+    terms: coachingOn() && TRN.at ? TRN.rows.length : null,
   };
 };
 /* Get set up has something left on it, whether or not the coach hid it: Arrange, Settings and the command bar
@@ -1076,14 +1085,20 @@ function csSetupCard() {
         `<circle cx="24" cy="24" r="${r}" class="${x.done ? 'on' : ''} ${fresh.includes(x.k) ? 'just' : ''}" stroke-dasharray="${seg.toFixed(2)} ${(c - seg).toFixed(2)}" stroke-dashoffset="${(-(c / items.length) * i).toFixed(2)}"/>`,
     )
     .join('')}</svg>`;
+  const next = items.filter(x => !x.done).slice(0, CS_NEXT),
+    // a thing just done lights up beside what is next, so finishing one is seen
+    shown = csAllOpen ? items : items.filter(x => next.includes(x) || fresh.includes(x.k)),
+    more = items.length - next.length;
   return `<section class="card stack cs-setup" id="csSetup" data-tour="setup.card"><div class="between"><div class="row" style="gap:12px">${ring}<div><h2>Get set up</h2><p class="tiny muted">${done} of ${items.length} done</p></div></div><button class="link" data-act="csHide">Hide</button></div>
-    <div class="cs-items">${items
+    <div class="cs-items">${shown
       .map(
         x =>
           `<button class="cs-item ${x.done ? 'done' : ''} ${fresh.includes(x.k) ? 'just' : ''}" data-act="${x.act}" ${x.done ? 'aria-label="' + esc(x.t) + ', done"' : ''}><span class="cs-tick">${x.done ? ic('check') : ''}</span><span class="grow"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.done ? '' : ic('chev-r')}</button>`,
       )
-      .join('')}</div>
-    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}${AI.sample ? `<button class="link" data-act="ctxOpen">${ic('upload')} Bring what you already use</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
+      .join(
+        '',
+      )}</div>${more > 0 ? `<button class="link" data-act="csAll" aria-expanded="${csAllOpen}" style="align-self:flex-start">${csAllOpen ? 'Show only what is next' : `See all ${items.length} steps`}</button>` : ''}
+    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug && CG.page.about && CG.page.photo ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}${AI.sample ? `<button class="link" data-act="ctxOpen">${ic('upload')} Bring what you already use</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
 }
 A.csHide = () => {
   CO.setupHide = 1;
@@ -1113,17 +1128,38 @@ A.csShow = () => {
 };
 A.csFlip = () => (CO.setupHide ? A.csShow() : A.csHide());
 A.csLook = () => {
+  if (!smpOn()) A.coDemoOn();
   const s = clientList().find(c => c.kind === 'sample');
   if (!s) return toast('There are no Sample clients. Show them again from Clients.');
   A.coClient({ id: s.id });
 };
 A.csPlan = () => A.payPlanFull();
 A.csBring = () => A.mvOpen();
+A.csPage = () => (typeof mhOn === 'function' && mhOn() ? A.mhGo({ v: 'page' }) : A.cgPage());
+A.csCalls = async () => {
+  await A.slOpen({ view: 'today' });
+  A.slSetup();
+};
+A.csLead = async () => {
+  await A.slOpen({ view: 'today' });
+  A.slQuick();
+};
+A.csTerm = () => {
+  const c = clientList().find(x => x.kind === 'live' && !x.self) || clientList().find(x => x.kind === 'manual');
+  if (c) A.coClientAt({ id: c.id, t: 'bill' });
+};
+/* the next three things to do stand on the card; the rest, and what is done, are a press away */
+const CS_NEXT = 3;
+let csAllOpen = false;
+A.csAll = () => {
+  csAllOpen = !csAllOpen;
+  render();
+};
 A.csProg = () => A.tab({ tab: 'ltrain' });
 A.csFood = () => A.tab({ tab: 'recipes' });
 A.csApp = () => {
   openSheet(
-    `${sh('Ember on your phone')}<div class="sheet-b"><p>The same account on iPhone and Android: your clients, messages and check-ins wherever you are. On a phone the coach view has Clients, Library, Messages and My view.</p>
+    `${sh('Ember on your phone')}<div class="sheet-b"><p>The same account on iPhone and Android: your clients, messages and check-ins wherever you are. On a phone the coach view has Command, Clients, Messages and More, with everything else under More.</p>
     <p class="small">Open <b>${esc(
       siteBase()
         .replace(/^https?:\/\//, '')
@@ -1153,13 +1189,16 @@ function csSampleSeen(/** @type {string} */ id) {
 }
 
 /* ---------- sharing their page: the link, a QR code and the captions Ember AI drafted; Ember never posts ---------- */
+// the address on the web once it opens there; until then the one that opens the page inside Ember
+const csPageLink = () => (wpLive() ? webLink(CG.page.slug) : cgPageLink(CG.page.slug));
 A.csShare = async () => {
   const page = CG.page;
   if (!page || !page.slug) return A.cgPage();
-  const link = cgPageLink(page.slug),
+  if (!WEB.asked) await wpLoad();
+  const link = csPageLink(),
     caps = (CO.captions || []).filter(c => typeof c === 'string' && c);
   openSheet(
-    `${sh('Share your page')}<div class="sheet-b"><p class="small">People who open your link read your page and apply. Applications land in Leads, and you choose who to take on.${page.open === false ? ' <b>Your page is not taking applications at the moment</b>; switch that on under Your page.' : ''}</p>
+    `${sh('Share your page')}<div class="sheet-b"><p class="small">People who open your link read your page and apply. ${wpLive() ? '' : 'Your page on the web is not open yet, so this link opens it inside Ember. '}Applications land in Sales, and you choose who to take on.${page.open === false ? ' <b>Your page is not taking applications at the moment</b>; switch that on under Your page.' : ''}</p>
     <div class="card stack"><div class="small ell" id="csLink"><b>${esc(link)}</b></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="csShareGo" style="width:auto">${ic('send')} Share</button><button class="btn sm ghost" data-act="csShareCopy" data-t="link" style="width:auto">${ic('copy')} Copy the link</button><button class="btn sm ghost" data-act="csQrSave" style="width:auto">Save the QR code</button></div></div>
     <div class="cs-qr" id="csQr"></div><p class="tiny muted" style="text-align:center">For a poster, a card or a screen at the gym: people point their phone's camera at it.</p>
     ${caps.length ? `<div class="grp">Captions to start from</div>${caps.map((c, i) => `<div class="card stack cs-cap"><p class="small" style="white-space:pre-wrap">${esc(c)}</p><button class="link" data-act="csShareCopy" data-t="cap" data-i="${i}" style="align-self:flex-start">${ic('copy')} Copy</button></div>`).join('')}<p class="tiny muted">Drafted by Ember AI from your own words. Read each before you post it, and add your link. Ember never posts for you.</p>` : ''}</div>`,
@@ -1171,7 +1210,7 @@ A.csShare = async () => {
   } catch (e) {}
 };
 A.csShareGo = async () => {
-  const link = cgPageLink(CG.page.slug);
+  const link = csPageLink();
   try {
     await navigator.share({ title: CG.page.name, url: link });
   } catch (e) {
@@ -1181,9 +1220,9 @@ A.csShareGo = async () => {
 A.csShareCopy = ({ t, i }) =>
   t === 'cap'
     ? copyText((CO.captions || [])[+i] || '', 'Caption copied. Add your link where you post it.')
-    : copyText(cgPageLink(CG.page.slug), 'Link copied.');
+    : copyText(csPageLink(), 'Link copied.');
 A.csQrSave = async () => {
-  const svg = await qrSvg(cgPageLink(CG.page.slug), 1024).catch(() => '');
+  const svg = await qrSvg(csPageLink(), 1024).catch(() => '');
   if (!svg) return toast('The QR code could not be made.');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));

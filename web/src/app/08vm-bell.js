@@ -40,7 +40,7 @@ function bellItems() {
     if (st && st.k === 'late')
       out.push({ key: 'late:' + c.id + ':' + wk, at: tk, hot: true, icon: 'clock', c, s: 'Check-in is late', go: 'c' });
     // the alerts the clients list already raises: each kind once a week
-    for (const a of alertsFor(c.st))
+    for (const a of alertsFor(c.st, c))
       out.push({
         key: 'al:' + c.id + ':' + alertKind(a) + ':' + wk,
         at: (c.st && c.st.upd) || tk,

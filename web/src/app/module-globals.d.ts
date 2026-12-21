@@ -418,6 +418,7 @@ declare global {
   const ATTN_DEF: typeof m33.ATTN_DEF;
   const ATTN_RANGE: typeof m33.ATTN_RANGE;
   const ATTN_WORDS: typeof m33.ATTN_WORDS;
+  const ATTN_NEW: typeof m33.ATTN_NEW;
   const QUIET_ACT: typeof m33.QUIET_ACT;
   const attnSet: typeof m33.attnSet;
   const ATTN_ORDER: typeof m33.ATTN_ORDER;
@@ -942,6 +943,9 @@ declare global {
   const plusDays: typeof m61.plusDays;
   const wday: typeof m61.wday;
   const monday: typeof m61.monday;
+  const firstCkDue: typeof m61.firstCkDue;
+  const firstCkAhead: typeof m61.firstCkAhead;
+  const ckCameWithStart: typeof m61.ckCameWithStart;
   const schedClean: typeof m61.schedClean;
   const schedOf: typeof m61.schedOf;
   const monthDue: typeof m61.monthDue;
@@ -1689,6 +1693,7 @@ declare global {
   const slOwedGroups: typeof m103.slOwedGroups;
   const slPayCheck: typeof m103.slPayCheck;
   const SL_HAND_MAX: typeof m103.SL_HAND_MAX;
+  const SL_HAND_SOLO: typeof m103.SL_HAND_SOLO;
   const SL_HAND_HINT: typeof m103.SL_HAND_HINT;
   const slHandRows: typeof m103.slHandRows;
   const closeLocal: typeof m103.closeLocal;
@@ -1751,6 +1756,8 @@ declare global {
   const lastScript: typeof m107.lastScript;
   const SHOW_ASK_MINS: typeof m107.SHOW_ASK_MINS;
   const showAsks: typeof m107.showAsks;
+  const END_ASK_DAYS: typeof m107.END_ASK_DAYS;
+  const endAsks: typeof m107.endAsks;
   const rebookWords: typeof m107.rebookWords;
   const SL_TZ_PICK: typeof m107.SL_TZ_PICK;
   const SL_SPLIT_MAX: typeof m107.SL_SPLIT_MAX;

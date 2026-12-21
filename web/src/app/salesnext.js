@@ -194,6 +194,30 @@ export function showAsks(calls, now, late = {}) {
     })
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
+/** For how many days a call someone turned up to is still asked about. */
+export const END_ASK_DAYS = 14;
+/**
+ * Calls someone turned up to with nothing said about how they ended, while they still stand where that call left
+ * them: moved on by hand, nothing is asked. Newest first, one a person.
+ * @param {any[]} calls
+ * @param {any[]} leads
+ * @param {number} now
+ */
+export function endAsks(calls, leads, now) {
+  const stood = new Set((leads || []).filter(l => l && l.kind === 'showed').map(l => l.id)),
+    had = new Set();
+  return (calls || [])
+    .filter(
+      c =>
+        !c.cancelledAt &&
+        c.outcome === 'showed' &&
+        !c.result &&
+        stood.has(c.lead) &&
+        new Date(c.at).getTime() > now - END_ASK_DAYS * 864e5,
+    )
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .filter(c => !had.has(c.lead) && had.add(c.lead));
+}
 /**
  * Words to send after a missed call. The coach's own script for it stands; the link to book again is added
  * only when their booking page is open.

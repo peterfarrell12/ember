@@ -34,7 +34,7 @@ Object.assign(SL_WHY, {
 const slxDay = d => (d ? inDate(d) : '');
 
 /* ---------- the call screen ---------- */
-A.slCallOpen = async ({ id }) => {
+A.slCallOpen = async ({ id, to }) => {
   let c;
   try {
     c = await (await slApi()).salesCallGet(id);
@@ -51,6 +51,8 @@ A.slCallOpen = async ({ id }) => {
   );
   box.parentElement.classList.add('slx-dlg');
   slxCallDraw();
+  // opened to say how it ended: that is what is on the screen, with the notes above it
+  if (to === 'end' && $('#slxEnd')) $('#slxEnd').parentElement.scrollIntoView({ block: 'start' });
 };
 /* what the team already knows about them, so nobody asks twice */
 function slxKnown(c, l) {
@@ -551,9 +553,9 @@ function slxSaleDraw() {
         ${slOwner() ? `<button class="link" data-act="slOffers" style="align-self:flex-start">${ic('sliders')} ${offers.length ? 'Your offers' : 'Set up what you sell, to fill this in one tap'}</button>` : ''}
       </section>
       ${slxGetPaid(ed, s, l, cash, sums)}
-      <section class="stack"><h4 class="slx-h">For whoever coaches them</h4>
-        <textarea class="inp" id="slxSaleNote" aria-label="A note for whoever coaches them" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
-        <p class="tiny muted">${esc(SL_HAND_HINT)} It shows on their page once they are a client, with the answers they gave you. No amount goes with it.</p>
+      <section class="stack"><h4 class="slx-h">${slTeam() ? 'For whoever coaches them' : 'To remember on day one'}</h4>
+        <textarea class="inp" id="slxSaleNote" aria-label="${slTeam() ? 'A note for whoever coaches them' : 'A note for their first day'}" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
+        <p class="tiny muted">${esc(slTeam() ? SL_HAND_HINT : SL_HAND_SOLO)} It shows on their page once they are a client, with the answers they gave you. No amount goes with it.</p>
         ${l && l.link ? `<p class="small">${ic('check')} They are a client now.</p>` : l && l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<button class="btn sm" data-act="slxInvite" id="slxInvite" style="align-self:flex-start">${ic('send')} Invite as a client</button><p class="tiny muted">Saves this, then opens the invitation with their name${ed.oid && (offers.find(o => o.id === ed.oid) || {}).pkg ? ', the phase' : ''}${ed.oid && (offers.find(o => o.id === ed.oid) || {}).prog ? ' and the programme' : ''} filled in.</p>` : ''}
       </section></div>
     ${

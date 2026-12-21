@@ -424,7 +424,7 @@ function slcLeadCard(l) {
       up.length || over.length
         ? `<div class="slc-rows">${over.map(c => slcRow(c, 'needs')).join('')}${up.map(c => slcRow(c, 'up')).join('')}</div>`
         : `<p class="small muted">No call booked.</p>`
-    }${past.length ? `<div class="slx-past" id="slcPast">${past.map(c => `<button class="link" data-act="slCallOpen" data-id="${esc(c.id)}">${esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? (c.result ? slResultWords(c.result).toLowerCase() : 'showed, no result yet') : 'no show'}`)}</button>`).join('')}</div>` : ''}</section>`;
+    }${past.length ? `<div class="slx-past" id="slcPast">${past.map(c => `<button class="link" data-act="slCallOpen" data-id="${esc(c.id)}">${esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? (c.result ? slResultWords(c.result).toLowerCase() : l.kind === 'showed' ? 'showed, no result yet' : 'showed') : 'no show'}`)}</button>`).join('')}</div>` : ''}</section>`;
 }
 /* the fit mark on a lead's page: the word, and which answers counted one tap away */
 function slcFitMark(l, qs) {

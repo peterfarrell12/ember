@@ -93,16 +93,22 @@ test('Get set up: bringing clients over comes first for a coach moving apps, and
   );
 });
 
-test('a new client’s first fortnight: the welcome on day one, the first check-in in the first full week', () => {
-  // joining on a Thursday (3), check-ins on Friday (4): the next day is too soon, so a week later
+test('a new client’s first fortnight: the welcome on day one, the first check-in on its day after they join', () => {
+  // joining on a Thursday (3), check-ins on Friday (4): the day after, as the check-in clock does it; joining on
+  // the check-in day itself is a week later
   const f = firstFortnight({ joinWd: 3, msg: true, consult: true, ck: true, ckWd: 4, ckTm: '18:00' });
   assert.deepEqual(
     f.map(x => [x.d, x.k]),
     [
       [0, 'msg'],
       [0, 'form'],
+      [1, 'ck'],
       [8, 'ck'],
     ],
+  );
+  assert.deepEqual(
+    firstFortnight({ joinWd: 4, ck: true, ckWd: 4 }).map(x => x.d),
+    [7],
   );
   const g = firstFortnight({ joinWd: 0, pkg: 'Start', pkgWhen: 'mon', ck: true, ckWd: 6, autoStart: true });
   assert.deepEqual(
@@ -203,4 +209,27 @@ test('a coach who coaches food and not training is asked for a recipe, not a pro
       ['app', false],
     ],
   );
+});
+
+test('the way to a first yes is on the list once Sales is there, and a term once there is a client', () => {
+  const keys = s => setupItems({ from: 'none', plansOn: false, ...s }).map(x => x.k);
+  assert.ok(!keys({}).includes('calls'));
+  const k = keys({ sales: { calls: false, leads: 0 }, terms: 0 });
+  assert.ok(k.includes('calls') && k.includes('lead'));
+  assert.ok(!k.includes('term'), 'nobody to have one yet');
+  const all = setupItems({ from: 'none', sales: { calls: true, leads: 2 }, terms: 0, clients: 1 });
+  assert.deepEqual(
+    all.filter(x => ['calls', 'lead', 'term'].includes(x.k)).map(x => x.done),
+    [true, true, false],
+  );
+  const page = p => setupItems({ page: { about: 'a', photo: 'p', ...p } }).find(x => x.k === 'page').done;
+  assert.deepEqual([page({}), page({ state: 'draft' }), page({ state: 'published' })], [true, false, true]);
+});
+
+test('when they reply is read from their own words', () => {
+  assert.equal(
+    readAbout('8 clients, check-ins on Sunday, I reply within a day on weekdays.').hours,
+    'I reply within a day on weekdays.',
+  );
+  assert.equal(readAbout('I coach busy parents.').hours, undefined);
 });

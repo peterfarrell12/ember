@@ -116,8 +116,22 @@ A.slnKeep = ({ id, n }) => {
 };
 
 /* ---------- did they show ---------- */
+const slnShowAsks = () => showAsks(slcCalls(), Date.now(), SLN.late);
+const slnEndAsks = () => endAsks(slcCalls(), SLS.leads, Date.now());
+/* the call was had: how it ended is the one thing still to say, and it says what happens next */
+function slnEndCard() {
+  const asks = slnEndAsks();
+  if (!asks.length) return '';
+  return `<section class="card stack sln-show" id="slnEnd"><h2>How did it end?</h2>${asks
+    .map(c => {
+      const l = slLead(c.lead);
+      return `<div class="sln-show-r" data-call="${esc(c.id)}"><button class="sln-show-w" data-act="slLeadOpen" data-id="${esc(c.lead)}"><b class="ell">${esc(c.name || leadName(l))}</b><span class="tiny muted ell">${esc(c.n)} · ${esc(callWhen(c.at, slcMyTz()))}</span></button>
+        <div class="sln-show-a"><button class="btn sm" data-act="slCallOpen" data-to="end" data-id="${esc(c.id)}">Say how it ended</button></div></div>`;
+    })
+    .join('')}</section>`;
+}
 function slnShowCard() {
-  const asks = showAsks(slcCalls(), Date.now(), SLN.late);
+  const asks = slnShowAsks();
   if (!asks.length) return '';
   return `<section class="card stack sln-show" id="slnShow"><h2>Did they show?</h2>${asks
     .map(c => {

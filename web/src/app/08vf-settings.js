@@ -273,7 +273,8 @@ function coSetSecs() {
         t: 'Clients and data',
         i: 'users',
         g: 'Business',
-        line: clientList().some(c => c.kind === 'sample') ? 'Sample clients shown' : 'Sample clients hidden',
+        line:
+          smpOn() && clientList().some(c => c.kind === 'sample') ? 'Sample clients shown' : 'Sample clients put away',
         find: [
           'Sample clients',
           'Who needs you',

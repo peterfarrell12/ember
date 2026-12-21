@@ -241,6 +241,7 @@ test('Today: each lead once, in the order to do it', () => {
   });
   assert.equal(todayLine(g), '1 new to answer, 1 follow-up due, 1 waiting on you, 1 going quiet, 1 to come back to.');
   assert.match(todayLine(todayGroups([], { now: NOW })), /Nothing is waiting/);
+  assert.equal(todayLine(todayGroups([], { now: NOW }), 1), '1 call to say how it went.');
   // someone in a seat counts only their own and the unassigned
   const team = [
     lead({ id: 'a', kind: 'new', stage: 'new', setter: 'me' }),

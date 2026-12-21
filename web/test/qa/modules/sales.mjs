@@ -323,5 +323,9 @@ export default {
     ]),
     f('Telling', 'The tour shows what follows a yes on a won lead', ['src:sales\\.track', 'test:co-sales']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
+    f('First week', 'After Showed, Today asks how the call ended and opens it at that question', [
+      'src:slnEndCard',
+      'test:endAsks',
+    ]),
   ],
 };

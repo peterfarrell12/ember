@@ -192,5 +192,15 @@ export default {
       'src:cc-ph',
       'test:on a phone the header is short',
     ]),
+    f('First week', 'Someone who joined this week is new, never late or behind, and their first check-in is its day after they join', [
+      'src:export function firstCkDue',
+      'src:ATTN_NEW',
+      'sql:accepted_at, coalesce',
+      'test:firstCkDue',
+    ]),
+    f('First week', 'After Add a client, the invitation to send is the one thing on the screen', [
+      'src:ci-made',
+      'src:id="ciWa"',
+    ]),
   ],
 };

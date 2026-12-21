@@ -145,3 +145,17 @@ test('nothing lined up: a programme in its last week, a plan or a package ending
   assert.deepEqual(lineupGaps({ pkgs: [{ ...pkg, paused: true }] }, t), [], 'a paused package says nothing');
   assert.equal(LINEUP_DAYS, 7);
 });
+
+test('someone who joined this week is not behind on a week they were not here for', () => {
+  const st = { plan7: 3, sess7: 0, logged7: 0 };
+  assert.deepEqual(
+    statusReasons(st, { days: 2 }).map(r => r.k),
+    [],
+  );
+  assert.deepEqual(
+    statusReasons(st, { days: 7 }).map(r => r.k),
+    ['sessions', 'food'],
+  );
+  assert.equal(statusReasons(st, {}).length, 2, 'not known when they joined: as before');
+  assert.equal(attentionOf({ st, days: 1 }).level, 'ok');
+});

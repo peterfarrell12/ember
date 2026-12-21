@@ -27,6 +27,8 @@ export const ATTN_WORDS = Object.freeze({
     'A client is behind when they did less than this share of the last 7 days planned sessions.',
   ],
 });
+/** A share of the last seven days says nothing about someone who joined less than this many days ago. */
+export const ATTN_NEW = 7;
 /** How long after going quiet a client moves from watch to act. */
 export const QUIET_ACT = 3;
 
@@ -74,8 +76,9 @@ const days = n => n + ' day' + (n === 1 ? '' : 's');
  * The reasons a client's own status gives, in the fixed order. These are the coach's alerts in words: at the
  * default thresholds they are exactly what Ember said before.
  * @param {any} st the status a client's app sends (or a coach keeps by hand)
- * @param {{ set?: unknown, idle?: number | null, lastSess?: number | null }} [o]
- *   idle: days since anything came from them. lastSess: days since their last session.
+ * @param {{ set?: unknown, idle?: number | null, lastSess?: number | null, days?: number | null }} [o]
+ *   idle: days since anything came from them. lastSess: days since their last session. days: days since they
+ *   joined, so a week they were not here for is never held against them (the first fortnight has its own rules).
  * @returns {Reason[]}
  */
 export function statusReasons(st, o = {}) {
@@ -84,7 +87,8 @@ export function statusReasons(st, o = {}) {
   if (!st) return a;
   const set = attnSet(o.set),
     idle = o.idle,
-    ls = o.lastSess;
+    ls = o.lastSess,
+    fresh = o.days != null && o.days < ATTN_NEW;
   if (idle != null && idle >= set.quiet)
     a.push({
       k: 'quiet',
@@ -92,7 +96,7 @@ export function statusReasons(st, o = {}) {
       n: idle,
       level: idle >= set.quiet + QUIET_ACT ? 'act' : 'watch',
     });
-  if (st.plan7 > 0 && (st.sess7 || 0) < (st.plan7 * set.sess) / 100)
+  if (!fresh && st.plan7 > 0 && (st.sess7 || 0) < (st.plan7 * set.sess) / 100)
     a.push({
       k: 'sessions',
       words: 'Behind on sessions: ' + (st.sess7 || 0) + ' of ' + st.plan7 + ' in the last 7 days',
@@ -112,7 +116,7 @@ export function statusReasons(st, o = {}) {
       n: st.ready,
       level: 'watch',
     });
-  if (st.logged7 != null && st.logged7 <= 2)
+  if (!fresh && st.logged7 != null && st.logged7 <= 2)
     a.push({ k: 'food', words: 'Food logged on ' + st.logged7 + ' of the last 7 days', n: st.logged7, level: 'watch' });
   return a;
 }
@@ -120,7 +124,7 @@ export function statusReasons(st, o = {}) {
 /**
  * Who needs the coach, and why.
  * @param {{
- *   paused?: boolean, self?: boolean, st?: any, idle?: number | null, lastSess?: number | null,
+ *   paused?: boolean, self?: boolean, st?: any, idle?: number | null, lastSess?: number | null, days?: number | null,
  *   ck?: { stand?: string, missed?: number } | null,
  *   kept?: { label: string, done: number, of: number } | null,
  *   more?: { k: string, words: string, n?: number, level?: 'watch' | 'act' }[],
@@ -137,7 +141,7 @@ export function attentionOf(c, set) {
   // nothing is asked of a paused client, and a coach is never told to chase themselves
   if (!c || c.paused || c.self) return { level: 'ok', why: [] };
   const s = attnSet(set),
-    why = statusReasons(c.st, { set: s, idle: c.idle, lastSess: c.lastSess }),
+    why = statusReasons(c.st, { set: s, idle: c.idle, lastSess: c.lastSess, days: c.days }),
     ck = c.ck || {},
     missed = ck.missed || 0;
   if (ck.stand === 'missed' && missed >= s.missed)

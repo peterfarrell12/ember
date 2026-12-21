@@ -20,6 +20,7 @@ import {
   showAsks,
   rebookWords,
   SHOW_ASK_MINS,
+  endAsks,
 } from '../src/app/salesnext.js';
 import { LEAD_CONSENT } from '../src/app/salescalls.js';
 
@@ -297,4 +298,19 @@ test('which client sent a lead is one client at most, and a lead that is gone is
   assert.equal(slRefWords(1), 'Sent you 1 person');
   assert.equal(slRefWords(3), 'Sent you 3 people');
   assert.equal(slRefWords(0), '');
+});
+
+test('a call someone turned up to is asked about until something is said, or the lead has moved on', () => {
+  const now = Date.parse('2026-12-21T12:00:00Z'),
+    call = (id, lead, at, x = {}) => ({ id, lead, at, outcome: 'showed', ...x }),
+    leads = [
+      { id: 'a', kind: 'showed' },
+      { id: 'b', kind: 'won' },
+    ];
+  const asks = calls => endAsks(calls, leads, now).map(c => c.id);
+  assert.deepEqual(asks([call('1', 'a', '2026-12-20T10:00:00Z'), call('2', 'a', '2026-12-21T10:00:00Z')]), ['2']);
+  assert.deepEqual(asks([call('1', 'b', '2026-12-21T10:00:00Z')]), [], 'moved on by hand');
+  assert.deepEqual(asks([call('1', 'a', '2026-12-21T10:00:00Z', { result: 'offer' })]), []);
+  assert.deepEqual(asks([call('1', 'a', '2026-12-21T10:00:00Z', { cancelledAt: 'x' })]), []);
+  assert.deepEqual(asks([call('1', 'a', '2026-12-01T10:00:00Z')]), [], 'too long ago to ask');
 });

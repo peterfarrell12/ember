@@ -2579,12 +2579,13 @@ button.sl-jr-s:focus-visible {
 /* the phone's bar at the foot of a lead's page */
 .sl-ab {
   position: sticky;
-  bottom: 0;
+  /* the page keeps 84px free at its foot: the bar goes down through it to sit on the tab bar */
+  bottom: -84px;
   z-index: 4;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: var(--s3) calc(var(--s3) * -1) 0;
-  padding: 6px 64px 6px 8px;
+  margin: var(--s3) calc(var(--s4, 16px) * -1) 0;
+  padding: 4px 8px 12px;
   background: var(--surface);
   border-top: 1px solid var(--line);
 }

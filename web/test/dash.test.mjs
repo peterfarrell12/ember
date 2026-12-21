@@ -139,6 +139,7 @@ test('a client is in one state: paused, needs a look, quiet, new or on track', (
 
 test('the day in one line says only what is counted', () => {
   assert.equal(dayLine({ rows: 0, n: {} }), 'Nothing is waiting for you.');
+  assert.match(dayLine({ rows: 0, n: {}, none: true }), /^You have no clients on Ember yet/);
   assert.equal(dayLine({ rows: 0, n: {}, calls: 1 }), 'Nothing is waiting for you. Today: 1 call.');
   assert.equal(dayLine({ rows: 1, n: { ck: 1 } }), 'One person needs you: a check-in.');
   assert.equal(dayLine({ rows: 6, n: { ck: 4, look: 3 } }), '6 people need you: 4 check-ins and 3 clients to look at.');

@@ -133,7 +133,7 @@ function coQueue(opts = {}) {
         .map(k => k.week)
         .sort()
         .pop();
-      if (weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1)
+      if (ckLateNow(c, f, last))
         add({
           id: 'late:' + c.id + ':' + ckWeek(),
           pri: 60,
@@ -195,7 +195,7 @@ function coQueue(opts = {}) {
       });
     }
     // 4. needs the coach, by the one rule, with the reasons in words (a check-in has its own row above)
-    const al = alertsFor(c.st),
+    const al = alertsFor(c.st, c),
       e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null,
       at = guided() ? attnOf(c) : null,
       why = at ? at.why.filter(r => r.k !== 'ck_missed' && r.k !== 'ck_late').map(r => r.words) : null;
@@ -787,7 +787,7 @@ function coMessagesDesk() {
     .join('');
   const open = mxDetOpen();
   return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread', mxCog())}
-  <div class="mx${c && !open ? ' fold' : ''}">${rows.length ? `<div class="mx-l card" data-tour="msgs.list">${list}</div><div class="mx-c card" id="mxConv" data-tour="msgs.reply"></div>${c ? (open ? mxSide(c) : mxBar(c)) : ''}` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
+  <div class="mx${c && !open ? ' fold' : ''}">${rows.length ? `<div class="mx-l card" data-tour="msgs.list">${list}</div><div class="mx-c card" id="mxConv" data-tour="msgs.reply"></div>${c ? (open ? mxSide(c) : mxBar(c)) : ''}` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p>${smpOffer()}</section>`}</div>`;
 }
 /* one cog for how messages work: notifications, when you reply, saved replies */
 const mxCog = () =>
@@ -846,7 +846,7 @@ A.mxDet = ({ ask } = {}) => {
 const mxBar = c =>
   `<div class="mx-bar card" data-tour="msgs.details"><button class="icon-btn" data-act="mxDet" aria-label="Open details on ${esc(c.name)}" title="Details">${ic('chev-l')}</button>${AI.sample ? `<button class="icon-btn" data-act="mxDet" data-ask="1" aria-label="Ask Ember AI about ${esc(c.name)}" title="Ask Ember AI">${ic('spark')}</button>` : ''}<button class="mx-bar-t" data-act="mxDet">Details</button></div>`;
 function mxSide(c) {
-  const al = alertsFor(c.st),
+  const al = alertsFor(c.st, c),
     pin = coMeta(c.id).pin;
   return `<div class="mx-s stack" data-tour="msgs.details"><section class="card stack"><div class="between"><h2 class="ell">${esc(c.name)}</h2><span class="row" style="gap:4px;flex:none"><button class="link" data-act="coClient" data-id="${c.id}">Open</button><button class="icon-btn" data-act="mxDet" aria-label="Fold details away" title="Fold away">${ic('chev-r')}</button></span></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${al.length ? `<p class="small" style="color:var(--bad)">${esc(al.join(' · '))}</p>` : ''}${pin ? `<p class="small" style="white-space:pre-wrap">${esc(pin)}</p>` : ''}</section>${mxAskCard(c)}${cvWeekTiles(c, cvData(c))}</div>`;
 }
@@ -934,7 +934,7 @@ function coMessagesPhone() {
               return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}<span class="tiny muted" style="margin-left:auto;flex:none">${m ? (dkey(new Date(m.ts)) === today() ? hm(m.ts) : shortDate(dkey(new Date(m.ts)))) : ''}</span></span><span class="row" style="gap:6px"><span class="small ${n ? '' : 'muted'} ell grow" style="${n ? 'font-weight:600' : ''}">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span>${n ? `<b class="tab-n" style="position:static">${n}</b>` : ''}</span></span></button>`;
             })
             .join('')}</section>`
-        : `<p class="empty">No clients yet. Invite one from the Clients tab and your conversation with them starts here.</p>`
+        : `<p class="empty">No clients yet. Invite one from the Clients tab and your conversation with them starts here.</p>${smpOffer()}`
     }`;
 }
 /* the conversation is drawn into the middle pane after the page is; what was being typed is kept */

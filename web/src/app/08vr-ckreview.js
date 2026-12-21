@@ -54,15 +54,19 @@ function ckqMarks(clients, st) {
     // a check-in every two or four weeks falls this week only when its period has come round
     if (!here && every > 1 && last && weeksSince(last) < every) return [];
     const d = addDays(ws, f.wd || 0),
-      mark = here
-        ? here.feedback
-          ? 'done'
-          : 'in'
-        : s.k === 'late' || d < now
-          ? 'late'
-          : s.k === 'sent'
-            ? 'out'
-            : 'ahead';
+      since = c.kind === 'sample' ? '' : attnSince(c),
+      first = !here && firstCkAhead(f, since, now, last);
+    // a new client is not asked for a day before they joined, or the day itself
+    if (first && !f.mo && d <= since && s.k !== 'sent') return [];
+    const mark = here
+      ? here.feedback
+        ? 'done'
+        : 'in'
+      : s.k === 'late' || (d < now && !first)
+        ? 'late'
+        : s.k === 'sent'
+          ? 'out'
+          : 'ahead';
     return [{ c, d, st: mark, tm: f.tm || '' }];
   });
 }
@@ -422,7 +426,7 @@ function coInboxQueue() {
       CKQ.f === 'late' && rows.length > 1
         ? `<button class="btn sm ghost" data-act="ckqRemindAll">${ic('bell')} Remind all ${rows.length}</button>`
         : '',
-    empty = `<p class="empty">${CKQ.f === 'wait' ? 'Nothing waiting for an answer.' : CKQ.f === 'late' ? 'Nobody is late.' : CKQ.f === 'due' ? 'Nothing more due this week.' : CKQ.f === 'daily' ? 'Nobody has a daily check-in. Set one from a client’s page, Set up, Daily check-in.' : 'No replies in the last four weeks.'}${CKQ.tag || CKQ.form || CKQ.light || CKQ.day ? ' <button class="link" data-act="ckqClear">Show everyone</button>' : ''}</p>`;
+    empty = `<p class="empty">${CKQ.f === 'wait' ? 'Nothing waiting for an answer.' : CKQ.f === 'late' ? 'Nobody is late.' : CKQ.f === 'due' ? 'Nothing more due this week.' : CKQ.f === 'daily' ? 'Nobody has a daily check-in. Set one from a client’s page, Set up, Daily check-in.' : 'No replies in the last four weeks.'}${CKQ.tag || CKQ.form || CKQ.light || CKQ.day ? ' <button class="link" data-act="ckqClear">Show everyone</button>' : ''}</p>${clientList().length ? '' : smpOffer()}`;
   return `${cdHead(
     'Check-ins',
     esc(sub),

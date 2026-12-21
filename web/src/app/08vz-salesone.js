@@ -269,7 +269,7 @@ function slGlance(l, one) {
   if (l.kind === 'new' && !l.firstTouch) {
     const wt = waitFacts(l.at, Date.now(), replySet(w));
     facts.push(['Waiting for your first reply', wt.words]);
-  } else if (l.lastAt) facts.push([l.lastDir === 'them' ? 'They wrote' : 'Last touch', slAgo(l.lastAt) + ' ago']);
+  } else if (l.lastAt) facts.push([l.lastDir === 'them' ? 'They wrote' : 'Last touch', slSince(l.lastAt, true)]);
   if (l.src) facts.push(['Came from', (srcWords(l.src) || l.src) + (l.tag ? ' (' + l.tag + ')' : '')]);
   if (l.tags && l.tags.length) facts.push(['Tags', l.tags.join(', ')]);
   if (slTeam() && (l.setter || l.closer))
