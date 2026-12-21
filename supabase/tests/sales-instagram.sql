@@ -112,5 +112,116 @@ begin
 end;
 $$;
 
+/* ---------- comments beside the inbox (20270507100000_sales_ig_comments.sql) ---------- */
+do $$
+declare
+  me constant uuid := '00000000-0000-0000-0000-000000000ea0';
+  r jsonb;
+  c1 uuid;
+  c2 uuid;
+  c3 uuid;
+  th uuid;
+  orla uuid;
+  lid uuid;
+  was text;
+begin
+  perform public.ig_link_put(me, '17841400000000001', 'CoachAnn', 'tok-2', now() + interval '60 days');
+  perform pg_temp.as_user(me::text);
+  set local role authenticated;
+  assert not (public.ig_state() ->> 'comments')::boolean, 'an account connected without the permission has no comments';
+  assert pg_temp.refused('select * from public.ig_comments', 'permission denied'), 'comments only through functions';
+  assert pg_temp.refused(format('select public.ig_comments_allowed(%L, true)', me), 'permission denied'), 'only the function says comments are allowed';
+  assert pg_temp.refused(format('select public.ig_comment_claim(%L, %L, %L)', me, me, 'pub'), 'permission denied'), 'nor claims an answer';
+  reset role;
+  perform public.ig_comments_allowed(me, true);
+
+  -- in once, never the coach's own, never for an account nobody connected
+  select id, last_dir into orla, was from public.coach_leads where first = 'Orla';
+  r := public.ig_comment_in('17841400000000001', '501', '9001', 'Orla.Runs', 'How do I join?', '7001', now() - interval '1 hour');
+  c1 := (r ->> 'comment')::uuid;
+  assert (r ->> 'ask_post')::boolean, 'the post is asked about';
+  assert public.ig_comment_in('17841400000000001', '501', '9001', 'orla.runs', 'How do I join?', '7001', now()) ->> 'skip' = 'seen', 'twice is once';
+  assert public.ig_comment_in('17841400000000001', '502', '17841400000000001', 'coachann', 'Thanks', '7001', now()) ->> 'skip' = 'own', 'the coach''s own is left out';
+  assert public.ig_comment_in('17841400000000999', '503', '1234', 'x', 'x', '', now()) ->> 'skip' = 'no_link', 'no account, nothing kept';
+  perform public.ig_comment_post(me, '7001', E'Spring\n  is here', 'https://www.instagram.com/p/abc/');
+  r := public.ig_comment_in('17841400000000001', '504', '9003', 'tom_lifts', 'Price?', '7001', now() - interval '8 days');
+  c2 := (r ->> 'comment')::uuid;
+  assert not (r ->> 'ask_post')::boolean, 'a post already known is not asked about again';
+  c3 := (public.ig_comment_in('17841400000000001', '505', '9004', 'sam.k', 'Love this', '7001', now()) ->> 'comment')::uuid;
+
+  -- a lead by that name is joined, as a note: it never counts as them answering
+  assert (select lead_id from public.ig_comments where id = c1) = orla, 'joined to Orla by name';
+  assert (select count(*) from public.coach_lead_events e where e.lead_id = orla and e.kind = 'note'
+            and e.body ->> 't' = 'Commented on Instagram: How do I join?') = 1, 'on her page, once, as a note';
+  assert (select last_dir from public.coach_leads where id = orla) is not distinct from was, 'who wrote last has not moved';
+
+  -- the list: new until read
+  perform pg_temp.as_user(me::text);
+  set local role authenticated;
+  assert (public.ig_state() ->> 'comments')::boolean and (public.ig_state() ->> 'comments_new')::int = 3, 'three new';
+  r := public.ig_comments_list();
+  assert jsonb_array_length(r) = 3 and r #>> '{0,t}' = 'Love this', 'newest first';
+  assert (select bool_and((x ->> 'new')::boolean) from jsonb_array_elements(r) x), 'all new the first time';
+  assert (select bool_and(x ->> 'post' = 'Spring is here') from jsonb_array_elements(r) x), 'the post by its first words';
+  assert (public.ig_state() ->> 'comments_new')::int = 0, 'reading marks them seen';
+  reset role;
+
+  -- under the post: once, given back when Instagram says no
+  assert public.ig_comment_claim(me, c1, 'pub') ->> 'cid' = '501', 'an answer can go';
+  assert public.ig_comment_claim(me, c1, 'pub') ->> 'error' = 'answered', 'two presses send once';
+  perform public.ig_comment_release(me, c1, 'pub');
+  assert public.ig_comment_claim(me, c1, 'pub') ->> 'cid' = '501', 'given back, it can be tried again';
+  perform public.ig_comment_sent(me, c1, 'pub', 'Link is in my bio', '', '', me);
+  assert public.ig_comment_claim(me, c1, 'pub') ->> 'error' = 'answered', 'answered once from here';
+  assert exists (select 1 from public.coach_lead_events e where e.lead_id = orla and e.kind = 'note'
+                   and e.body ->> 't' = 'Answered under their comment: Link is in my bio'), 'the answer is on her page';
+
+  -- in private: once, within seven days; then the conversation waits for them
+  assert public.ig_comment_claim(me, c2, 'priv') ->> 'error' = 'too_late', 'eight days is too late in private';
+  assert public.ig_comment_claim(me, c2, 'pub') ->> 'cid' = '504', 'but not under the post';
+  assert public.ig_comment_claim(me, c3, 'priv') ->> 'cid' = '505', 'today''s can be answered in private';
+  th := (public.ig_comment_sent(me, c3, 'priv', 'Thanks Sam', '9004', 'pm-1', me) ->> 'thread')::uuid;
+  assert (select username from public.ig_threads where id = th) = 'sam.k', 'a conversation with them is open';
+  assert (select t from public.ig_messages where thread_id = th) = 'Thanks Sam', 'with the message in it';
+  assert public.ig_send_claim(me, th) ->> 'error' = 'window_shut', 'nothing more goes until they answer';
+  perform public.ig_message_in('17841400000000001', '9004', 'm-sam', 'them', 'Tell me more', now());
+  assert public.ig_send_claim(me, th) ->> 'other' = '9004', 'once they answer the usual day holds';
+
+  -- Add to Sales, once, with their conversation
+  perform pg_temp.as_user(me::text);
+  set local role authenticated;
+  lid := public.ig_comment_lead(c3);
+  assert pg_temp.refused(format('select public.ig_comment_lead(%L)', c3), 'joined'), 'added once';
+  reset role;
+  assert (select ig = 'sam.k' and src = 'ig' from public.coach_leads where id = lid), 'their name and where they came from';
+  assert (select lead_id from public.ig_threads where id = th) = lid, 'the conversation is theirs too';
+
+  -- someone else reads and answers nothing
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000ea9');
+  set local role authenticated;
+  assert jsonb_array_length(public.ig_comments_list()) = 0, 'another person sees no comment';
+  assert pg_temp.refused(format('select public.ig_comment_lead(%L)', c2), 'not_found'), 'nor adds one';
+  reset role;
+  assert public.ig_comment_claim('00000000-0000-0000-0000-000000000ea9', c2, 'pub') ->> 'error' = 'not_found', 'nor answers one';
+
+  -- connecting the same account again keeps them; without the permission nothing goes; another account clears them
+  perform public.ig_link_put(me, '17841400000000001', 'CoachAnn', 'tok-3', now() + interval '60 days');
+  assert (select count(*) from public.ig_comments where ws = me) = 3, 'the same account keeps its comments';
+  perform public.ig_comments_allowed(me, false);
+  assert public.ig_comment_claim(me, c3, 'pub') ->> 'error' = 'no_comments', 'not without the permission';
+  perform public.ig_comments_allowed(me, true);
+  perform public.ig_link_put(me, '17841400000000002', 'annlifts', 'tok-4', now() + interval '60 days');
+  assert not exists (select 1 from public.ig_comments where ws = me), 'another account starts empty';
+  assert not (select comments from public.ig_links where ws = me), 'and is asked again';
+  perform public.ig_comment_in('17841400000000002', '601', '9005', 'joe', 'Hi', '', now());
+  perform pg_temp.as_user(me::text);
+  set local role authenticated;
+  perform public.ig_disconnect();
+  reset role;
+  assert not exists (select 1 from public.ig_comments where ws = me), 'disconnecting removes them';
+  assert exists (select 1 from public.coach_lead_events e where e.lead_id = orla and e.body ->> 't' like 'Commented on Instagram%'), 'her page keeps its lines';
+end;
+$$;
+
 select 'all checks passed' as result;
 rollback;

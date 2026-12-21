@@ -3,7 +3,7 @@
 // claim. No network, no database.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, noticeMessages, replyText, signBody, IG_SCOPES } from "../functions/instagram/handler.js";
+import { createHandler, noticeComments, noticeMessages, replyText, signBody, IG_SCOPES } from "../functions/instagram/handler.js";
 
 const SECRET = "app-secret";
 const APP = "https://ember.example/";
@@ -105,7 +105,7 @@ test("a signed notice is kept and its sender named; a forged one is dropped", as
   assert.deepEqual(rpcs.find(x => x[0] === "ig_thread_name")[1], { p_thread: "t1", p_username: "orla.runs", p_name: "Orla Byrne" });
 });
 
-test("starting asks for the two permissions only, for an offered coach; the way back keeps a long-lived token", async () => {
+test("starting asks for the three permissions only, for an offered coach; the way back keeps a long-lived token", async () => {
   const { h, rpcs, calls } = setup({
     ig: {
       "oauth/access_token": () => [200, { access_token: "short", user_id: "17841400000000001" }],
@@ -125,7 +125,8 @@ test("starting asks for the two permissions only, for an offered coach; the way 
   const put = rpcs.find(x => x[0] === "ig_link_put")[1];
   assert.equal(put.p_token, "long");
   assert.equal(put.p_ig_id, "17841400000000001");
-  assert.ok(calls.some(c => c.url.includes("subscribed_apps?subscribed_fields=messages")));
+  assert.ok(calls.some(c => c.url.includes("subscribed_apps?subscribed_fields=messages,comments")));
+  assert.deepEqual(rpcs.find(x => x[0] === "ig_comments_allowed")[1], { p_ws: "coach-1", p_on: true });
   assert.equal((await h.callback({ code: "c", state: "state-0123456789abcdef" })).location, APP + "#ig=expired", "a state is used once");
   const off = setup({ db: { ig_state_for: () => ({ offered: false }) } });
   assert.equal((await off.h.handle({ token: "good", body: { ask: "start" } })).body.error.code, "not_offered");
@@ -153,4 +154,127 @@ test("a reply goes only through the database's claim, cut to Instagram's limit, 
   assert.equal((await h.handle({ token: "good", body: { ask: "send", thread: "t1", text: "  " } })).body.error.code, "empty");
   const long = replyText("word ".repeat(400));
   assert.ok(new TextEncoder().encode(long).length <= 1000 && long.endsWith("word"));
+});
+
+const said = (value = {}, wrap = false) => {
+  const c = {
+    field: "comments",
+    value: {
+      id: "17900000000000001",
+      from: { id: "9003", username: "Roisin.Lifts" },
+      text: "How do I start?",
+      media: { id: "18000000000000001", media_product_type: "REELS" },
+      ...value,
+    },
+  };
+  const at = Date.parse("2026-12-21T10:00:00Z") / 1000;
+  return { object: "instagram", entry: [{ id: "17841400000000001", time: at, ...(wrap ? { changes: [c] } : c) }] };
+};
+
+test("a comment is read from either shape of notice; another field or a message is not one", () => {
+  const want = {
+    ig: "17841400000000001",
+    cid: "17900000000000001",
+    other: "9003",
+    username: "Roisin.Lifts",
+    t: "How do I start?",
+    media: "18000000000000001",
+    at: "2026-12-21T10:00:00.000Z",
+  };
+  assert.deepEqual(noticeComments(said()), [want]);
+  assert.deepEqual(noticeComments(said({}, true)), [want]);
+  assert.deepEqual(noticeComments(said({ id: undefined, comment_id: "17900000000000001" }, true)), [want]);
+  assert.deepEqual(noticeComments(notice()), []);
+  assert.deepEqual(noticeMessages(said()), []);
+  const other = said();
+  other.entry[0].field = "live_comments";
+  assert.deepEqual(noticeComments(other), []);
+});
+
+test("a signed notice of a comment is kept, and its post asked about once", async () => {
+  let ask = true;
+  const { h, rpcs, calls } = setup({
+    ig: { "/18000000000000001?fields=caption": () => [200, { caption: "Three tips", permalink: "https://www.instagram.com/reel/abc/" }] },
+    db: {
+      ig_comment_in: () => ({ comment: "c1", ws: "coach-1", ask_post: ask }),
+      ig_link_token: () => ({ token: "tok" }),
+    },
+  });
+  const raw = JSON.stringify(said());
+  const sig = "sha256=" + (await signBody(SECRET, raw));
+  assert.deepEqual((await h.notice(raw, sig)).body, { kept: 1 });
+  assert.deepEqual(rpcs.find(x => x[0] === "ig_comment_post")[1], {
+    p_ws: "coach-1",
+    p_media: "18000000000000001",
+    p_post: "Three tips",
+    p_link: "https://www.instagram.com/reel/abc/",
+  });
+  ask = false;
+  await h.notice(raw, sig);
+  assert.equal(calls.length, 1, "the post is not asked about again");
+});
+
+test("comments left out at Instagram's own screen, or refused, still connect messages", async () => {
+  for (const [permissions, refuse] of [
+    ["instagram_business_basic,instagram_business_manage_messages", false],
+    [undefined, true],
+  ]) {
+    const { h, rpcs, calls, states } = setup({
+      ig: {
+        "oauth/access_token": () => [200, { data: [{ access_token: "short", user_id: "17841400000000001", permissions }] }],
+        "access_token?grant_type=ig_exchange_token": () => [200, { access_token: "long", expires_in: 5184000 }],
+        "/me?fields=user_id,username": () => [200, { user_id: "17841400000000001", username: "coachann" }],
+        subscribed_apps: u => [refuse && u.includes("comments") ? 400 : 200, {}],
+      },
+    });
+    states.set("s", { ws: "coach-1", back: APP, at: Date.now() });
+    assert.equal((await h.callback({ code: "c", state: "s" })).location, APP + "#ig=connected");
+    assert.equal(rpcs.find(x => x[0] === "ig_comments_allowed")[1].p_on, false);
+    assert.ok(calls.at(-1).url.includes("subscribed_fields=messages&"), "messages alone");
+  }
+});
+
+test("a comment is answered on the post or privately, only through its claim, given back when Instagram says no", async () => {
+  const later = new Date(Date.now() + 40 * 864e5).toISOString();
+  let no = false,
+    dead = false;
+  const { h, rpcs, calls } = setup({
+    ig: {
+      "/17900000000000001/replies": () => (no ? [400, { error: { code: 1 } }] : [200, { id: "17900000000000002" }]),
+      "/me/messages": () => {
+        if (dead) throw new Error("no answer");
+        return [200, { recipient_id: "9003", message_id: "dm-1" }];
+      },
+    },
+    db: {
+      ig_state_for: () => ({ offered: true }),
+      ig_comment_claim: a =>
+        a.p_comment === "c1" ? { cid: "17900000000000001", token: "tok", expires_at: later } : { error: "too_late" },
+    },
+  });
+  const say = o => h.handle({ token: "good", body: { action: "comment", comment: "c1", how: "pub", text: " Start here ", ...o } });
+  assert.deepEqual((await say()).body, { ok: true, text: "Start here" });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { message: "Start here" });
+  assert.equal(calls[0].init.headers.Authorization, "Bearer tok");
+  assert.deepEqual((await say({ how: "priv" })).body, { ok: true, text: "Start here" });
+  assert.deepEqual(JSON.parse(calls[1].init.body), { recipient: { comment_id: "17900000000000001" }, message: { text: "Start here" } });
+  assert.deepEqual(rpcs.filter(x => x[0] === "ig_comment_sent").at(-1)[1], {
+    p_ws: "coach-1",
+    p_comment: "c1",
+    p_how: "priv",
+    p_t: "Start here",
+    p_other: "9003",
+    p_mid: "dm-1",
+    p_by: "coach-1",
+  });
+  assert.equal((await say({ comment: "c2", how: "priv" })).body.error.code, "too_late");
+  assert.equal((await say({ text: " " })).body.error.code, "empty");
+  assert.equal((await say({ how: "both" })).body.error.code, "bad_request");
+  assert.equal(calls.length, 2, "nothing went without a claim");
+  no = true;
+  assert.equal((await say()).body.error.code, "ig_failed");
+  assert.equal(rpcs.filter(x => x[0] === "ig_comment_release").length, 1);
+  dead = true;
+  assert.equal((await say({ how: "priv" })).body.error.code, "unsure");
+  assert.equal(rpcs.filter(x => x[0] === "ig_comment_release").length, 1, "one that may have gone is not offered again at once");
 });

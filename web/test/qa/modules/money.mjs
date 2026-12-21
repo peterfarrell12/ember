@@ -409,5 +409,9 @@ export default {
       'sql:function public\\.terms_from_sale_on_link',
       'test:the sale started Brian.s term',
     ]),
+    f('$2 Seam', 'A package with no fee on it starts the term with its dates and no fee, for the coach to add', [
+      'sql:The package has no fee on it',
+      'test:no fee',
+    ]),
   ],
 };

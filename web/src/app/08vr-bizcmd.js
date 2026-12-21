@@ -8,7 +8,7 @@
    sets (the strip's four, the cards' order, why someone left) is kept in their own record as CO.biz, and targets
    and settings by the server too (biz_targets, with CO.biz as the copy on the device); which half is open, the period and the sample switch are kept on the device. */
 
-const BK = { half: '', p: '', cmp: null, sample: null, fig: '', unit: 'w', lastKey: '', lastAt: 0 };
+const BK = { half: '', p: '', cmp: null, sample: null, fig: '', stay: null, unit: 'w', lastKey: '', lastAt: 0 };
 const bkLocal = (k, d) => {
   try {
     const v = localStorage.getItem('ember:' + k);
@@ -352,6 +352,7 @@ const BK_CARDS = /** @type {const} */ ([
   ['funnel', 'From lead to client'],
   ['trend', 'Trend of one figure'],
   ['src', 'Where leads came from'],
+  ['stay', 'Clients who stay'],
   ['left', 'Who left'],
   ['soon', 'Figures still to come'],
 ]);
@@ -406,6 +407,44 @@ const bkSrcName = k =>
   k === 'unknown'
     ? 'Not known'
     : ((LEAD_FROM.find(x => x[0] === k) || [])[1] || srcWords(k) || k).replace(/^./, c => c.toUpperCase());
+/* Clients who stay: of the people who became clients from Sales over the last twelve months, how many were still
+   coaching three months after they started, by where they came from. Counted by sales_stay and laid out as on Sales'
+   Numbers (stayRows). It keeps its own stretch, said on the card, whatever period the page shows: nobody who joined
+   this week can have reached three months. Never drawn for the sample, or with nobody to count. */
+async function bkStayAsk(r) {
+  if (BK.stay && BK.stay.busy) return;
+  const was = BK.stay;
+  BK.stay = { rows: (was && was.rows) || [], at: (was && was.at) || 0, busy: 1 };
+  let rows = [];
+  try {
+    const api = slStand() ? slStandApi() : await cgApi();
+    if (api && typeof api.salesStay === 'function')
+      rows = (await api.salesStay(slStand() ? 'me' : Store.uid, r.from, r.to, 'src')).rows || [];
+  } catch {
+    // no Sales area yet, or it could not be read: what was counted before stands
+    rows = (was && was.rows) || [];
+  }
+  const changed = JSON.stringify(rows) !== JSON.stringify((was && was.rows) || []);
+  BK.stay = { rows, at: Date.now() };
+  if (changed && S.tab === 'home' && cmHalf() === 'b') render();
+}
+function bkStayCard(m) {
+  if (m.sample || !slOn()) return '';
+  if (!BK.stay || Date.now() - BK.stay.at > BK_SF_KEEP) bkStayAsk({ from: addDays(m.t, -364), to: m.t });
+  const rows = stayRows(BK.stay.rows, k => (k ? bkSrcName(k) : 'Not set')),
+    line = stayLine(rows);
+  if (!rows.length) return '';
+  return `<section class="card bk-c" id="bkStay"><div class="between"><h3>Clients who stay</h3><span class="tiny muted">Last 12 months</span></div>${
+    line ? `<p class="small" id="bkStayLine">${esc(line)}</p>` : ''
+  }<div class="slb-stay">${rows
+    .map(
+      x =>
+        `<div class="slb-sr" data-k="${esc(x.k)}"><b class="small">${esc(x.n)}</b><span class="tiny muted">${x.joined} became ${x.joined === 1 ? 'a client' : 'clients'}</span><span class="small">${esc(x.words)}</span></div>`,
+    )
+    .join(
+      '',
+    )}</div><p class="tiny muted">People who became clients from Sales, and how many were still coaching three months after they started. A share is shown from five up.</p><button class="link" data-act="slOpen" data-view="report">Open the report in Sales</button></section>`;
+}
 const BK_WHY = [
   ['done', 'Reached their goal'],
   ['money', 'Money'],
@@ -481,7 +520,14 @@ function bkHalf(phone) {
     return bkHalf(phone);
   }
   const lay = bkLay(),
-    card = { funnel: bkFunnelCard, trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
+    card = {
+      funnel: bkFunnelCard,
+      trend: bkTrendCard,
+      src: bkSrcCard,
+      stay: bkStayCard,
+      left: bkLeftCard,
+      soon: bkSoonCard,
+    },
     cards = lay.o
       .filter(k => !lay.off.includes(k))
       .map(k => card[k](m))
