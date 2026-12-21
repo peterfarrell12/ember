@@ -43,6 +43,7 @@ A.celeNext = () => {
 A.tab = ({ tab }) => {
   // on a computer a client's page lies over the workspace: going somewhere else puts it away first
   if ($('.scrim.pg')) closeAll();
+  if (tab === 'hub') CG.slotsAt = 0; // the coach's open call times are asked for again
   if (tab === 'groups') {
     // the side bar's Groups opens the list; a group opened from elsewhere says which with GR.go
     GR.open = GR.go || '';
