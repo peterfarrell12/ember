@@ -75,7 +75,7 @@ function slOnePage() {
       }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
   // the main column reads down: the next move, then the conversation to the box where what was said is kept
   const main = `${slMoveCard(l, one)}${slnLadder(l)}${slTimeline(l, one)}${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slnNextStrip(l)}`;
-  const side = `${slGlance(l, one)}${slxSaleCard(l)}${slcLeadCard(l)}${next}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  const side = `${slGlance(l, one)}${slxSaleCard(l)}${slcLeadCard(l)}${SLS.sample ? '' : callWordsCard('lead', l.id)}${next}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
   return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${main}</div><div class="sl-one-side">${side}</div></div>${slActBar(l)}`;
 }
 A.slWentNo = () => {

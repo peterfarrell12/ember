@@ -59,6 +59,7 @@ jobs:
           npm run test:fitness
           npm run test:workout
           npm run test:askai
+          npm run test:call
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -137,6 +138,9 @@ jobs:
       - name: Sales calls (open times, no time given twice, the lead's own link, the public pages off until switched on, a form answered once)
         working-directory: supabase
         run: npm run test:salescalls
+      - name: Ember Call (who opens a call, the two yeses, leaving, the words a coach keeps)
+        working-directory: supabase
+        run: npm run test:calls
       - name: Sales' close (call notes, a call's result, the sale with instalments, payments typed in, what is owed, the hand-over)
         working-directory: supabase
         run: npm run test:salesclose

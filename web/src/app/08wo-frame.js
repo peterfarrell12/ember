@@ -497,7 +497,7 @@ function viewHub() {
   ${tiles.length ? `<div class="hub-g" id="hubTiles" data-tour="hub.tiles">${tiles.join('')}</div>` : ''}
   ${
     co
-      ? `${myPlanCard()}${cgSlotsBlock()}${payCoachSpace()}
+      ? `${myPlanCard()}${cgSlotsBlock()}${callWordsCard('me', 'mine')}${payCoachSpace()}
   <section class="nv-card" id="hubCoach">${nvRow('coachSpace', 'users', 'Everything from ' + who, 'Your roadmap, supplements, what they sent and what they can see')}</section>`
       : `<section class="nv-card" id="hubJoin"><div class="nv-hd"><h2>Working with a coach?</h2></div><p class="small muted" style="padding:0 0 8px">Your check-ins, messages, group chats, journeys and everything your coach sends you live here.</p>${coachingOn() ? nvRow('cgJoin', 'users', 'Join your coach', 'With the link or code they sent you') : ''}</section>`
   }

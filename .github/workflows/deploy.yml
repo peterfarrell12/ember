@@ -54,4 +54,4 @@ jobs:
       - name: Deploy the server functions (ai, product, recipe, context, invite, whoop, strava, pay, automations, push, calendar, mail, page)
         if: steps.ready.outputs.go == 'yes'
         working-directory: supabase
-        run: npx supabase functions deploy ai product recipe context invite whoop strava pay automations push calendar mail page --use-api --yes
+        run: npx supabase functions deploy ai product recipe context invite whoop strava pay automations push calendar mail page call --use-api --yes

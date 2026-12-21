@@ -78,6 +78,8 @@ export const MODULES = [
   'widgets.js',
   'contextread.js',
   'context.js',
+  'callroom.js',
+  'callui.js',
   'share.js',
   'photoread.js',
   'depthmeasure.js',

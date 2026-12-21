@@ -23,6 +23,7 @@ import {
   LEAD_CONSENT,
   LEAD_WHY,
 } from './app/salescalls.js';
+import { callShowJoin } from './app/callroom.js';
 
 const q = new URLSearchParams(location.search);
 const root = /** @type {HTMLElement} */ (document.getElementById('lead'));
@@ -660,7 +661,13 @@ async function callPage(key) {
         open ? afterBox(c.after, c.coach) : null,
         open && /^https:\/\//.test(c.link || '')
           ? h('a', { class: 'ld-btn', href: c.link, rel: 'noopener noreferrer', target: '_blank' }, 'Join the call')
-          : null,
+          : open && !c.link && callShowJoin(c.at, c.mins)
+            ? h(
+                'a',
+                { class: 'ld-btn', id: 'ldJoin', href: './call.html?k=' + encodeURIComponent(key) },
+                'Join the call',
+              )
+            : null,
         open && !st.mode
           ? h(
               'div',

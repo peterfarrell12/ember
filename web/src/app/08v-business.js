@@ -521,7 +521,7 @@ function coSlotsHtml() {
                       ? `<div class="tiny muted" style="padding:10px 0 2px;font-weight:700">${longDate(w.d)}</div>`
                       : '';
                 last = w.d;
-                return `${head}<div class="between small" style="padding:8px 0;border-top:1px solid var(--line)"><span><b class="tn">${w.tm}</b> · ${x.mins} min${x.label ? ' · ' + esc(x.label) : ''}</span><span class="row" style="gap:8px">${x.link_id ? `<span class="pill good">${esc(who(x.link_id) || 'Booked')}</span>` : `<span class="pill">Open</span>`}<button class="icon-btn" data-act="slotDel" data-id="${x.id}" aria-label="Take this time down">${ic('x')}</button></span></div>`;
+                return `${head}<div class="between small" style="padding:8px 0;border-top:1px solid var(--line)"><span><b class="tn">${w.tm}</b> · ${x.mins} min${x.label ? ' · ' + esc(x.label) : ''}</span><span class="row" style="gap:8px">${x.link_id ? `${callBtn('client', x.id, x.starts_at, x.mins, 'Start the call')}<span class="pill good">${esc(who(x.link_id) || 'Booked')}</span>` : `<span class="pill">Open</span>`}<button class="icon-btn" data-act="slotDel" data-id="${x.id}" aria-label="Take this time down">${ic('x')}</button></span></div>`;
               })
               .join('')}</div>`
           : `<p class="empty">No times up yet. Put some up and your clients can book a call from their Coach space.</p>`
@@ -606,8 +606,10 @@ A.slotsIcs = () => {
 function slotsOfClient(c) {
   if (!c.link || !Store.durable) return '';
   if (!SL.list) slotsLoad();
-  const mine = (SL.list || []).filter(x => x.link_id === c.link && Date.parse(x.starts_at) > Date.now());
-  return `<div id="slClient">${mine.map(x => `<div class="between small"><span>${esc(x.label || 'Call')}, ${slotWords(x)}, ${x.mins} min</span><span class="pill good">Booked by them</span></div>`).join('')}<button class="link small" data-act="coSlots" style="align-self:flex-start">Times you are free for calls</button></div>`;
+  const mine = (SL.list || []).filter(
+    x => x.link_id === c.link && Date.parse(x.starts_at) + (x.mins || 0) * 6e4 > Date.now(),
+  );
+  return `<div id="slClient">${mine.map(x => `<div class="between small"><span>${esc(x.label || 'Call')}, ${slotWords(x)}, ${x.mins} min</span><span class="row" style="gap:8px">${callBtn('client', x.id, x.starts_at, x.mins, 'Start')}<span class="pill good">Booked by them</span></span></div>`).join('')}<button class="link small" data-act="coSlots" style="align-self:flex-start">Times you are free for calls</button></div>`;
 }
 
 /* the client: book one of the coach's open times, from the Coach space */
@@ -622,11 +624,12 @@ async function cgSlotsLoad() {
   CG.slotsBusy = false;
   CG.slotsAt = Date.now();
   coachSpaceRedraw();
+  if (S.tab === 'hub' && navNew()) render();
 }
 function cgSlotsBlock() {
   if (!coached() || !Store.durable) return '';
   if (!CG.slots || Date.now() - (CG.slotsAt || 0) > 60000) cgSlotsLoad();
-  const all = (CG.slots || []).filter(x => Date.parse(x.starts_at) > Date.now()),
+  const all = (CG.slots || []).filter(x => Date.parse(x.starts_at) + (x.mine ? (x.mins || 0) * 6e4 : 0) > Date.now()),
     mine = all.filter(x => x.mine),
     open = all.filter(x => !x.mine);
   if (!all.length) return '';
@@ -634,7 +637,7 @@ function cgSlotsBlock() {
   return `<div class="grp">A call with ${esc(CG.coach.coach_name)}</div><section class="card stack" id="cgSlots">${mine
     .map(
       x =>
-        `<div class="between"><span><b>${slotWords(x)}</b><small class="muted" style="display:block">${esc(x.label || 'Call')}, ${x.mins} minutes. It is in your calendar.</small></span><button class="btn sm ghost" data-act="slotCancel" data-id="${x.id}">Cancel</button></div>`,
+        `<div class="between"><span><b>${slotWords(x)}</b><small class="muted" style="display:block">${esc(x.label || 'Call')}, ${x.mins} minutes. It is in your calendar.</small></span><span class="row" style="gap:8px">${callBtn('client', x.id, x.starts_at, x.mins, 'Join the call')}${Date.parse(x.starts_at) > Date.now() ? `<button class="btn sm ghost" data-act="slotCancel" data-id="${x.id}">Cancel</button>` : ''}</span></div>`,
     )
     .join('')}${
     open.length
