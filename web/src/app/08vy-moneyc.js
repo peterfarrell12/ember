@@ -237,7 +237,7 @@ function mnMonthHtml() {
         `<div class="mn-r" data-key="${esc(r.key)}"><span class="grow"><b>${esc(r.name || 'A client')}</b><span class="small muted">${esc(r.k === 'part' ? 'Payment plan' : 'Fee')} · ${r.soon ? 'due ' : r.late ? 'late, due ' : 'due '}${esc(mnFmt(r.due))}</span></span><b class="tn">${esc(amountWords(r.take, r.currency))}</b>${
           D.sample
             ? ''
-            : `<button class="btn sm${r.soon ? ' ghost' : ''}" data-act="mnTick" data-key="${esc(r.key)}" ${MNC.busy ? 'disabled' : ''}>${MNC.busy === r.key ? 'Logging…' : 'Paid'}</button>`
+            : `${typeof mndRowBtn === 'function' ? mndRowBtn(r) : ''}<button class="btn sm${r.soon ? ' ghost' : ''}" data-act="mnTick" data-key="${esc(r.key)}" ${MNC.busy ? 'disabled' : ''}>${MNC.busy === r.key ? 'Logging…' : 'Paid'}</button>`
         }</div>`,
     )
     .join(

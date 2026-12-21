@@ -282,6 +282,31 @@ try {
     assert.equal(f.cap, 12);
     assert.equal(f.live, true);
   });
+  await step('a quiz from Ember’s starter saves with its results, and every choice pointing at one', async () => {
+    await act(pg, 'wpFormOpen', { starter: '1' });
+    await pg.waitForSelector('#wfRes .wp-res');
+    assert.equal(await pg.inputValue('#wfC'), 'focus');
+    // a choice typed in gets its own pointer, and the box keeps its place
+    const box = pg.locator('#wfQs .wp-q').first().locator('[data-qf="opts"]');
+    await box.focus();
+    await box.press('End');
+    await box.type('\nSleep better');
+    const sel = pg.locator('#wfQs .wp-q').first().locator('[data-qr]').last();
+    await sel.selectOption('2');
+    await pg.click('#wfLive');
+    await shot(pg, 'quiz-1280');
+    await pg.click('#wfGo');
+    await until('quiz listed', async () => /Quiz/.test(await pg.innerText('#wpItems')));
+    const { data: f } = await admin
+      .from('coach_page_forms')
+      .select('qs, quiz')
+      .eq('coach_id', me.id)
+      .eq('code', 'focus')
+      .single();
+    assert.equal(f.quiz.results.length, 3);
+    assert.deepEqual(f.qs[0].r, [0, 1, 2, 2, 2]);
+    assert.ok(f.qs.every(q => Array.isArray(q.r) && q.r.length === q.opts.length));
+  });
   await step(
     'once public pages open, it says Live, the link and share appear, and pictures are drawn in three sizes',
     async () => {

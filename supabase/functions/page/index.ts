@@ -26,6 +26,18 @@ const handle = createHandler({
     if (error) throw new Error(error.message);
     return data;
   },
+  // another app's send to a coach's address: the key, the lead's fields and the scrambled network
+  async hook(key: string, p: unknown, net: string) {
+    const { data, error } = await admin.rpc("coach_hook_take", { p_key: key, p, p_net: net });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+  // a quiz's result for a form's answers, counted by the database
+  async quiz(slug: string, code: string, answers: unknown) {
+    const { data, error } = await admin.rpc("coach_page_quiz_result", { p_slug: slug, p_code: code, p_answers: answers });
+    if (error) throw new Error(error.message);
+    return data;
+  },
   // a magnet's file: a link of six hours to the private file, made only for a key that still holds
   async download(key: string) {
     const { data, error } = await admin.rpc("coach_page_download", { p_key: key });

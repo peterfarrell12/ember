@@ -969,7 +969,8 @@ function coachSpaceHtml() {
   out.push(myPlanCard()); // what the coach has set, in one list (08vq-clienthub.js)
   out.push(grClientBlock());
   out.push(payCoachSpace());
-  out.push(cgSlotsBlock()); // a call to book, or one already booked: near the top, since it has a time on it
+  out.push(cgSlotsBlock()); // a call to book
+  out.push(callWordsCard('me', 'mine')); // the words of calls the coach kept, which the client can read and remove, or one already booked: near the top, since it has a time on it
   if (co.phases && co.phases.list && co.phases.list.length) {
     // with an account the roadmap is a page of its own (A.rmMine, 08vr-roadmap.js); the device-only mode keeps it here
     if (guided() && myRoadmap()) out.push(`<div class="grp">Your roadmap</div>${rmTileHtml()}`);

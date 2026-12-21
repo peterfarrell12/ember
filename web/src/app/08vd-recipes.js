@@ -436,7 +436,7 @@ function ktRecipePage(it) {
   const reach = libReach(it),
     n = ktCounts(it),
     who = LB.pv === 'who',
-    acts = `<button class="btn sm ghost" data-act="ktDup" data-id="${it.id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" data-act="ktToPlan" data-id="${it.id}">${ic('cal')} Add to a meal plan</button><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Edit</button><button class="btn sm ember" data-act="ktSendIt" data-id="${it.id}">${ic('users')} Assign</button>`;
+    acts = `<button class="btn sm ghost" data-act="ktDup" data-id="${it.id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" data-act="ktToPlan" data-id="${it.id}">${ic('cal')} Add to a meal plan</button><button class="btn sm ghost" data-act="mfCard" data-id="${it.id}">${ic('image')} Recipe card</button><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Edit</button><button class="btn sm ember" data-act="ktSendIt" data-id="${it.id}">${ic('users')} Assign</button>`;
   return `<button class="link" data-act="ktBack" style="align-self:flex-start" id="ktBack">${ic('chev-l')} Library / Recipes</button>
     ${coDesk() ? cdHead(esc(it.title), esc(ktSub(it)), acts) : `<h2 class="sec-h" style="font-size:22px">${esc(it.title)}</h2><div class="row" style="gap:8px;flex-wrap:wrap">${acts}</div>`}
     ${lbViews(who ? 'who' : 'in', reach.length)}

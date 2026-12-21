@@ -42,6 +42,7 @@ export default defineConfig({
         pay: here('./pay.html'),
         email: here('./email.html'),
         lead: here('./lead.html'),
+        call: here('./call.html'),
       },
     },
   },
