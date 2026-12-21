@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ember Train: AI does the legwork, you do the coaching</title>
+    <title>Ember Train: run your coaching business from one place</title>
     <meta
       name="description"
-      content="Ember Train is one app for online coaches and the people they coach, and for anyone tracking food and training on their own. Ember AI does the admin; the coach makes every decision. Built in Ireland."
+      content="Ember Train is one app for online coaches: clients, check-ins, programmes and nutrition, with the leads, calls, page and money around them. A simple app for the people they coach, free for anyone training on their own. Built in Ireland."
     />
     <script>
       document.documentElement.classList.add('js');
@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#0f3d2e" />
     <meta property="og:title" content="Ember Train" />
-    <meta property="og:description" content="AI does the legwork. You make every coaching decision. Built in Ireland." />
+    <meta property="og:description" content="Your coaching business in one place. Ember AI does the legwork; you make every call. Built in Ireland." />
     <meta property="og:url" content="https://embertrain.com/" />
     <meta property="og:type" content="website" />
     <link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -1329,6 +1329,81 @@
           transform: none;
         }
       }
+      /* The eight areas, one tab each */
+      .hub {
+        margin-top: 44px;
+      }
+      .hub-tabs {
+        position: relative;
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 4px 2px 10px;
+        scrollbar-width: thin;
+      }
+      .hub-tabs button {
+        flex: none;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        padding: 9px 16px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .hub-tabs button:hover {
+        border-color: var(--muted);
+      }
+      .hub-tabs button[aria-selected='true'] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--bg);
+      }
+      .hub-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+        gap: 48px;
+        align-items: center;
+        margin-top: 28px;
+      }
+      .hub-panel + .hub-panel {
+        margin-top: 64px;
+      }
+      .js .hub-panel + .hub-panel {
+        margin-top: 28px;
+      }
+      .js .hub-panel[hidden] {
+        display: none;
+      }
+      .hub-panel .k {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ember-ink);
+        margin-bottom: 8px;
+      }
+      .hub-panel figure.narrow {
+        max-width: 300px;
+        justify-self: center;
+        width: 100%;
+      }
+      .shot.phone {
+        border-radius: 30px;
+      }
+      .shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      @media (max-width: 900px) {
+        .hub-panel {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1350,8 +1425,9 @@
           <span>Ember Train</span>
         </a>
         <nav class="links" aria-label="On this page">
-          <a href="#coaches">For coaches</a>
+          <a href="#hub">For coaches</a>
           <a href="#move">Moving over</a>
+          <a href="#clients">Your clients</a>
           <a href="#yourself">For yourself</a>
           <a href="#plans">Plans</a>
           <a href="#questions">Questions</a>
@@ -1364,27 +1440,27 @@
       <section class="hero">
         <div class="wrap">
           <div class="kicker"><i></i>Built in Ireland by a coach and a developer</div>
-          <h1>AI does the legwork. <span class="ember">You make every call.</span></h1>
+          <h1>Run your coaching business <span class="ember">from one place.</span></h1>
           <p class="sub">
-            Ember Train is one app for coaches and the people they coach, and for anyone tracking food and training on
-            their own. Deep data for the coach, a simple app for everyone else.
+            Clients, check-ins, programmes and nutrition, with the leads, calls, page and money around them. Ember AI does
+            the legwork; you make every call. And a simple app for the people you coach, free for anyone on their own.
           </p>
 
           <div class="doors">
             <div class="door coach">
               <div class="k">For coaches</div>
-              <h2>Get your evenings back from admin.</h2>
+              <h2>Bring your clients over. Get your evenings back.</h2>
               <ul>
-                <li><svg width="18" height="18"><use href="#tick" /></svg>Check-ins that send themselves and come back summarised</li>
-                <li><svg width="18" height="18"><use href="#tick" /></svg>Every client's food, training, sleep and weight on one page</li>
+                <li><svg width="18" height="18"><use href="#tick" /></svg>Check-ins that send themselves and come back ready to answer</li>
+                <li><svg width="18" height="18"><use href="#tick" /></svg>Leads, calls and payments beside the clients they become</li>
                 <li><svg width="18" height="18"><use href="#tick" /></svg>Move from Trainerize, Kahunas or 1Fit without starting again</li>
               </ul>
               <div class="acts">
                 <a class="btn" href="#join" data-kind="coach">Join the coach pilot</a>
-                <a class="link" href="#coaches">See how it works</a>
+                <a class="link" href="#hub">See the eight areas</a>
               </div>
               <div class="peek" aria-hidden="true">
-                <picture><source srcset="/img/overview-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/overview.webp" width="1600" height="952" alt="" /></picture>
+                <picture><source srcset="/img/command-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/command.webp" width="1600" height="1000" alt="" /></picture>
               </div>
             </div>
             <div class="door self">
@@ -1400,7 +1476,7 @@
                 <a class="link" href="#yourself">See what is in it</a>
               </div>
               <div class="peek" aria-hidden="true">
-                <picture><source srcset="/img/today-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/today.webp" width="780" height="1688" alt="" /></picture>
+                <picture><source srcset="/img/me-overview-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/me-overview.webp" width="780" height="1560" alt="" /></picture>
               </div>
             </div>
           </div>
@@ -1424,6 +1500,168 @@
         </div>
       </section>
 
+      <section class="band" id="hub">
+        <div class="wrap">
+          <div class="intro rise">
+            <div class="eyebrow">For coaches</div>
+            <h2>Eight areas. One place to run your coaching.</h2>
+            <p>
+              Most coaches run their business across a coaching app, a spreadsheet of leads, a booking tool, an email tool
+              and their bank. Ember Train puts the whole of it in one place, and every figure comes from what is already there.
+            </p>
+          </div>
+
+          <div class="hub rise">
+            <div class="hub-tabs" role="tablist" aria-label="The eight areas">
+              <button type="button" role="tab" id="ht-command" aria-controls="hp-command" aria-selected="true">Coach Command</button>
+              <button type="button" role="tab" id="ht-clients" aria-controls="hp-clients" aria-selected="false" tabindex="-1">Clients</button>
+              <button type="button" role="tab" id="ht-sales" aria-controls="hp-sales" aria-selected="false" tabindex="-1">Sales</button>
+              <button type="button" role="tab" id="ht-marketing" aria-controls="hp-marketing" aria-selected="false" tabindex="-1">Marketing</button>
+              <button type="button" role="tab" id="ht-money" aria-controls="hp-money" aria-selected="false" tabindex="-1">Money</button>
+              <button type="button" role="tab" id="ht-ai" aria-controls="hp-ai" aria-selected="false" tabindex="-1">Ember AI</button>
+              <button type="button" role="tab" id="ht-community" aria-controls="hp-community" aria-selected="false" tabindex="-1">Community</button>
+              <button type="button" role="tab" id="ht-team" aria-controls="hp-team" aria-selected="false" tabindex="-1">Team</button>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-command" aria-labelledby="ht-command">
+              <div class="copy">
+                <div class="k">Coach Command</div>
+                <h3>Your day in one line, and who needs you first.</h3>
+                <ul class="points">
+                  <li><b>Check-ins due, done, overdue and missed,</b> counted for the week as it goes.</li>
+                  <li><b>Every client on a board</b> under On track, Check in or Book a call. The light is yours; Ember only suggests.</li>
+                  <li><b>A brief made by counting,</b> with Ember AI's longer read only when you ask for it.</li>
+                  <li><b>A Business half:</b> leads, calls, show and close rates, cash and renewals, graded against your own targets.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><picture><source srcset="/img/command-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/command.webp" width="1600" height="1000" loading="lazy" alt="Coach Command on a computer: check-ins due, done, overdue and missed, every sample client on a board by light, and this week in brief." /></picture></div>
+                <figcaption><span class="tag">Example</span> Coach Command, with sample clients.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-clients" aria-labelledby="ht-clients">
+              <div class="copy">
+                <div class="k">Clients</div>
+                <h3>Everything you deliver, and the client's own app.</h3>
+                <ul class="points">
+                  <li><b>Programmes, meal plans, habits, forms and packages,</b> built once in your Library and assigned in a tap.</li>
+                  <li><b>Check-ins that send themselves</b> on your day and time, in each client's own time zone, with one reminder.</li>
+                  <li><b>Each client in one state:</b> invited, joining, active, on a break, stopped sharing. A break holds their programme.</li>
+                  <li><b>Their first fortnight</b> laid out day by day, so you can see who has started and who has stalled.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><picture><source srcset="/img/clients-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/clients.webp" width="1600" height="1000" loading="lazy" alt="The clients table: each sample client with their programme, check-in, sessions, food logged, weight and status." /></picture></div>
+                <figcaption><span class="tag">Example</span> The clients table, with sample clients.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-sales" aria-labelledby="ht-sales">
+              <div class="copy">
+                <div class="k">Sales</div>
+                <h3>From the first message to a yes, with nothing lost in your DMs.</h3>
+                <ul class="points">
+                  <li><b>Add someone in one line:</b> a name, an Instagram handle, a phone or an email, and where they came from.</li>
+                  <li><b>One next move</b> for each person, and Work my list to go through everyone who is waiting on you.</li>
+                  <li><b>A booking page with your own hours,</b> a call screen with your questions, and the sale with its payment plan.</li>
+                  <li><b>A hand-over note</b> on the new client's page, so whoever coaches them knows what was promised.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><img src="/img/sales.webp" width="1440" height="800" loading="lazy" alt="A sample lead's page: the stages they have been through, the next move to book a call, the conversation so far, and what they might be worth." /></div>
+                <figcaption><span class="tag">Example</span> A sample lead in the pipeline.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-marketing" aria-labelledby="ht-marketing">
+              <div class="copy">
+                <div class="k">Marketing</div>
+                <h3>Your page, and what each post really brings in.</h3>
+                <ul class="points">
+                  <li><b>A page at embertrain.com/yourname</b> with your offers, results your clients agreed to share, an enquiry form and booking.</li>
+                  <li><b>A tracked link and QR code</b> for each place you post: visits, enquiries, calls and clients by link.</li>
+                  <li><b>A content plan by week,</b> with ideas from Ember AI when you ask. Ember posts nothing for you.</li>
+                  <li><b>Email to people who said yes:</b> campaigns and short follow-ups, with no open or click tracking.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><img src="/img/marketing.webp" width="1280" height="680" loading="lazy" alt="Marketing's home with sample figures: the page live, the enquiry form and booking taking enquiries, and visits to enquiries to calls to clients." /></div>
+                <figcaption><span class="tag">Example</span> Marketing, with its sample figures switched on.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-money" aria-labelledby="ht-money">
+              <div class="copy">
+                <div class="k">Money</div>
+                <h3>What each client pays, what is due, and what came in.</h3>
+                <ul class="points">
+                  <li><b>A term and a fee for each client,</b> with renewals coming up and a payment that is late said plainly.</li>
+                  <li><b>Payments from clients straight to you</b> through your own Stripe account. Ember Train takes no cut.</li>
+                  <li><b>Cash collected, recurring income and churn</b> on Coach Command, beside the coaching figures.</li>
+                  <li><b>No card details pass through Ember Train.</b> Stopping a payment is as easy as starting one.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><picture><source srcset="/img/business-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/business.webp" width="1600" height="1000" loading="lazy" alt="Coach Command's Business half with sample figures: leads in, calls booked, show and close rates, cash collected, recurring income, renewals due and churn." /></picture></div>
+                <figcaption><span class="tag">Example</span> The Business half of Coach Command, sample figures.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-ai" aria-labelledby="ht-ai">
+              <div class="copy">
+                <div class="k">Ember AI</div>
+                <h3>Ask it anything about a client, a lead or your week.</h3>
+                <ul class="points">
+                  <li><b>It drafts; you decide.</b> Nothing Ember AI writes reaches a client or a lead until you send it.</li>
+                  <li><b>Build by talking:</b> programmes, meal plans, habits and forms, changed by saying what you want.</li>
+                  <li><b>Every answer says what it was worked from</b> and what it was not told.</li>
+                  <li><b>Remembers only what you tell it</b> about your business, and you can see and wipe all of it.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><img src="/img/ai.webp" width="1440" height="530" loading="lazy" alt="Ask Ember AI over a sample client's page: a question about her week, the answer, and a draft reply marked as not sent." /></div>
+                <figcaption><span class="tag">Example</span> Ember AI on a sample client's page.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-community" aria-labelledby="ht-community">
+              <div class="copy">
+                <div class="k">Community</div>
+                <h3>Group chats, challenges and the messages that keep people going.</h3>
+                <ul class="points">
+                  <li><b>Group chats</b> with photos and files, where you can moderate and make it coach-only.</li>
+                  <li><b>Journeys where everyone can finish:</b> habits kept move a group along a route. Nobody is ranked.</li>
+                  <li><b>Broadcasts</b> to everyone, a tag or chosen clients, once or every week, in each client's own time.</li>
+                  <li><b>Automations</b> on rules you set, sending only your own words.</li>
+                </ul>
+              </div>
+              <figure class="narrow">
+                <div class="shot phone"><img src="/img/challenge.webp" width="390" height="700" loading="lazy" alt="Hub on a phone: two challenges, the Wild Atlantic Way and the Ring of Kerry, and a card to start a journey." /></div>
+                <figcaption><span class="tag">Example</span> Challenges in a client's Hub.</figcaption>
+              </figure>
+            </div>
+
+            <div class="hub-panel" role="tabpanel" id="hp-team" aria-labelledby="ht-team">
+              <div class="copy">
+                <div class="k">Team</div>
+                <h3>Coaches, setters and closers, each with their own place.</h3>
+                <ul class="points">
+                  <li><b>Invite with a role.</b> Coaches keep their own clients; setters and closers see the leads that are theirs.</li>
+                  <li><b>Figures by coach:</b> check-ins on time, reply times and clients, counted from dates and never by opening a client.</li>
+                  <li><b>Move a client</b> to another coach with a hand-over note, once the client agrees.</li>
+                  <li><b>Cover when someone is away,</b> and spot checks on a few replies a week.</li>
+                </ul>
+              </div>
+              <figure>
+                <div class="shot"><img src="/img/team.webp" width="1440" height="690" loading="lazy" alt="A team's page: coaches, clients in the team, how many clients the owner can see, and what needs the owner." /></div>
+                <figcaption><span class="tag">Example</span> A sample team's page.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="band green" id="coaches">
         <div class="wrap">
           <div class="intro rise">
@@ -1442,7 +1680,7 @@
                 <li><s>Chasing check-ins</s><span>Sent on your day and time, in each client's time zone, with one reminder</span></li>
                 <li><s>Reading five tabs per client</s><span>Their answers beside their week of food, training, sleep and weight</span></li>
                 <li><s>Writing the same reply again</s><span>A summary and a draft in your own style, ready to change</span></li>
-                <li><s>Building a programme from scratch</s><span>Days and body parts in, a full programme out, from over 200 exercises</span></li>
+                <li><s>Building a programme from scratch</s><span>Say what you want and edit the draft, from a library of 656 exercises</span></li>
                 <li><s>Remembering every nudge</s><span>Reminders, photo requests and follow-ups that run on rules you set</span></li>
               </ol>
             </div>
@@ -1462,15 +1700,15 @@
             <div class="copy">
               <h3>A check-in, ready to answer.</h3>
               <ul class="points">
-                <li><b>Their answers on the left,</b> with how each one moved since last week.</li>
-                <li><b>Their week in the middle:</b> weigh-ins, sessions, food logged day by day.</li>
-                <li><b>Your reply on the right,</b> with Ember AI's summary and draft one tap away, saved replies and a voice note.</li>
-                <li><b>Send, and the next one opens.</b> Clear the queue in one sitting.</li>
+                <li><b>Their answers down the side,</b> with last week's beside each one.</li>
+                <li><b>Their week at a glance:</b> sessions, calories, protein, steps and sleep, a square a day.</li>
+                <li><b>Quick changes</b> to calories, protein or steps, written into your reply for you.</li>
+                <li><b>A video, a voice note or words,</b> then send, and the next check-in opens.</li>
               </ul>
             </div>
             <figure>
               <div class="shot">
-                <picture><source srcset="/img/review-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/review.webp" width="1600" height="922" loading="lazy" alt="A weekly check-in in review: the client's answers on the left, their week of weight, steps, training and food in the middle, and the coach's reply on the right." /></picture>
+                <img src="/img/checkin.webp" width="1280" height="740" loading="lazy" alt="A sample client's page open on their check-in: the answers by area on the left with last week's beside each, and the week at a glance on the right, a square a day for sessions, calories, protein, steps and sleep." />
               </div>
               <figcaption><span class="tag">Example</span> A sample client's check-in, from the app.</figcaption>
             </figure>
@@ -1480,17 +1718,17 @@
             <div class="copy">
               <h3>The data you want, in a layout you can read.</h3>
               <ul class="points">
-                <li><b>What needs you first,</b> then nutrition, training, weight, wellness and check-ins, each a card that opens into depth.</li>
-                <li><b>Fourteen days of food in full:</b> macros, meals, timing, fibre, salt and micronutrients.</li>
-                <li><b>Sleep, steps, recovery and heart rate</b> from Apple Health and WHOOP, when the client shares them.</li>
-                <li><b>Built for a computer,</b> with a side bar, a clients table, search and filters. Your clients get the phone app.</li>
+                <li><b>Every client in one table,</b> with their programme, check-in, sessions, food and weight, and views for who is waiting on you.</li>
+                <li><b>Seven tabs a client:</b> check-in, calendar, roadmap, training, nutrition, progress and notes.</li>
+                <li><b>Sleep, steps, recovery and heart rate</b> from Apple Health, Health Connect and WHOOP, when the client shares them.</li>
+                <li><b>Built for a computer,</b> with a side bar and search. Your clients get the phone app.</li>
               </ul>
             </div>
             <figure>
               <div class="shot">
-                <picture><source srcset="/img/overview-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/overview.webp" width="1600" height="952" loading="lazy" alt="A client's overview: a note that their check-in is waiting, then cards for nutrition, training, weight, wellness and check-in, each with a small chart." /></picture>
+                <picture><source srcset="/img/clients-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/clients.webp" width="1600" height="1000" loading="lazy" alt="The clients table on a computer: each sample client with their programme, check-in, sessions this week, food logged, weight and status." /></picture>
               </div>
-              <figcaption><span class="tag">Example</span> A sample client's overview on a computer.</figcaption>
+              <figcaption><span class="tag">Example</span> The clients table, with sample clients.</figcaption>
             </figure>
           </div>
         </div>
@@ -1582,26 +1820,26 @@
 
           <div class="split rise">
             <div class="copy">
-              <h3>Habits, lessons and phases, on the right day.</h3>
+              <h3>Habits, lessons, workouts and phases, on the right day.</h3>
               <ul class="points">
                 <li><b>To do today,</b> with your habits at the top and a celebration at three, five, seven days in a row and on.</li>
                 <li><b>Packages:</b> build a phase like "Ignite" once from lessons, habits and forms, and start it for each client on their own date.</li>
                 <li><b>Your library:</b> guides, recipes, week menus, PDFs and videos, sent to one client, a tag, or everyone.</li>
-                <li><b>Messages like a phone's,</b> with seen, replies and reactions, and a button to reach you from every screen.</li>
+                <li><b>Messages like a phone's,</b> with photos, voice notes and your video replies, all in their Hub.</li>
               </ul>
             </div>
             <div class="phones">
               <figure>
                 <div class="shot">
-                  <picture><source srcset="/img/today-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/today.webp" width="780" height="1688" loading="lazy" alt="The Today screen on a phone: calories left for the day, protein, carbs and fat, and a to do list of habits." /></picture>
+                  <picture><source srcset="/img/me-overview-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/me-overview.webp" width="780" height="1560" loading="lazy" alt="Overview on a phone: the next thing to log, today's calorie and protein targets, nutrition so far and a to do list." /></picture>
                 </div>
-                <figcaption><span class="tag">Example</span> Today</figcaption>
+                <figcaption><span class="tag">Example</span> Overview</figcaption>
               </figure>
               <figure>
                 <div class="shot">
-                  <picture><source srcset="/img/train-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/train.webp" width="780" height="1688" loading="lazy" alt="The Train screen on a phone: pick a programme, quick workout, interval timer and today's tasks." /></picture>
+                  <img src="/img/workout.webp" width="780" height="1380" loading="lazy" alt="A workout on a phone: incline dumbbell press with its diagram, the sets, reps and rest the coach set, a cue, and a superset after it." />
                 </div>
-                <figcaption><span class="tag">Example</span> Train</figcaption>
+                <figcaption><span class="tag">Example</span> A workout</figcaption>
               </figure>
             </div>
           </div>
@@ -1670,7 +1908,7 @@
             </div>
             <div class="card">
               <h3>Your watch, in the same place</h3>
-              <p>Sleep, steps, recovery and workouts from Apple Health and WHOOP beside your food, and your Strava runs beside the day.</p>
+              <p>Sleep, steps, recovery and workouts from Apple Health, Health Connect and WHOOP beside your food, and your Strava runs beside the day.</p>
             </div>
             <div class="card">
               <h3>Honest figures</h3>
@@ -1877,6 +2115,28 @@
               </p>
             </details>
             <details>
+              <summary>Does Ember Train message my leads or post for me?</summary>
+              <p>
+                No. Ember Train keeps your pipeline, your page and your content plan, and gives you the words to copy. Buttons
+                open WhatsApp, Instagram or your email; you send. A booking or an enquiry gets a short confirmation in fixed
+                words, and nothing else goes to a lead unless you send it.
+              </p>
+            </details>
+            <details>
+              <summary>Can I see where my clients come from without a tracking pixel?</summary>
+              <p>
+                Yes. Each place you post gets its own link and QR code, and Ember Train counts visits, enquiries, calls and new
+                clients by link with no cookie, pixel or outside tool. A visit is a number, not a person.
+              </p>
+            </details>
+            <details>
+              <summary>I run a team. Does it work for us?</summary>
+              <p>
+                Yes. Invite coaches, setters and closers, each with their own role. Each coach keeps their own clients; you see
+                the figures for everyone, and a client's page only if that client agreed.
+              </p>
+            </details>
+            <details>
               <summary>Do I have to give you my Trainerize, Kahunas or 1Fit password?</summary>
               <p>
                 No, and we will never ask for it. You export what your current app lets you, and Ember Train reads the file on
@@ -1887,7 +2147,7 @@
               <summary>Can my coach see everything I log?</summary>
               <p>
                 No. When you link with a coach you choose which parts they see, such as food, weight or training, and you can
-                change that or end the link at any time. Photos are shared one at a time, only if you choose.
+                change that or stop sharing at any time. Photos are shared one at a time, only if you choose.
               </p>
             </details>
             <details>
@@ -1921,7 +2181,7 @@
 
       <section class="closer">
         <div class="wrap">
-          <h2>Spend your time coaching. Let Ember Train do the rest.</h2>
+          <h2>Spend your time coaching. Let Ember Train run the rest.</h2>
           <p>A small group of coaches starts first. Everyone else can start free today.</p>
           <div class="acts">
             <a class="btn" href="#join" data-kind="coach">Join the coach pilot</a>
@@ -2109,6 +2369,32 @@
           go.disabled = false;
         }
       });
+
+      (() => {
+        const tabs = [...document.querySelectorAll('.hub-tabs [role="tab"]')];
+        if (!tabs.length) return;
+        const pick = (t, focus) => {
+          for (const b of tabs) {
+            const on = b === t;
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.tabIndex = on ? 0 : -1;
+            document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+          }
+          if (focus) t.focus();
+          if (focus !== undefined) t.parentElement.scrollTo({ left: t.offsetLeft - 24, behavior: 'smooth' });
+        };
+        tabs.forEach((b, i) => {
+          b.addEventListener('click', () => pick(b, false));
+          b.addEventListener('keydown', (e) => {
+            const n = tabs.length;
+            const go = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[e.key];
+            if (go === undefined) return;
+            e.preventDefault();
+            pick(tabs[go % n], true);
+          });
+        });
+        pick(tabs.find((b) => b.getAttribute('aria-selected') === 'true') || tabs[0]);
+      })();
     </script>
   </body>
 </html>
