@@ -60,7 +60,7 @@ function slaTrackCard(l) {
     },
   };
   const word = { done: 'Done', now: 'Next', part: 'Part paid', todo: '' };
-  return `<section class="card stack" id="slTrack"><div class="between"><h2>After the yes</h2>${t.stuck ? '<span class="pill sla-stuck">Stuck</span>' : ''}</div>
+  return `<section class="card stack" id="slTrack" data-tour="sales.track"><div class="between"><h2>After the yes</h2>${t.stuck ? '<span class="pill sla-stuck">Stuck</span>' : ''}</div>
     <ol class="sla-track">${t.steps
       .map(
         s =>

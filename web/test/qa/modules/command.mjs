@@ -33,6 +33,11 @@ export default {
       readers: ['08vr-bizcmd.js'],
     },
     {
+      name: 'Numbers takes who stayed from Sales',
+      source: ['salesStay'],
+      readers: ['08vr-bizcmd.js'],
+    },
+    {
       name: 'Numbers takes cash and recurring income from Money',
       source: ['moneyFigures'],
       readers: ['08vr-bizcmd.js'],
@@ -162,5 +167,10 @@ export default {
       ['src:cmRevPush: false', 'src:export function revReminders'],
       { off: true },
     ),
+    f('Clients who stay', 'On Numbers: of the leads won, how many still coach three months on, by source', [
+      'src:function bkStayCard',
+      'src:salesStay',
+      'test:bkStay',
+    ]),
   ],
 };
