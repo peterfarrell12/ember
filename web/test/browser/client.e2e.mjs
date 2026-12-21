@@ -83,7 +83,7 @@ try {
     const menu = await text(pg, '.menu');
     assert.match(
       menu,
-      /Food and training \| Calories and protein \| Calculator and meal plan \| Programme \| Day to day \| Habits[\s\S]*Tags/i,
+      /Food and training \| Calories and protein \| Calculator and meal plan \| Programme \| Race day \| Day to day \| Habits[\s\S]*Tags/i,
     );
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
