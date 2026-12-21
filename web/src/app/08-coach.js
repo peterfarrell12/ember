@@ -127,7 +127,7 @@ const SEED_V = 3;
 const SAMPLES = [
   {
     name: 'Aoife Brennan',
-    goal: 'Hyrox doubles in March',
+    goal: 'Hybrid race doubles this spring',
     tpl: 't-hyrox',
     at: 9,
     st: {

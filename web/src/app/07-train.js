@@ -153,7 +153,7 @@ A.progAI = () => {
     `<select class="inp" id="${id}">${opts.map(o => `<option>${o}</option>`).join('')}</select>`;
   openSheet(
     `${sh('Build a programme')}<div class="sheet-b" id="aiBody">
-    <label class="f">Main goal${sel('aiGoal', ['Build muscle', 'Get stronger', 'Lose fat and keep muscle', 'Hyrox performance', 'Field sport performance', 'Padel or tennis performance', 'Running performance', 'General fitness'])}</label>
+    <label class="f">Main goal${sel('aiGoal', ['Build muscle', 'Get stronger', 'Lose fat and keep muscle', 'Hybrid race performance', 'Field sport performance', 'Padel or tennis performance', 'Running performance', 'General fitness'])}</label>
     <div class="grid2"><label class="f">Days a week${sel('aiDays', [3, 2, 4, 5, 6])}</label><label class="f">Session length${sel('aiLen', ['60 minutes', '30 minutes', '45 minutes', '75 minutes'])}</label></div>
     <label class="f">Kit${sel('aiKit', ['Full gym', 'Dumbbells and a bench', 'Bands and bodyweight', 'Bodyweight only'])}</label>
     <label class="f">Experience${sel('aiLvl', ['Trained for a year or more', 'New to lifting', 'Trained for several years'])}</label>
@@ -922,11 +922,14 @@ A.wkDelSet = ({ i }) => {
 A.wkDelEx = ({ i }) => {
   const gone = WK.items[+i],
     next = WK.items[+i + 1];
+  // the splits are counted station by station, so none can go once the first is in
+  if (guided() && gone && rcCounting(+i)) return toast('Splits are being recorded. Finish or reset them first.');
   // a station that carried its group's clock hands it to the next station
   if (guided() && gone && gone.t.head && next && next.t.min && !next.t.head) {
     next.t.head = 1;
     next.t.st = gone.t.st;
     for (const k of ['rd', 'left', 'ran', 'ft', 'cap']) if (gone[k] !== undefined) next[k] = gone[k];
+    if (gone.t.sp) next.t.sp = 1;
     if (gone.t.rounds) next.t.rounds = gone.t.rounds;
     if (WK.timer && WK.timer.clock > +i) WK.timer.clock--; // at +i the next station takes this place
   } else if (WK.timer && WK.timer.clock !== undefined) {
@@ -952,8 +955,12 @@ A.wkFinish = async () => {
       // a piece done for time: its time in seconds, or that the cap came first
       ...(guided() && cleanFt(it.ft) ? { ft: cleanFt(it.ft) } : {}),
       ...(guided() && it.cap && !cleanFt(it.ft) ? { cap: 1 } : {}),
+      // part of a piece with splits: metres are not reps, and a race effort says nothing about a best lift
+      ...(guided() && rcInSplits(it) ? { sp: 1 } : {}),
+      ...(guided() && it.t.rw ? { rw: 1 } : {}),
     }))
     .filter(it => it.sets.length);
+  const spl = guided() ? rcSplitsOut() : []; // the time of every run and station (07g-race.js)
   if (!done.length) return toast('Tick at least one set before you finish.');
   const own = !WK.client,
     cl = own ? null : CO.clients[WK.client],
@@ -967,6 +974,10 @@ A.wkFinish = async () => {
   const prs = [],
     mg = {};
   for (const it of done) {
+    if (it.sp || it.rw) {
+      nsets += it.sets.length;
+      continue;
+    }
     const L = LS2[it.ex] || (LS2[it.ex] = { h: [], pr: 0 });
     let best = 0,
       top = null;
@@ -1008,6 +1019,7 @@ A.wkFinish = async () => {
       ...(WK.pd >= 0 ? { pd: WK.pd } : {}),
       ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
       ...(!cl && WK.hurt ? { hurt: 1 } : {}),
+      ...(spl.length ? { spl } : {}),
       // asked on the finish card instead of in the player (08vw-like.js): not said until the person says it
       ...(!cl && kind === 'train' && finNew() ? { rn: 1 } : {}),
     };
@@ -1018,6 +1030,7 @@ A.wkFinish = async () => {
     ...(it.rd ? { rd: it.rd } : {}),
     ...(it.ft ? { ft: it.ft } : {}),
     ...(it.cap ? { cap: 1 } : {}),
+    ...(it.sp ? { sp: 1 } : {}),
   }));
   // what each finisher came to, for the finish card: "AMRAP 12 min", "5 rounds"
   const fins = guided()
@@ -1025,7 +1038,7 @@ A.wkFinish = async () => {
         .filter(it => it.t.head && it.sets.some(s => s.done))
         .map(it => [
           clockWords(clockKind(it.t.st) || 'amrap', it.t.min, it.t.rounds || 0),
-          finisherResult(it.t.st, it, it.t.rounds || 0),
+          it.t.sp ? rcResult(it) : finisherResult(it.t.st, it, it.t.rounds || 0),
         ])
         .filter(f => f[1])
     : [];
@@ -1049,6 +1062,7 @@ A.wkFinish = async () => {
       fins.map(f => [f[0], f[1], 1]),
       prs.map(p => [p, 'Record', 1]),
     ),
+    ...(spl.length ? { more: rcFinish(spl[0], cl ? cl.sess : TR.sess, id) } : {}),
     rewards: xp ? ['+' + xp + ' XP'].concat(prs.length ? ['+5 gems'] : []) : [],
     // a person's own training session, with an account, ends with a high five, how it felt and Share
     ...(!cl && kind === 'train' && finNew() ? { fin: { id }, icon: 'hand', tone: 'ember high5' } : {}),
@@ -1129,7 +1143,17 @@ function sessSheet(s) {
   openSheet(
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
     ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${TR.sess.some(x => x.id === s.id) && likedSess(s.id) ? `<p class="small lk-by">${ic('heart', 'fill')} Liked by ${esc(likedSess(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
-    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', ') + (guided() && resultShort(it) ? ' · ' + resultShort(it) : ''))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
+    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${guided() ? rcSplitsHtml(s, rcMates(s)) : ''}${
+      (s.items || []).length
+        ? `<div class="list">${s.items
+            .filter(it => !guided() || !it.sp || !s.spl)
+            .map(
+              it =>
+                `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', ') + (guided() && resultShort(it) ? ' · ' + resultShort(it) : ''))}</span></div>`,
+            )
+            .join('')}</div>`
+        : `<p class="small muted">Only the summary was kept for this one.</p>`
+    }
     ${TR.sess.some(x => x.id === s.id) ? `<div class="row" style="gap:18px;justify-content:center"><button class="link" data-act="shareSession">Share this session</button><button class="link" data-act="sessDel" id="sessDel" style="color:var(--bad)">Delete this session</button></div>` : ''}</div>
     ${(s.items || []).length && !WK ? `<div class="sheet-f"><button class="btn" data-act="sessAgain">${ic('play', 'fill')} Do this session again</button></div>` : ''}`,
     true,
@@ -1193,6 +1217,13 @@ A.sessAgain = () => {
     dy = p && p.days.find(d => d.n === s.n),
     rx = {};
   if (dy) dy.items.forEach(it => (rx[it.ex] = rx[it.ex] || it));
+  // a piece with splits is done again as it was: the programme's own day, or the same runs and stations
+  if (guided() && s.spl)
+    return startSession(s.n, dy ? dy.items : rcAgain(s), {
+      kind: 'train',
+      client: s.client || '',
+      ...(dy ? { progId: p.id, pd: p.days.indexOf(dy) } : {}),
+    });
   startSession(
     s.n,
     s.items.map(it => ({

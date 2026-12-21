@@ -78,7 +78,7 @@ function talkItem(it) {
     ...(note ? { note } : {}),
     ...(it.ss ? { ss: 1 } : {}),
     ...(st === null ? {} : { st }),
-    ...(clock ? { min: int(it.min, 1, 90, 10) } : {}),
+    ...(clock ? { min: int(it.min, 1, 180, 10) } : {}),
     ...(has("rir") ? { rir: talkRir(it.rir) } : {}),
     ...(has("tempo") ? { tempo: talkTempo(it.tempo) } : {}),
   };

@@ -447,10 +447,10 @@ export const TEMPLATES = [
   },
   {
     id: 't-hyrox',
-    n: 'Hyrox build, 4 days',
+    n: 'Hybrid race build, 4 days',
     about: 'Strength under fatigue, erg work and compromised running, built around the eight stations.',
     weeks: 8,
-    tag: 'Hyrox',
+    tag: 'Hybrid race',
     days: [
       DAY('Strength and sleds', 'Lower strength, then heavy sled work', [
         ['trapdl', 4, '5', 150],

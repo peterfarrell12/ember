@@ -1,0 +1,466 @@
+/* Training for a hybrid race (07g-race.js, 08vw-racedesk.js): splits in a session and read back, the race's card with
+   its countdown, the sheet that sets it and the table of stations and weights. Classes start rx-. */
+
+/* ---------- splits, while they are being taken ---------- */
+.rx-clock .ft-time.long {
+  font-size: clamp(52px, 18vw, 76px);
+}
+.rx-bar u {
+  background: var(--ember);
+  transition: width 0.25s;
+}
+.rx-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: 14px;
+  background: var(--ember-soft);
+}
+.rx-now > div {
+  min-width: 0;
+}
+.rx-now b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.rx-now small {
+  font-size: 13px;
+  color: var(--ink);
+  opacity: 0.75;
+}
+.rx-now > .tn {
+  font-size: 24px;
+  font-weight: 700;
+}
+.rx-go {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+/* the one button of a race: big enough to hit with a tired thumb */
+.rx-tap.btn {
+  min-height: 68px;
+  font-size: 19px;
+  white-space: normal;
+  line-height: 1.15;
+  touch-action: manipulation;
+}
+.rx-sm {
+  display: flex;
+  justify-content: center;
+  gap: var(--s2);
+}
+.rx-sm .btn {
+  width: auto;
+}
+.rx-need {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: var(--s3);
+}
+.rx-rows {
+  display: flex;
+  flex-direction: column;
+}
+.rx-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 52px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.rx-n {
+  flex: none;
+  width: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rx-w {
+  flex: 1;
+  min-width: 0;
+}
+.rx-w .wkn {
+  display: block;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+}
+.rx-w small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.rx-w small b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.rx-r.now {
+  margin: 0 calc(var(--s2) * -1);
+  padding-inline: var(--s2);
+  border-radius: 10px;
+  border-top-color: transparent;
+  background: var(--surface-2);
+}
+.rx-r.now .rx-n {
+  color: var(--ember-ink);
+}
+.rx-r.ok .rx-n {
+  color: var(--good-ink);
+}
+.rx-kg {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rx-kg .inp {
+  width: 58px;
+  min-height: 44px;
+  padding: 0 6px;
+  text-align: center;
+}
+.rx-kg i {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rx-t {
+  flex: none;
+  min-width: 46px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: right;
+}
+.rx-r.now .rx-t {
+  color: var(--ember-ink);
+}
+.rx-no {
+  align-self: center;
+  min-height: 44px;
+}
+.rx-chip {
+  white-space: normal;
+}
+
+/* ---------- splits, read back ---------- */
+.rx-spl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.rx-spl + .rx-spl {
+  margin-top: var(--s4);
+}
+.rx-spl h4 {
+  margin: 0;
+  font-size: 16px;
+}
+.rx-spl p {
+  margin: 0;
+}
+.rx-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--s3);
+}
+.rx-figs > div {
+  min-width: 0;
+}
+.rx-figs b {
+  display: block;
+  font-size: 20px;
+  line-height: 1.15;
+}
+.rx-figs span,
+.rx-figs small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.rx-says {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rx-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(24px, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.rx-tr .rx-w b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.rx-tr i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+.rx-tr i u {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 4px;
+  background: var(--ember);
+}
+/* a run and a station are told apart by their name first; the bar only repeats it */
+.rx-tr.run i u {
+  background: var(--primary);
+}
+.rx-tr .rx-t b {
+  display: block;
+}
+.rx-tr .rx-t small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rx-tr .rx-t small.up {
+  color: var(--good-ink);
+}
+.rx-fin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 100%;
+}
+.rx-fin .rx-says {
+  text-align: center;
+}
+
+/* ---------- the race's card ---------- */
+.rx-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.rx-card > p {
+  margin: 0;
+}
+.rx-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+.rx-big {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 92px;
+  padding: var(--s3);
+  border-radius: 14px;
+  background: var(--ember-soft);
+  text-align: center;
+}
+.rx-big b {
+  font-family: var(--display, inherit);
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.rx-big.word b {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.rx-big span {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rx-sub {
+  min-width: 0;
+}
+.rx-sub b,
+.rx-sub span {
+  display: block;
+  line-height: 1.4;
+}
+.rx-sub span {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.rx-tr-l {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rx-tr-l > button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 13px;
+}
+.rx-tr-l i {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+.rx-tr-l u,
+.rx-tr-l s {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+  text-decoration: none;
+}
+.rx-tr-l s {
+  background: var(--ember);
+}
+.rx-tr-l p {
+  margin: 0;
+}
+.rx-k {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin: 0 3px 0 6px;
+  border-radius: 2px;
+  background: var(--ember);
+}
+.rx-k.run {
+  margin-left: 0;
+  background: var(--primary);
+}
+.rx-co {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.rx-co .btn {
+  flex: none;
+  width: auto;
+}
+.rx-bt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.rx-bt .btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+/* ---------- setting a race, and its stations ---------- */
+.rx-fm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.rx-f {
+  padding: var(--s3) var(--s4);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.rx-f b,
+.rx-f small {
+  display: block;
+}
+.rx-f small {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.rx-f[aria-pressed='true'] {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.rx-f[aria-pressed='true'] small {
+  color: var(--ink);
+}
+.rx-wt > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+}
+.rx-wt > div:first-child {
+  border-top: 0;
+}
+.rx-wt .muted {
+  width: 16px;
+  font-size: 13px;
+}
+.rx-wt .grow {
+  min-width: 0;
+}
+.rx-wt b {
+  font-weight: 600;
+}
+.rx-wt small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.rx-wq {
+  flex: none;
+  text-align: right;
+}
+.rx-wq b {
+  display: block;
+}
+/* race weight and splits, marked on a coach's row */
+.rx-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rx-bar u {
+    transition: none;
+  }
+}
+.rx-spw {
+  cursor: pointer;
+}
+.rx-spw input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ember);
+}

@@ -3,6 +3,7 @@
 // (supabase/migrations/…_coaching.sql); this file is the calls, and the one piece of logic that must not be
 // wrong: cutting what a client's app sends down to what the client has chosen to share.
 
+import { cleanRace } from './race.js';
 import { cyLevel, cycleForCoach } from './cycle.js';
 
 export const SHARE_AREAS = /** @type {const} */ (['food', 'training', 'weight', 'recovery']);
@@ -119,6 +120,11 @@ export function sessSets(sx) {
       })),
     }));
 }
+/* the race a person is training for goes with Training (race.js) */
+const raceOf = p => {
+  const race = cleanRace(p.race);
+  return race ? { race } : {};
+};
 /**
  * What a client's app sends to their coach, cut down to what the client shares. Everything a coach can ever
  * see about a client passes through here, on the client's own device, before it leaves.
@@ -173,7 +179,7 @@ export function sharedCopy(full, share) {
             meas: (p.meas || []).slice(-40),
           }
         : {}),
-      ...(on.training ? pick(p, ['prog', 'tasks', 'plan']) : {}),
+      ...(on.training ? { ...pick(p, ['prog', 'tasks', 'plan']), ...raceOf(p) } : {}),
     };
     const days = {};
     for (const [date, d] of Object.entries(full.days || {})

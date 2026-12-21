@@ -221,6 +221,7 @@ A.chSetUp = (_, el) => {
       it('nfOpen', 'fork', 'Targets and meal plan', { c: c.id }),
       it('coTargets', 'target', 'Nutrition targets'),
       it('pgmOpen', 'dumbbell', 'Programme'),
+      raceCan(c) && it('raceEd', 'flag', 'Race day', { who: 'c' }),
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
       linked && it('pkgStartFor', 'flag', 'Phase', { c: c.id }),
@@ -542,6 +543,7 @@ function chPlan(c, D) {
       st.progN || D.rec.progOn > today() ? '' : 'Choose',
     ),
   );
+  if (guided()) out.push(...racePlanRow(c, row)); // the race they are training for (08vw-racedesk.js)
   if (st.rehabN) out.push(row('Rehab', `<b>${esc(st.rehabN)}</b>`, 'data-act="ccTab" data-t="train"'));
   if (linked || sample)
     out.push(
