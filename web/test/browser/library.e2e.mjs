@@ -143,7 +143,7 @@ try {
     const rail = (await pg.innerText('#lbRail')).replace(/\s+/g, ' ');
     assert.match(
       rail,
-      /Everything.*Training.*Programmes.*Workouts.*Exercises.*Rehab plans.*Nutrition.*Recipes.*Meal plans.*Recipe books.*Learning.*Packages.*Guides and files.*Also yours.*Habits/i,
+      /Everything.*Training.*Programmes.*Workouts.*Exercises.*Rehab plans.*Nutrition.*Recipes.*Meal plans.*Recipe books.*Learning.*Phases.*Guides and files.*Also yours.*Habits/i,
     );
     assert.doesNotMatch(rail, /Vault/);
     await shot(pg, '1440-everything');
@@ -217,7 +217,7 @@ try {
       ['recipe', 'Recipes', /Protein overnight oats/],
       ['menu', 'Meal plans', /1,800 kcal cut[\s\S]*Nobody yet/],
       ['book', 'Recipe books', /High-protein breakfasts[\s\S]*Nobody yet/],
-      ['pkgs', 'Packages', /Ignite phase/],
+      ['pkgs', 'Phases', /Ignite phase/],
       ['vault', 'Guides and files', /How to weigh yourself[\s\S]*Everyone/],
       ['ex', 'Exercises', /Back squat/],
     ]) {
@@ -273,7 +273,7 @@ try {
         await ph.waitForSelector('#lbShelves');
         assert.match(
           (await ph.innerText('#lbShelves')).replace(/\s+/g, ' '),
-          /Training.*Programmes.*Nutrition.*Recipes.*Learning.*Packages.*Guides and files/i,
+          /Training.*Programmes.*Nutrition.*Recipes.*Learning.*Phases.*Guides and files/i,
         );
         await ph.fill('#lbQ', 'ignite');
         assert.match(await ph.innerText('#lbFound'), /Ignite phase/);

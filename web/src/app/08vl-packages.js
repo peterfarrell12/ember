@@ -175,10 +175,10 @@ function pkgPeople(id) {
 /* ---------- the coach: the Packages page, a gallery ---------- */
 function pkgPage() {
   if (!libOn())
-    return `${libHead('Packages', '', '')}<p class="empty">Packages work between real accounts: sign in, and invite a client.</p>`;
+    return `${libHead('Phases', '', '')}<p class="empty">Phases work between real accounts: sign in, and invite a client.</p>`;
   if (LIB.items === null) {
     libLoad();
-    return `${libHead('Packages', '', '')}<div class="busy"><div class="spinner"></div>Opening your packages</div>`;
+    return `${libHead('Phases', '', '')}<div class="busy"><div class="spinner"></div>Opening your phases</div>`;
   }
   if (PKG.view && pkgList().some(x => x.id === PKG.view)) return pkgViewPage(PKG.view);
   PKG.view = '';
@@ -192,16 +192,16 @@ function pkgPage() {
   };
   const courses = [...new Set((LIB.items || []).filter(it => COURSE_RE.test(it.folder || '')).map(it => it.folder))];
   return `${libHead(
-    'Packages',
+    'Phases',
     list.length
       ? pkgPlural(list.length, 'package') + '. A phase of coaching, built once and started for anyone'
       : 'A phase of coaching, built once and started for anyone',
-    `<button class="btn sm ghost" data-act="pkgExamples">${ic('copy')} From an example</button><button class="btn sm ember" data-act="pkgNew">${ic('plus')} New package</button>`,
+    `<button class="btn sm ghost" data-act="pkgExamples">${ic('copy')} From an example</button><button class="btn sm ember" data-act="pkgNew">${ic('plus')} New phase</button>`,
   )}
     <div id="pkgList">${
       list.length
         ? `<div class="pk-gal">${list.map(card).join('')}</div>`
-        : `<section class="card stack pk-empty">${pkgCoverHtml({ cover: 'forest' }, 'Ignite phase', { cls: 'sm' })}<h2>Build a phase once, give it to anyone</h2><p class="small muted">Lay out lessons, workouts, habits, check-ins and messages week by week. Start it for a client from a date of your choosing and each step lands on their Today and in their calendar on its day. You see who is keeping up, and where people drop off.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pkgNew" style="width:auto">${ic('plus')} New package</button><button class="btn sm ghost" data-act="pkgExamples" style="width:auto">From an example</button></div></section>`
+        : `<section class="card stack pk-empty">${pkgCoverHtml({ cover: 'forest' }, 'Ignite phase', { cls: 'sm' })}<h2>Build a phase once, give it to anyone</h2><p class="small muted">Lay out lessons, workouts, habits, check-ins and messages week by week. Start it for a client from a date of your choosing and each step lands on their Today and in their calendar on its day. You see who is keeping up, and where people drop off.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pkgNew" style="width:auto">${ic('plus')} New phase</button><button class="btn sm ghost" data-act="pkgExamples" style="width:auto">From an example</button></div></section>`
     }</div>
     ${
       courses.length
@@ -368,7 +368,7 @@ function pkgEditor(it) {
   if (asOn() && !asDraftInto('pkg', PKG.ed)) asStart('pkg');
   formsLoad().catch(() => {});
   const box = openSheet(
-    `${sh(it.id ? 'Change the package' : 'New package')}<div class="sheet-b" id="pkB"></div>
+    `${sh(it.id ? 'Change the phase' : 'New phase')}<div class="sheet-b" id="pkB"></div>
     <div class="sheet-f row" style="gap:8px">${
       asFor('pkg')
         ? `${asStatusHtml('pkg')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
@@ -981,7 +981,7 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
     const list = pkgList();
     if (!list.length)
       return toast('Make a package first, under Library, Packages.', '', {
-        label: 'Packages',
+        label: 'Phases',
         act: 'tab',
         data: { tab: 'pkgs' },
       });
@@ -1306,7 +1306,7 @@ function cvPackages(c) {
     sample = c.kind === 'sample';
   if (!runs.length && sample) return '';
   pkgPhotosSoon();
-  return `<section class="card stack" id="cvPkgs"><div class="between"><h2>Packages</h2>${sample ? '<span class="pill">Sample</span>' : `<button class="link" data-act="pkgStartFor" data-c="${c.id}">Start one</button>`}</div>${
+  return `<section class="card stack" id="cvPkgs"><div class="between"><h2>Phases</h2>${sample ? '<span class="pill">Sample</span>' : `<button class="link" data-act="pkgStartFor" data-c="${c.id}">Start one</button>`}</div>${
     runs.length
       ? runs
           .map(r => {

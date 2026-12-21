@@ -978,7 +978,7 @@ const CK_GO = [
   ['learn', 'Learning: packages and the vault', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
-  ['pkgs', 'Packages', 'cal'],
+  ['pkgs', 'Phases', 'cal'],
   ['community', 'Community overview: who is waiting on you in your groups', 'grid'],
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],

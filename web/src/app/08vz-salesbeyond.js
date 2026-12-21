@@ -88,7 +88,7 @@ function slbStayCard() {
             .join('')}</div>`
         : `<p class="small muted" id="slStayNone">Nobody became a client from Sales in this period.</p>`
     }
-    <p class="tiny muted">Counted from the date each person accepted. Someone moved to another coach in your team still counts as staying. A rate is said once five people have reached three months.</p></section>`;
+    <p class="tiny muted">Counted from the date each person accepted.${slTeam() ? ' Someone moved to another coach in your team still counts as staying.' : ''} A rate is said once five people have reached three months.</p></section>`;
 }
 A.slbStayBy = ({ by }) => {
   SLB.stayBy = ['src', 'setter', 'closer'].includes(by) ? by : 'src';

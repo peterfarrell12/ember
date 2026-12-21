@@ -223,7 +223,7 @@ A.chSetUp = (_, el) => {
       it('pgmOpen', 'dumbbell', 'Programme'),
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
-      linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
+      linked && it('pkgStartFor', 'flag', 'Phase', { c: c.id }),
       trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
       (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
@@ -608,7 +608,7 @@ function chPlan(c, D) {
   if (runs.length)
     out.push(
       row(
-        runs.length === 1 ? 'Package' : 'Packages',
+        runs.length === 1 ? 'Phase' : 'Phases',
         `<b>${esc(runs[0].title || 'A package')}</b>${runs.length > 1 ? ' and ' + (runs.length - 1) + ' more' : ''}${runs[0].paused ? ' · paused' : ''}`,
         cvTabs(c).some(t => t[0] === 'files') ? 'data-act="ccTab" data-t="files"' : 'data-act="fnNone"',
       ),

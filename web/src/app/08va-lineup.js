@@ -28,7 +28,7 @@ function lineupOf(c) {
     tk,
   );
 }
-const LINEUP_WORDS = { prog: 'Programme', plan: 'Meal plan', pkg: 'Package' };
+const LINEUP_WORDS = { prog: 'Programme', plan: 'Meal plan', pkg: 'Phase' };
 const lineupWords = g => LINEUP_WORDS[g.k] + ' ends ' + (g.ends ? inDate(g.ends) : 'this week') + ', nothing after it';
 ATTN_MORE.push(c =>
   lineupOf(c).map(g => ({ k: 'lined', words: lineupWords(g), n: 1, level: /** @type {'watch'} */ ('watch') })),

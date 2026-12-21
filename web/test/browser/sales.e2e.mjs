@@ -77,10 +77,11 @@ await step('the pipeline has a column a stage with its people and what they are 
   await act(desk, 'slView', { v: 'board' });
   await desk.waitForSelector('#slBoard');
   const t = await desk.innerText('#slBoard');
-  for (const w of ['New', 'Talking', 'Call booked', 'Showed', 'Won', 'Lost', 'Not now']) assert.match(t, new RegExp(w));
+  for (const w of ['New', 'Talking', 'Call booked', 'Showed', 'Paying', 'Invited', 'Coaching', 'Lost', 'Not now'])
+    assert.match(t, new RegExp(w));
   assert.match(t, /In conversation · €3,300 expected/);
-  // Lost and Not now are folded to a strip each, so the stages in play have the width; each opens and folds again
-  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 2);
+  // Coaching, an empty Invited, Lost and Not now are folded to a strip each, so the stages in play have the width; each opens and folds again
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 4);
   assert.equal(
     await desk.evaluate(
       () => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1,
@@ -100,7 +101,7 @@ await step('the pipeline has a column a stage with its people and what they are 
   assert.equal(await desk.locator('#slBoard .sl-c').count(), 10);
   assert.ok(shown < 10);
   await desk.click('#slBoard .sl-col-f[data-k="lost"]');
-  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 1);
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 3);
   await desk.click('#slBoard .sl-col-f[data-k="later"]');
   await shot(desk, 'sales-board-1440');
 });

@@ -229,7 +229,7 @@ const libSub = it =>
   it.kind === 'video'
     ? ['Video', vidMins((it.body || {}).secs)].filter(Boolean).join(' · ')
     : it.kind === 'package'
-      ? 'Package'
+      ? 'Phase'
       : it.kind === 'file' || isFood(it)
         ? ktSub(it)
         : it.kind === 'guide'
