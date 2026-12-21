@@ -2844,3 +2844,12 @@ button.sl-jr-s:focus-visible {
   align-self: flex-end;
   background: var(--ember-soft, rgba(228, 87, 46, 0.14));
 }
+/* the offer page's two ticks: a whole row to tap on a phone */
+.slx-pg label.row {
+  min-height: 44px;
+  align-items: center;
+}
+.slx-pg label.row > input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}

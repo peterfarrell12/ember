@@ -114,7 +114,7 @@ await step("a setter's morning: their own list and reply time, no money, no form
   await ph.waitForSelector('#slMorning');
   const t = await ph.innerText('#slMorning');
   assert.match(t, /Good (morning|afternoon|evening)/);
-  assert.match(t, /(need|needs) you this morning|Nobody of yours is waiting on you/);
+  assert.match(t, /(need|needs) you today|Nobody of yours is waiting on you/);
   assert.doesNotMatch(t, /€|£|\$/);
   assert.equal(await ph.locator('#slWin [data-key^="f:"]').count(), 0, 'former clients are the owner’s');
   const wide = await ph.evaluate(

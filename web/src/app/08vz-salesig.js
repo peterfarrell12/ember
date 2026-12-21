@@ -177,6 +177,10 @@ A.slgThread = async ({ id }) => {
     const t = (SLG.list || []).find(x => x.id === id);
     if (t) t.unread = 0;
     if (SLG.st) SLG.st.unread = (SLG.list || []).reduce((n, x) => n + (x.unread || 0), 0);
+    // Today's card under the sheet follows at once
+    const card = $('#slIg');
+    if (card && SLG.st && !SLG.st.unread) card.remove();
+    else if (card) card.querySelector('h2').textContent = SLG.st.unread + ' new on Instagram';
     SLG.draft = '';
   } catch (e) {
     toast(slgWhy(e), 'warn');
@@ -208,7 +212,7 @@ function slgThreadDraw(box) {
           ? `<a class="btn ghost" href="https://ig.me/m/${encodeURIComponent(t.username)}" target="_blank" rel="noopener noreferrer">Open in Instagram</a>`
           : ''
     }
-    <p class="tiny muted">Sent from your Instagram account when you press Send. Ember sends nothing by itself.</p>`;
+    ${open ? '<p class="tiny muted">Sent from your Instagram account when you press Send. Ember sends nothing by itself.</p>' : ''}`;
   const m = $('#slgMsgs');
   if (m) m.scrollTop = m.scrollHeight;
 }

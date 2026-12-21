@@ -191,7 +191,7 @@ export function winWords(kind, first, coach) {
 export function morningLines(work, mine) {
   const out = [];
   const n = (work && work.list && work.list.length) || 0;
-  out.push(n ? `${n} of yours ${n === 1 ? 'needs' : 'need'} you this morning.` : 'Nobody of yours is waiting on you.');
+  out.push(n ? `${n} of yours ${n === 1 ? 'needs' : 'need'} you today.` : 'Nobody of yours is waiting on you.');
   if (mine && mine.replied && mine.replyMed != null)
     out.push(
       `This week you answered someone new in ${mine.replyMed < 60 ? mine.replyMed + ' minutes' : Math.round(mine.replyMed / 60) + ' working hours'} (the middle of ${mine.replied}).`,

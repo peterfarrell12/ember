@@ -131,7 +131,7 @@ test("a setter's morning never says money", () => {
   assert.deepEqual(morningLines({ list: [] }, null), ['Nobody of yours is waiting on you.']);
   const t = morningLines({ list: [1, 2, 3] }, { replyMed: 42, replied: 6 });
   assert.deepEqual(t, [
-    '3 of yours need you this morning.',
+    '3 of yours need you today.',
     'This week you answered someone new in 42 minutes (the middle of 6).',
   ]);
   assert.equal(
