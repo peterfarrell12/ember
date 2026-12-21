@@ -152,6 +152,9 @@ jobs:
       - name: Sales ways in (Stripe payments into the pipeline)
         working-directory: supabase
         run: npm run test:salesways
+      - name: Sales beyond (sources by clients who stay)
+        working-directory: supabase
+        run: npm run test:salesbeyond
       - name: Marketing (one sources report from visit to client, a booking that keeps its link, one enquiry email, the admin's switch-on list)
         working-directory: supabase
         run: npm run test:marketing

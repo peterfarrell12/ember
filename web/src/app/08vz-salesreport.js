@@ -174,7 +174,8 @@ function slReport() {
         : ''
     }
     ${slrWhy(d, r)}
-    ${slrParts(d, r, cash)}`;
+    ${slrParts(d, r, cash)}
+    ${slbStayCard()}`;
 }
 /* What stood in the way: the objections ticked on calls and the reasons given for a lost lead, counted, most
    common first. The words to write from are counts and the fixed words only, and go nowhere but the

@@ -67,6 +67,8 @@ function slStandApi() {
         live: !!w.live,
         slug: w.slug || '',
         adminState: w.adminState,
+        stay: w.stay,
+        former: w.former,
       }),
       { me: 'me', seatOnly: !!w.seatOnly, admin: !!w.admin },
     );
@@ -252,7 +254,8 @@ function slPage() {
               ? slBoard()
               : view === 'list'
                 ? slToolsRow() + slList()
-                : slFigRow() +
+                : slbMorning(g) +
+                  slFigRow() +
                   slWorkCard(g) +
                   slnShowCard() +
                   slnDayCard() +
@@ -260,6 +263,7 @@ function slPage() {
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +
+                  slbWinCard() +
                   ((slcBookedCard() || slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length)
                     ? ''
                     : slToday(g))

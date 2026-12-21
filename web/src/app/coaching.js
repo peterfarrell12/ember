@@ -1470,6 +1470,9 @@ export function coachingApi(client, userId) {
     bizTargets: (ws = null) => rpc('biz_targets_get', { p_ws: ws }),
     bizTargetsPut: (set, tg) => rpc('biz_targets_put', { p_set: set, p_tg: tg }),
     salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
+    /** Of the people who became clients in a period, how many were still coaching at three months, by source,
+     * setter or closer (sales_stay, round 4). */
+    salesStay: (ws, from, to, by = 'src') => rpc('sales_stay', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };
 }
 
