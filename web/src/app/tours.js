@@ -630,7 +630,7 @@ export const TOURS = {
     },
     {
       id: 'co-money',
-      v: 1,
+      v: 2,
       t: 'Money',
       s: 'What each client pays, what came in, and who renews soon.',
       mins: 2,
@@ -638,16 +638,16 @@ export const TOURS = {
       area: 'money',
       steps: [
         {
-          at: 'money.typed',
+          at: 'money.live',
           go: 'co.money',
-          t: 'Payments you logged',
-          s: 'Fees, packs and sales you typed in, by the month. Ember holds no money: these are your own figures, marked Typed in.',
+          t: 'What is switched on',
+          s: 'Each way money reaches you, in a word. Payments you log count from day one; card payments say Live only once Stripe says your account can take them.',
         },
         {
-          at: 'biz.money',
+          at: 'money.figs',
           go: 'co.money',
-          t: 'Payments from clients',
-          s: 'Once you connect a payment account of your own, clients can pay you directly and it shows here. Nothing is sold inside the phone apps.',
+          t: 'Where it stands',
+          s: 'What came in this month, what is owed and who renews, counted from what you logged. This month ticks off what is due with one press each.',
         },
         {
           at: 'client.term',

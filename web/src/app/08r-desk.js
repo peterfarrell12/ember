@@ -311,6 +311,8 @@ function coQueue(opts = {}) {
   if (typeof hoQueueRows === 'function') for (const q of hoQueueRows()) add(q);
   // Team: a coach full or away, a move or hand-over waiting, this week's spot checks (08vw-teamrun.js)
   if (typeof tmQueueRows === 'function') for (const q of tmQueueRows()) add(q);
+  // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js); no amount
+  for (const q of mnQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,

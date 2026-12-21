@@ -56,6 +56,7 @@ function ahMoneyFacts() {
     connect: !!(s && s.set_up && s.connect !== false),
     cards: !!(PAY.acct && PAY.acct.ready),
     offers: (PAY.offers || []).length,
+    how: !!payHowClean(CO.payHow),
   };
 }
 function ahAiFacts() {

@@ -38,6 +38,7 @@ const KIND_OF = {
   sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
   tm: 'look', // Team: a coach full or away, a move or hand-over waiting, spot checks
   rev: 'biz', // the coach's own weekly review, from the review day until it is done
+  money: 'biz', // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js)
 };
 /* which area of Ember a queue item comes from, named on its row in Needs you */
 const AREA_OF = { pay: 'Money', app: 'Sales', lead: 'Sales', sl: 'Sales', rev: 'Your week' };

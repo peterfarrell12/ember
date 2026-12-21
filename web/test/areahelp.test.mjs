@@ -213,12 +213,13 @@ test('round 3: Money, Ember AI and Team have Set up; Community is left to its ow
 test('Money ticks from terms and payments typed in; card payments are a row only where they can be switched on', () => {
   assert.deepEqual(
     moneySetup({}).map(r => r.k),
-    ['terms', 'pays'],
+    ['terms', 'pays', 'how'],
   );
   const by = f => Object.fromEntries(moneySetup(f).map(r => [r.k, r.done]));
-  assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1 }), {
+  assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1, how: true }), {
     terms: true,
     pays: true,
+    how: true,
     cards: true,
     offers: true,
   });
