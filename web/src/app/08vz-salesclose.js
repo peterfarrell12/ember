@@ -146,6 +146,7 @@ function slxCallDraw() {
   box.innerHTML = `<div class="slx-cols">
     <div class="stack slx-left">
       <p class="small muted slx-when">${esc(callWhen(c.at, slcMyTz()))} · ${slcMins(c.mins)}${c.where ? ' · ' + esc(c.where) : ''}${l ? ` · <button class="link" data-act="slxLead" data-id="${esc(c.lead)}">Their page</button>` : ''}</p>
+      ${c.link ? '' : callSalesBtn(c)}
       <section class="stack"><h4 class="slx-h">What you know</h4>${slxKnown(c, l)}</section>
       <section class="stack"><div class="between"><h4 class="slx-h">Notes</h4><span class="tiny muted" id="slxSaved" aria-live="polite"></span></div>
         <textarea class="inp slx-notes" id="slxNotes" aria-label="Notes from the call" data-on="slxNotes" maxlength="6000" rows="7" placeholder="What they want, what has stopped them, what you agreed." ${c.cancelledAt ? 'disabled' : ''}>${esc(c.notes)}</textarea>

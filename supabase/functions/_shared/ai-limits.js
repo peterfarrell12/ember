@@ -131,6 +131,7 @@ export const KIND_OF = {
   lead_replies: 'sales',
   lead_summary: 'sales',
   call_notes: 'sales',
+  call_recap: 'read',
   programme_talk: 'builder',
   build_program: 'builder',
   plan_draft: 'builder',
