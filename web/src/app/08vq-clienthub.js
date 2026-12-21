@@ -226,6 +226,7 @@ A.chSetUp = (_, el) => {
       linked && it('pkgStartFor', 'flag', 'Phase', { c: c.id }),
       trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
       (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
+      raceCan(c) && it('raceEd', 'flag', 'Race day', { who: 'c' }),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),
       tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
@@ -542,6 +543,7 @@ function chPlan(c, D) {
       st.progN || D.rec.progOn > today() ? '' : 'Choose',
     ),
   );
+  if (guided()) out.push(...racePlanRow(c, row)); // the race they are training for (08vw-racedesk.js)
   if (st.rehabN) out.push(row('Rehab', `<b>${esc(st.rehabN)}</b>`, 'data-act="ccTab" data-t="train"'));
   if (linked || sample)
     out.push(

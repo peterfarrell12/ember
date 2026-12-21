@@ -652,6 +652,7 @@ const CO_PARTS = [
   'like',
   // a break the coach set: its first and last day only, never the reason (08va-break.js)
   'brk',
+  'race', // the race they are training for: a day, a division and a goal time (07g-race.js)
   'term', // Money B1: their term, dates only (and the fee where the coach shows it), 08vy-moneyb.js
 ];
 function cgApplyMore(a, seen) {

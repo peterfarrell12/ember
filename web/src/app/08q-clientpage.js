@@ -126,6 +126,7 @@ const CV_PART = {
   self: 'Set the self check-in',
   ev: 'Offered a call or event',
   days: 'Suggested training days',
+  race: 'Set their race',
   upd: 'Asked for an update',
 };
 function cvLog(id, s) {

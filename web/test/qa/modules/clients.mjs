@@ -192,5 +192,27 @@ export default {
       'src:cc-ph',
       'test:on a phone the header is short',
     ]),
+    // ---- training for a hybrid race ----
+    f('Race day', 'A client’s race with its division, countdown and goal, set by them or their coach', [
+      'src:function raceDeskCard',
+      'src:function raceToClient',
+      'src:function raceCard',
+      'test:the coach changes the race',
+    ]),
+    f('Race splits', 'A time for every run and station, read back by the person and, with Training shared, the coach', [
+      'src:A.wkLeg',
+      'src:export function cleanSpl',
+      'test:one tap at the end of each run and station times it',
+    ]),
+    f('Race weights', 'A row marked race weight takes the weight of whoever trains it', [
+      'src:function rcWeigh',
+      'src:A.pbRace',
+      'test:the weights are the rulebooks',
+    ]),
+    f('Race programme', 'A programme in blocks whose last week ends on race day, started or assigned', [
+      'src:export function racePlanMake',
+      'src:export function progStart',
+      'test:the last week ends on race day',
+    ]),
   ],
 };

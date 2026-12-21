@@ -32,7 +32,7 @@ const full = () => ({
     sess7: 3,
     plan7: 4,
     lastSess: '2026-11-24',
-    progN: 'Hyrox build',
+    progN: 'Hybrid race build',
     progWk: 2,
     progWeeks: 8,
     prs14: 1,
@@ -108,7 +108,7 @@ const full = () => ({
     rlog: { '2026-11-22': { pain: 3 } },
     ready: { '2026-11-25': { score: 71 } },
   },
-  progs: { p1: { n: 'Hyrox build' } },
+  progs: { p1: { n: 'Hybrid race build' } },
 });
 const all = Object.fromEntries(SHARE_AREAS.map(a => [a, true]));
 
@@ -132,7 +132,7 @@ test('each area on its own sends that area and nothing from the others', () => {
   const only = area => JSON.stringify(sharedCopy(full(), { [area]: true }));
   const marks = {
     food: ['Porridge', '"kcalAvg":2100', '"k":2050'],
-    training: ['Legs', '"sess7":3', 'Hyrox build', '"pain":3'],
+    training: ['Legs', '"sess7":3', 'Hybrid race build', '"pain":3'],
     weight: ['"kg":64.2', 'Reach 62', '"goalKg":62', '"age":31'],
     recovery: ['"ready":71', '"rd":71', 'Low recovery'],
   };

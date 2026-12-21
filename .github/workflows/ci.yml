@@ -58,6 +58,7 @@ jobs:
           npm run test:targets
           npm run test:fitness
           npm run test:workout
+          npm run test:race
           npm run test:askai
           npm run test:call
       - name: Keep the test output when a test fails

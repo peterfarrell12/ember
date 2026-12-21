@@ -101,7 +101,7 @@ export function consentOf(c) {
 export const TRAIN_FOR = /** @type {const} */ ([
   ['strength', 'Gym strength'],
   ['home', 'Training at home'],
-  ['hyrox', 'Hyrox'],
+  ['hyrox', 'Hybrid race'],
   ['field', 'Field sport'],
   ['racket', 'Padel or tennis'],
   ['start', 'Just starting'],

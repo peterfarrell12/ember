@@ -373,7 +373,7 @@ async function cgPublish() {
         st: myStatus(),
         ev: myEvents(),
         msgs: (P.thread || []).filter(m => m.f === 'u'),
-        profile: P,
+        profile: { ...P, race: myRace() },
         days: await cgRecentDays(),
         train: { ...TR, sx: await cgSessSets() },
         progs: S.progs,
@@ -632,7 +632,7 @@ function cgAnswer(k, yes) {
   const same = k === 'prog' && progSame(o);
   if (yes && k === 'prog') {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
-    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: today() };
+    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: progStart(S.progs.coach, today()) };
   }
   if (yes && k === 'rehab') {
     TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
@@ -957,7 +957,7 @@ A.cgSees = async () => {
       goal: P.goalKg ? 'Reach ' + P.goalKg + ' kg' : '',
       st: myStatus(),
       ev: myEvents(),
-      profile: P,
+      profile: { ...P, race: myRace() },
       days: await cgRecentDays(),
       train: { ...TR, sx: await cgSessSets() },
       progs: S.progs,
@@ -988,6 +988,7 @@ A.cgSees = async () => {
       line('Sessions, last 7 days', st.sess7 + (st.plan7 ? ' of ' + st.plan7 : '')),
       line('Programme', esc(st.progN || 'None')),
       line('Recent sessions', copy.view.train.sess.length + ' with sets and weights'),
+      ...(copy.view.profile.race ? [line('Race day', esc(niceDate(copy.view.profile.race.d)))] : []),
     );
   if (on.weight)
     rows.push(

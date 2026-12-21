@@ -120,6 +120,7 @@ function calDay(c, D, k, ctx) {
     out.push(...cvPkgDay(c, k)); // the steps of a package on the day
     out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
   }
+  out.push(...raceCalDay(c, k)); // race day (08vw-racedesk.js)
   const ph = ctx.phases.find(p => p.to === k);
   if (ph) out.push({ kind: 'ev', icon: 'flag', label: ph.n + ' ends', sub: 'A phase of their roadmap' });
   return out;

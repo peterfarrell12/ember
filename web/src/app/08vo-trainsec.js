@@ -41,7 +41,9 @@ function trSampleItems(c, D, s, prog) {
 /* the sessions, newest first, each with its sets where they were shared */
 function trSessions(c, D, prog) {
   if (c.kind === 'sample')
-    return D.sess.map((s, k) => (k < 12 && s.kind !== 'rehab' ? { ...s, items: trSampleItems(c, D, s, prog) } : s));
+    return D.sess.map((s, k) =>
+      k < 12 && s.kind !== 'rehab' ? raceSampleSess({ ...s, items: trSampleItems(c, D, s, prog) }) : s,
+    );
   if (!D.live) return D.sess;
   const sx = (c.view && c.view.train && c.view.train.sx) || [],
     by = new Map(sx.filter(x => x && x.id).map(x => [x.id, x]));
@@ -106,7 +108,7 @@ function cvTrainSec(c, D) {
   ].join(
     '',
   )}</div>${sample ? `<p class="tiny muted" style="margin-top:12px">${esc(D.first)} is a sample client: the sessions, sets and lifts here are invented, to show what you will see when a client shares training with you.</p>` : ''}</section>`;
-  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trMovement(c, D)}${trRehab(c, D)}${trSetup(c, D)}`;
+  return `${strip}${raceDeskCard(c, D)}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trMovement(c, D)}${trRehab(c, D)}${trSetup(c, D)}`;
 }
 
 /* planned days against sessions, eight weeks */
@@ -221,7 +223,10 @@ A.trSess = ({ i }) => {
     s = trSessions(c, D, prog)[+i];
   if (!s) return;
   const day = trDayOf(prog, s),
-    rows = s.items && s.items.length ? plannedVsDone(day, s) : [],
+    spl = guided() ? s.spl || [] : [], // a time for every run and station (07g-race.js)
+    rows = (s.items && s.items.length ? plannedVsDone(day, s) : []).filter(
+      r => !spl.some(x => (x.ex || []).includes(r.ex)),
+    ),
     rv = trRv(D)[s.id],
     sets = x => {
       // the same weight throughout reads as "75 kg × 8, 8, 7"
@@ -238,6 +243,7 @@ A.trSess = ({ i }) => {
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${esc(niceDate(s.d))}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind !== 'rehab' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${lbPl(s.prs, 'record')}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>
     ${s.hurt ? `<div class="banner">${ic('alert')}<span>${esc(D.first)} said something hurt in this session. Ask them about it before the next one.</span></div>` : ''}
     ${s.cn ? `<div class="cmt" style="cursor:default">${ic('chat')}<span><b>${esc(D.first)}</b> ${esc(s.cn)}</span></div>` : ''}
+    ${rcSplitsHtml({ ...s, spl }, trSessions(c, D, prog), c.kind === 'sample')}
     ${
       rows.length
         ? `<div class="trs-pv"><div class="trs-pvh tiny muted"><span>Exercise</span><span>Asked</span><span>Done</span></div>${rows
@@ -250,7 +256,9 @@ A.trSess = ({ i }) => {
             .join(
               '',
             )}</div>${day ? '' : `<p class="tiny muted">This session is not a day of their programme, so there is nothing to set it against.</p>`}`
-        : `<p class="small muted">${D.live ? 'The sets of their last twelve sessions are shared; this one has only its summary.' : 'Only the summary was kept for this one.'}</p>`
+        : spl.length
+          ? ''
+          : `<p class="small muted">${D.live ? 'The sets of their last twelve sessions are shared; this one has only its summary.' : 'Only the summary was kept for this one.'}</p>`
     }
     ${c.link && s.id ? cmtMine(c, 'sess', s.id) : ''}</div>
     <div class="sheet-f row trs-sf" style="gap:8px;flex-wrap:wrap">${s.id ? likeBtn(c, likeOfSess(s)) : ''}${c.link && s.id ? `<button class="btn ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}">${ic('chat')} Comment</button>` : ''}<button class="btn ${rv ? 'ghost' : 'ember'}" data-act="trRev" data-id="${esc(s.id)}">${rv ? 'Reviewed ' + esc(niceDate(dkey(new Date(rv))).toLowerCase()) + '. Undo' : 'Mark reviewed'}</button></div>`,

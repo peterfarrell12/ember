@@ -112,6 +112,8 @@ export const MODULES = [
   'roadplan.js',
   'progplan.js',
   'workout.js',
+  'race.js',
+  'raceplan.js',
   'team.js',
   'salescalls.js',
   'salesclose.js',

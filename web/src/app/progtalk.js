@@ -156,6 +156,7 @@ export function talkMerge(before, reply, find) {
           if ('st' in it) {
             delete row.st;
             delete row.min;
+            if (it.st !== 'fortime') delete row.sp; // splits belong to a piece done for time
             if (cleanSt(it.st)) {
               row.st = it.st;
               if (isClock(it.st)) {

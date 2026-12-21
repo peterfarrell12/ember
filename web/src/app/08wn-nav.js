@@ -226,12 +226,13 @@ function nvLibCard() {
   return `<section class="nv-card" id="nvLib"><div class="nv-hd"><h2>Library</h2></div>
     ${nvRow('exLib', 'book', 'Exercises', 'How to do each one, with your numbers and records')}
     ${nvRow('progs', 'copy', 'Programmes', 'Ember’s plans, your own' + (AI.sample ? ', or have Ember AI build one' : ''))}
+    ${raceRow()}
     ${coached() ? nvRow('coachSpace', 'users', 'From ' + esc(CG.coach.coach_name || 'your coach'), 'What your coach has set and sent you') : ''}</section>`;
 }
 function viewTrainNew() {
   const tk = today(),
     p = activeProg();
-  return `${trainWeek(tk, p)}${fitTargets(tk)}${trainHero(tk, p)}
+  return `${trainWeek(tk, p)}${fitTargets(tk)}${trainHero(tk, p)}${raceCard()}
   <div class="nv-3"><button class="nv-t" data-act="quickStart">${ic('bolt')}Quick workout</button><button class="nv-t" data-act="addExercise">${ic('pulse')}Log activity</button><button class="nv-t" data-act="timer">${ic('timer')}Timer</button></div>
   ${nvWeekCard(tk, p)}${nvProgCard(tk, p)}${nvHistCard()}${nvRecoverCard(tk)}${nvLibCard()}`;
 }

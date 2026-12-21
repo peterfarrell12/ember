@@ -30,6 +30,7 @@ const KIND_OF = {
   lined: 'plan', // a meal plan or package ending with nothing after it
   brk: 'plan', // a break the coach set, ending soon or just over
   phase: 'plan', // a phase about to end
+  race: 'plan', // race day this week, or just gone (08vw-racedesk.js)
   hbn: 'plan', // a habit that has run its course
   no: 'plan', // an offer they turned down
   app: 'biz', // an application from the coach's page
