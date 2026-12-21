@@ -64,8 +64,8 @@ export const AREA_HELP = {
   ai: {
     n: 'Ember AI',
     tab: 'ai',
-    s: 'Ember AI drafts and you decide. Ask it about a client, a lead or your week; it never sends anything by itself, and you can see and wipe what it knows about your business.',
-    flow: ['You ask', 'It drafts', 'You check', 'You send'],
+    s: 'Ember AI drafts and you decide. Your day lists what needs you with a draft for each, Your numbers reads your week and your month from the figures Ember counted, and a sales call becomes ideas for posts. It never sends anything by itself, and you can see and wipe what it knows about your business.',
+    flow: ['Your day', 'It drafts', 'You check', 'You send'],
     ch: 'co-ai',
     ready: true,
   },
@@ -596,7 +596,7 @@ export const moneyLinks = () => [
 
 /**
  * What Ember AI needs: how you write and a few lines about your business, both yours to read and wipe.
- * @param {{ tone?: boolean, facts?: number, avoid?: number }} f
+ * @param {{ tone?: boolean, facts?: number, avoid?: number, targets?: number, plan?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function aiSetup(f) {
@@ -627,6 +627,24 @@ export function aiSetup(f) {
       done: (f.avoid || 0) > 0,
       go: 'Add some',
       act: 'memOpen',
+    },
+    {
+      k: 'targets',
+      part: 'yours',
+      t: 'Targets for your week',
+      s: 'Set on Coach Command, so the read of your week says what is on target and what is behind.',
+      done: (f.targets || 0) > 0,
+      go: 'Set them',
+      act: 'bkTargets',
+    },
+    {
+      k: 'plan',
+      part: 'yours',
+      t: 'A plan for this month',
+      s: 'Review last month with Ember AI and keep up to three changes. Their first steps join Your day.',
+      done: !!f.plan,
+      go: 'Review the month',
+      act: 'adMonth',
     },
   ];
 }
