@@ -2775,3 +2775,72 @@ button.sl-jr-s:focus-visible {
 .slb-morn p {
   margin: 0;
 }
+
+/* Sales round 4: the Instagram inbox (08vz-salesig.js) */
+.slg-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.slg-list {
+  display: grid;
+  gap: 2px;
+}
+.slg-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  min-width: 0;
+}
+.slg-row:hover {
+  background: var(--card2, rgba(127, 127, 127, 0.08));
+}
+.slg-row.new b {
+  font-weight: 700;
+}
+.slg-who {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.slg-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ember, #e4572e);
+  vertical-align: middle;
+}
+.slg-msgs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.slg-m {
+  max-width: 82%;
+  display: grid;
+  gap: 2px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.slg-m.them {
+  align-self: flex-start;
+  background: var(--card2, rgba(127, 127, 127, 0.12));
+}
+.slg-m.us {
+  align-self: flex-end;
+  background: var(--ember-soft, rgba(228, 87, 46, 0.14));
+}

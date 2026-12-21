@@ -1472,6 +1472,8 @@ export function coachingApi(client, userId) {
     salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
     /** Of the people who became clients in a period, how many were still coaching at three months, by source,
      * setter or closer (sales_stay, round 4). */
+    /** The Instagram inbox's own functions (Sales round 4): only names that start ig_. */
+    igCall: (name, args) => (/^ig_[a-z_]+$/.test(name) ? rpc(name, args || {}) : Promise.reject({ code: 'bad_call' })),
     salesStay: (ws, from, to, by = 'src') => rpc('sales_stay', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };
 }

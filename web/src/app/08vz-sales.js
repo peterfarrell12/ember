@@ -264,6 +264,7 @@ function slPage() {
                   slPoolCard() +
                   slxOwedCard() +
                   slbWinCard() +
+                  slgTodayCard() +
                   ((slcBookedCard() || slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length)
                     ? ''
                     : slToday(g))

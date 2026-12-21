@@ -207,6 +207,71 @@ for (const [width, theme] of [
   });
 }
 
+// the Instagram inbox (08vz-salesig.js), with a stand-in for the database and the function
+const igStand = `(() => {
+  const now = Date.now(), ago = h => new Date(now - h * 36e5).toISOString();
+  const was = sessionStorage.getItem('igc') === '1';
+  const st = { offered: true, connected: was, username: was ? 'coach.ig' : '', unread: 0 };
+  const threads = [
+    { id: 't1', username: 'aoife.runs', name: 'Aoife', lead: null, last_in_at: ago(2), open_until: new Date(now + 22 * 36e5).toISOString(), last_at: ago(2), last_line: 'How much is coaching?', last_dir: 'them', unread: 1 },
+    { id: 't2', username: 'old.chat', name: '', lead: null, last_in_at: ago(40), open_until: ago(16), last_at: ago(40), last_line: 'Thanks', last_dir: 'them', unread: 0 },
+  ];
+  const msgs = { t1: [{ dir: 'them', t: 'How much is coaching?', at: ago(2) }], t2: [{ dir: 'them', t: 'Thanks', at: ago(40) }] };
+  window.__igSent = [];
+  window.__igStand = async (name, a) => {
+    if (name === 'ig_state') return { ...st, unread: threads.reduce((n, t) => n + t.unread, 0) };
+    if (name === 'fn:start') { sessionStorage.setItem('igc', '1'); return { url: 'https://www.instagram.com/oauth/authorize?x=1' }; }
+    if (name === 'ig_threads_list') return threads.map(t => ({ ...t }));
+    if (name === 'ig_thread_read') { const t = threads.find(x => x.id === a.p_thread); t.unread = 0; return { ...t, messages: msgs[t.id].slice() }; }
+    if (name === 'fn:send') { const t = threads.find(x => x.id === a.thread); if (new Date(t.open_until) < new Date()) throw { code: 'window_shut' }; window.__igSent.push(a); msgs[t.id].push({ dir: 'us', t: a.text, at: new Date().toISOString() }); return { ok: true, text: a.text }; }
+    if (name === 'ig_thread_lead') { const t = threads.find(x => x.id === a.p_thread); t.lead = 'igl1'; return 'igl1'; }
+    if (name === 'ig_disconnect') { st.connected = false; return true; }
+    throw new Error('not expected: ' + name);
+  };
+})();`;
+await step(
+  'Instagram messages: connected from Set up, a card on Today, a reply only by Send inside 24 hours',
+  async () => {
+    const pg = await coachPage(br, s.url, { width: 390, init: { content: seed(world).content + igStand } });
+    watch(pg);
+    await open(pg);
+    await act(pg, 'slSetup');
+    await pg.waitForSelector('#slIgRow');
+    assert.match(await pg.innerText('#slIgRow'), /Instagram messages/);
+    await pg.click('#slIgRow');
+    await pg.waitForSelector('#slgConnect');
+    assert.match(await pg.innerText('#slgSet'), /Ember sends nothing by itself/);
+    await pg.click('#slgConnect');
+    await pg.waitForFunction(() => /instagram\.com\/oauth/.test(window.__igWent || ''));
+    // back from Instagram: the page opens again with #ig=connected
+    await pg.evaluate(() => (location.hash = 'ig=connected'));
+    await pg.reload();
+    await open(pg);
+    await pg.waitForSelector('#slIg');
+    assert.match(await pg.innerText('#slIg'), /1 new on Instagram/);
+    await pg.click('#slIgOpen');
+    await pg.waitForSelector('#slgBox .slg-row');
+    assert.equal(await pg.locator('#slgBox .slg-row').count(), 2);
+    await pg.click('#slgBox [data-id="t1"]');
+    await pg.waitForSelector('#slgText');
+    assert.match(await pg.innerText('#slgLeft'), /reply here for 22 more hours/);
+    assert.equal(await pg.evaluate(() => window.__igSent.length), 0, 'nothing sent by opening');
+    await pg.fill('#slgText', 'Hi Aoife, happy to talk it through.');
+    await pg.click('#slgSend');
+    await pg.waitForSelector('.slg-m.us');
+    assert.equal(await pg.evaluate(() => window.__igSent.length), 1);
+    await shot(pg, 'salesbeyond-ig-390');
+    await act(pg, 'slgList');
+    await pg.click('#slgBox [data-id="t2"]');
+    await pg.waitForSelector('#slgLeft');
+    assert.match(await pg.innerText('#slgLeft'), /24 hours have passed/);
+    assert.equal(await pg.locator('#slgText').count(), 0, 'no box to write in once the window shut');
+    assert.match(await pg.getAttribute('#slgBox a[href*="ig.me"]', 'href'), /ig\.me\/m\/old\.chat/);
+    const wide = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    assert.equal(wide, false);
+  },
+);
+
 await step('no page errors', async () => {
   assert.deepEqual(errors, []);
 });

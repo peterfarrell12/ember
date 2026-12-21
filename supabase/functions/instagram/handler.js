@@ -1,0 +1,280 @@
+// The `instagram` function: a coach's Instagram messages in Sales (round 4 of "Sales, rebuilt: the plan",
+// https://claude.ai/artifact/Tz1icb82zw2t6CNXqP98Tp, decision 2: behind a switch, with Cillian as tester). The
+// database's half is supabase/migrations/20270503100000_sales_instagram.sql; this file only talks to Instagram.
+//
+// Four ways in:
+//   GET  ?hub.mode=subscribe&hub.verify_token=..&hub.challenge=..   Meta checking the webhook address
+//   POST with X-Hub-Signature-256                                    Meta's notice of a message (signed with the app secret)
+//   GET  ?code=..&state=..                                           the coach's browser back from Instagram's sign-in
+//   POST { ask } with the coach's sign-in                            ready, start (the sign-in address), send, off
+//
+// The rules: nothing works until the Meta app's id and secret and the verify token are secrets of the project
+// (IG_APP_ID, IG_APP_SECRET, IG_VERIFY_TOKEN); a notice whose signature does not match is dropped; a reply goes only
+// when the coach presses Send, inside Instagram's 24 hours (the database decides, ig_send_claim); the token never
+// leaves the server; Ember AI is never told any of it.
+
+export const IG_VERSION = 'v26.0';
+export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages'];
+const AUTH_URL = 'https://www.instagram.com/oauth/authorize';
+const TOKEN_URL = 'https://api.instagram.com/oauth/access_token';
+const GRAPH = 'https://graph.instagram.com';
+/** Instagram's own limit for a text message is 1,000 bytes. */
+export const IG_MAX_BYTES = 1000;
+
+const enc = new TextEncoder();
+/** Constant-time comparison of two hex strings. */
+function sameHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+/** HMAC-SHA256 of the raw body with the app secret, as hex. */
+export async function signBody(secret, raw) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ]);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(raw)));
+  return Array.from(sig, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The messages in one of Meta's notices, as the database takes them: the coach's account, the other person,
+ * the message id, which way it went (an echo is the coach's own, sent from Instagram), the words and when.
+ * A reaction, a read receipt or a deleted message is left out.
+ */
+export function noticeMessages(body) {
+  const out = [];
+  if (!body || body.object !== 'instagram' || !Array.isArray(body.entry)) return out;
+  for (const e of body.entry) {
+    for (const m of (e && e.messaging) || []) {
+      const msg = m && m.message;
+      if (!msg || !msg.mid || msg.is_deleted) continue;
+      const echo = !!msg.is_echo;
+      const me = String(e.id || ''),
+        other = String(echo ? m.recipient && m.recipient.id : m.sender && m.sender.id);
+      if (!/^\d{3,30}$/.test(me) || !/^\d{3,30}$/.test(other)) continue;
+      const kinds = (msg.attachments || []).map(a => a && a.type).filter(Boolean);
+      const t =
+        typeof msg.text === 'string' && msg.text.trim()
+          ? msg.text
+          : kinds.length
+            ? `(Sent ${kinds[0] === 'image' ? 'a photo' : kinds[0] === 'audio' ? 'a voice note' : kinds[0] === 'video' ? 'a video' : 'something'}: open Instagram to see it)`
+            : '';
+      out.push({
+        ig: me,
+        other,
+        mid: String(msg.mid).slice(0, 300),
+        dir: echo ? 'us' : 'them',
+        t: t.slice(0, 2000),
+        at: new Date(Number(m.timestamp) || Date.now()).toISOString(),
+      });
+    }
+  }
+  return out;
+}
+
+/** A reply as Instagram takes it: trimmed, and cut at a word to stay within 1,000 bytes. */
+export function replyText(t) {
+  let s = String(t || '').trim();
+  if (!s) return '';
+  while (enc.encode(s).length > IG_MAX_BYTES) {
+    const cut = s.lastIndexOf(' ', s.length - 2);
+    s = (cut > 0 ? s.slice(0, cut) : s.slice(0, -1)).trimEnd();
+  }
+  return s;
+}
+
+/**
+ * @param {{
+ *   fetch: typeof fetch,
+ *   appId: string, appSecret: string, verifyToken: string, redirectUri: string, appUrls: string[],
+ *   whoIs: (token: string) => Promise<{ id: string } | null>,
+ *   rpc: (name: string, args: any) => Promise<any>,
+ *   states: { put: (state: string, ws: string, back: string) => Promise<void>, take: (state: string) => Promise<{ ws: string, back: string, at: number } | null> },
+ *   now?: () => number, random?: () => string,
+ * }} deps
+ */
+export function createHandler(deps) {
+  const now = deps.now || (() => Date.now());
+  const ready = () => !!(deps.appId && deps.appSecret && deps.verifyToken && deps.redirectUri);
+  const newState =
+    deps.random ||
+    (() => {
+      const a = new Uint8Array(24);
+      crypto.getRandomValues(a);
+      return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+    });
+  const backTo = (back, result) => (deps.appUrls.includes(back) ? back : deps.appUrls[0]) + '#ig=' + result;
+  const getJson = async (url, init) => {
+    const res = await deps.fetch(url, init);
+    const out = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, out };
+  };
+
+  /** Meta checking the address: the challenge back, only with the right token. */
+  function verify(q) {
+    if (ready() && q.mode === 'subscribe' && q.token && sameHex(q.token, deps.verifyToken))
+      return { status: 200, text: String(q.challenge || '') };
+    return { status: 403, text: '' };
+  }
+
+  /** The sender's name, asked of Instagram the first time a conversation is seen. */
+  async function nameThread(thread, other, token) {
+    try {
+      const r = await getJson(
+        `${GRAPH}/${IG_VERSION}/${other}?fields=username,name&access_token=${encodeURIComponent(token)}`,
+      );
+      if (r.ok && r.out && r.out.username)
+        await deps.rpc('ig_thread_name', { p_thread: thread, p_username: r.out.username, p_name: r.out.name || '' });
+    } catch (e) {
+      /* the conversation stays unnamed until the next message; nothing else waits on it */
+    }
+  }
+
+  /** Meta's notice: checked, then each message kept. Always answers 200 once checked, as Meta asks. */
+  async function notice(raw, sigHeader) {
+    if (!ready()) return { status: 200, body: { skip: 'ig_off' } };
+    const want = String(sigHeader || '').replace(/^sha256=/, '');
+    if (!want || !sameHex(want, await signBody(deps.appSecret, raw))) return { status: 401, body: { error: 'bad_signature' } };
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch (e) {
+      return { status: 200, body: { skip: 'bad_json' } };
+    }
+    let kept = 0;
+    for (const m of noticeMessages(body)) {
+      const r = await deps.rpc('ig_message_in', {
+        p_ig_id: m.ig,
+        p_other: m.other,
+        p_mid: m.mid,
+        p_dir: m.dir,
+        p_t: m.t,
+        p_at: m.at,
+      });
+      if (!r || r.skip) continue;
+      kept++;
+      if (r.fresh || !r.named) {
+        const c = await deps.rpc('ig_link_token', { p_ws: r.ws });
+        if (c && c.token) await nameThread(r.thread, m.other, c.token);
+      }
+    }
+    return { status: 200, body: { kept } };
+  }
+
+  /** The coach's browser back from Instagram: the code made into a long-lived token, kept, and notices asked for. */
+  async function callback(q) {
+    const st = q.state ? await deps.states.take(q.state) : null;
+    if (!st || now() - st.at > 3600e3) return { location: backTo('', 'expired') };
+    if (q.error || !q.code || !ready()) return { location: backTo(st.back, q.error ? 'declined' : 'failed') };
+    try {
+      const short = await getJson(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: deps.appId,
+          client_secret: deps.appSecret,
+          grant_type: 'authorization_code',
+          redirect_uri: deps.redirectUri,
+          code: q.code,
+        }).toString(),
+      });
+      const s = short.out && (short.out.data ? short.out.data[0] : short.out);
+      if (!short.ok || !s || !s.access_token) return { location: backTo(st.back, 'failed') };
+      const long = await getJson(
+        `${GRAPH}/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(deps.appSecret)}&access_token=${encodeURIComponent(s.access_token)}`,
+      );
+      if (!long.ok || !long.out || !long.out.access_token) return { location: backTo(st.back, 'failed') };
+      const token = long.out.access_token;
+      const me = await getJson(`${GRAPH}/${IG_VERSION}/me?fields=user_id,username&access_token=${encodeURIComponent(token)}`);
+      const igId = String((me.out && (me.out.user_id || me.out.id)) || s.user_id || '');
+      if (!/^\d{3,30}$/.test(igId)) return { location: backTo(st.back, 'failed') };
+      await deps.rpc('ig_link_put', {
+        p_ws: st.ws,
+        p_ig_id: igId,
+        p_username: (me.out && me.out.username) || '',
+        p_token: token,
+        p_expires: new Date(now() + (Number(long.out.expires_in) || 60 * 864e2) * 1000).toISOString(),
+      });
+      await deps.fetch(
+        `${GRAPH}/${IG_VERSION}/me/subscribed_apps?subscribed_fields=messages&access_token=${encodeURIComponent(token)}`,
+        { method: 'POST' },
+      );
+      return { location: backTo(st.back, 'connected') };
+    } catch (e) {
+      return { location: backTo(st.back, 'failed') };
+    }
+  }
+
+  /** The coach's own asks. */
+  async function handle({ token, body }) {
+    const who = token ? await deps.whoIs(token) : null;
+    if (!who) return { status: 401, body: { error: { code: 'not_signed_in' } } };
+    const ask = body && (body.ask || body.action);
+    if (ask === 'ready') return { status: 200, body: { on: ready() } };
+    if (!ready()) return { status: 200, body: { error: { code: 'ig_off' } } };
+    const state = await deps.rpc('ig_state_for', { p_ws: who.id });
+    if (!state || !state.offered) return { status: 403, body: { error: { code: 'not_offered' } } };
+    if (ask === 'start') {
+      const s = newState();
+      await deps.states.put(s, who.id, String((body && body.back) || '').slice(0, 200));
+      const url =
+        AUTH_URL +
+        '?' +
+        new URLSearchParams({
+          client_id: deps.appId,
+          redirect_uri: deps.redirectUri,
+          response_type: 'code',
+          scope: IG_SCOPES.join(','),
+          state: s,
+        }).toString();
+      return { status: 200, body: { url } };
+    }
+    if (ask === 'send') {
+      const t = replyText(body.text);
+      if (!t) return { status: 400, body: { error: { code: 'empty' } } };
+      const c = await deps.rpc('ig_send_claim', { p_ws: who.id, p_thread: String(body.thread || '') });
+      if (!c || c.error) return { status: 409, body: { error: { code: (c && c.error) || 'not_found' } } };
+      if (Date.parse(c.expires_at) < now()) return { status: 409, body: { error: { code: 'reconnect' } } };
+      // a long-lived token lasts 60 days: one with ten or fewer left is refreshed as it is used
+      if (Date.parse(c.expires_at) - now() < 10 * 864e5) {
+        const fresh = await refresh({ ws: who.id, ig_id: c.ig_id, username: c.username, token: c.token }).catch(() => null);
+        if (fresh) c.token = fresh;
+      }
+      const r = await getJson(`${GRAPH}/${IG_VERSION}/me/messages`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient: { id: c.other }, message: { text: t } }),
+      });
+      if (!r.ok || !r.out || !r.out.message_id) {
+        const code = r.out && r.out.error && Number(r.out.error.code);
+        return {
+          status: 502,
+          body: { error: { code: code === 190 ? 'reconnect' : code === 10 || code === 551 ? 'window_shut' : 'ig_failed' } },
+        };
+      }
+      await deps.rpc('ig_sent', { p_ws: who.id, p_thread: body.thread, p_mid: r.out.message_id, p_t: t, p_by: who.id });
+      return { status: 200, body: { ok: true, text: t } };
+    }
+    return { status: 400, body: { error: { code: 'bad_request' } } };
+  }
+
+  /** A long-lived token refreshed before its 60 days run out; answers the new token, or false. */
+  async function refresh(link) {
+    const r = await getJson(
+      `${GRAPH}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(link.token)}`,
+    );
+    if (!r.ok || !r.out || !r.out.access_token) return false;
+    await deps.rpc('ig_link_put', {
+      p_ws: link.ws,
+      p_ig_id: link.ig_id,
+      p_username: link.username,
+      p_token: r.out.access_token,
+      p_expires: new Date(now() + (Number(r.out.expires_in) || 60 * 864e2) * 1000).toISOString(),
+    });
+    return r.out.access_token;
+  }
+
+  return { verify, notice, callback, handle, refresh, ready };
+}

@@ -1,0 +1,156 @@
+// The `instagram` server function against a stand-in for Instagram and the database: the webhook's check, a
+// signed notice kept and a forged one dropped, the sign-in hand-off, and a reply sent only through the database's
+// claim. No network, no database.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHandler, noticeMessages, replyText, signBody, IG_SCOPES } from "../functions/instagram/handler.js";
+
+const SECRET = "app-secret";
+const APP = "https://ember.example/";
+function setup({ ig = {}, db = {}, ready = true } = {}) {
+  const calls = [],
+    rpcs = [],
+    states = new Map();
+  const h = createHandler({
+    fetch: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      const f = Object.entries(ig).find(([k]) => String(url).includes(k));
+      const [status, body] = f ? f[1](url, init) : [404, {}];
+      return { ok: status < 300, status, json: async () => body };
+    },
+    appId: ready ? "123" : "",
+    appSecret: SECRET,
+    verifyToken: "verify-me",
+    redirectUri: "https://x.supabase.co/functions/v1/instagram",
+    appUrls: [APP],
+    whoIs: async t => (t === "good" ? { id: "coach-1" } : null),
+    rpc: async (name, args) => {
+      rpcs.push([name, args]);
+      return db[name] ? db[name](args) : null;
+    },
+    states: {
+      put: async (s, ws, back) => states.set(s, { ws, back, at: Date.now() }),
+      take: async s => {
+        const v = states.get(s);
+        states.delete(s);
+        return v || null;
+      },
+    },
+    random: () => "state-0123456789abcdef",
+  });
+  return { h, calls, rpcs, states };
+}
+
+const notice = (o = {}) => ({
+  object: "instagram",
+  entry: [
+    {
+      id: "17841400000000001",
+      time: 1,
+      messaging: [
+        {
+          sender: { id: "9001" },
+          recipient: { id: "17841400000000001" },
+          timestamp: Date.parse("2026-12-21T10:00:00Z"),
+          message: { mid: "m-1", text: "Hi! How much is coaching?", ...o },
+        },
+      ],
+    },
+  ],
+});
+
+test("the webhook address is confirmed only with the verify token", () => {
+  const { h } = setup();
+  assert.deepEqual(h.verify({ mode: "subscribe", token: "verify-me", challenge: "42" }), { status: 200, text: "42" });
+  assert.equal(h.verify({ mode: "subscribe", token: "nope", challenge: "42" }).status, 403);
+  assert.equal(setup({ ready: false }).h.verify({ mode: "subscribe", token: "verify-me", challenge: "1" }).status, 403);
+});
+
+test("a notice is read into messages: theirs, the coach's echo, an attachment said in words, a deletion left out", () => {
+  assert.deepEqual(noticeMessages(notice()), [
+    { ig: "17841400000000001", other: "9001", mid: "m-1", dir: "them", t: "Hi! How much is coaching?", at: "2026-12-21T10:00:00.000Z" },
+  ]);
+  const echo = notice({ is_echo: true });
+  echo.entry[0].messaging[0].sender = { id: "17841400000000001" };
+  echo.entry[0].messaging[0].recipient = { id: "9001" };
+  assert.equal(noticeMessages(echo)[0].dir, "us");
+  assert.equal(noticeMessages(echo)[0].other, "9001");
+  assert.match(noticeMessages(notice({ text: undefined, attachments: [{ type: "image" }] }))[0].t, /^\(Sent a photo/);
+  assert.deepEqual(noticeMessages(notice({ is_deleted: true })), []);
+  assert.deepEqual(noticeMessages({ object: "page", entry: [] }), []);
+});
+
+test("a signed notice is kept and its sender named; a forged one is dropped", async () => {
+  const { h, rpcs } = setup({
+    ig: { "/9001?fields=username": () => [200, { username: "orla.runs", name: "Orla Byrne" }] },
+    db: {
+      ig_message_in: () => ({ thread: "t1", ws: "coach-1", fresh: true, named: false }),
+      ig_link_token: () => ({ token: "tok" }),
+    },
+  });
+  const raw = JSON.stringify(notice());
+  const bad = await h.notice(raw, "sha256=" + "0".repeat(64));
+  assert.equal(bad.status, 401);
+  assert.equal(rpcs.length, 0, "nothing kept from a forged notice");
+  const r = await h.notice(raw, "sha256=" + (await signBody(SECRET, raw)));
+  assert.deepEqual(r, { status: 200, body: { kept: 1 } });
+  assert.deepEqual(rpcs.find(x => x[0] === "ig_message_in")[1], {
+    p_ig_id: "17841400000000001",
+    p_other: "9001",
+    p_mid: "m-1",
+    p_dir: "them",
+    p_t: "Hi! How much is coaching?",
+    p_at: "2026-12-21T10:00:00.000Z",
+  });
+  assert.deepEqual(rpcs.find(x => x[0] === "ig_thread_name")[1], { p_thread: "t1", p_username: "orla.runs", p_name: "Orla Byrne" });
+});
+
+test("starting asks for the two permissions only, for an offered coach; the way back keeps a long-lived token", async () => {
+  const { h, rpcs, calls } = setup({
+    ig: {
+      "oauth/access_token": () => [200, { access_token: "short", user_id: "17841400000000001" }],
+      "access_token?grant_type=ig_exchange_token": () => [200, { access_token: "long", expires_in: 5184000 }],
+      "/me?fields=user_id,username": () => [200, { user_id: "17841400000000001", username: "coachann" }],
+      subscribed_apps: () => [200, { success: true }],
+    },
+    db: { ig_state_for: () => ({ offered: true }) },
+  });
+  assert.equal((await h.handle({ token: "bad", body: { ask: "start" } })).status, 401);
+  const s = await h.handle({ token: "good", body: { ask: "start", back: APP } });
+  const u = new URL(s.body.url);
+  assert.equal(u.searchParams.get("scope"), IG_SCOPES.join(","));
+  assert.equal(u.searchParams.get("state"), "state-0123456789abcdef");
+  const back = await h.callback({ code: "c", state: "state-0123456789abcdef" });
+  assert.equal(back.location, APP + "#ig=connected");
+  const put = rpcs.find(x => x[0] === "ig_link_put")[1];
+  assert.equal(put.p_token, "long");
+  assert.equal(put.p_ig_id, "17841400000000001");
+  assert.ok(calls.some(c => c.url.includes("subscribed_apps?subscribed_fields=messages")));
+  assert.equal((await h.callback({ code: "c", state: "state-0123456789abcdef" })).location, APP + "#ig=expired", "a state is used once");
+  const off = setup({ db: { ig_state_for: () => ({ offered: false }) } });
+  assert.equal((await off.h.handle({ token: "good", body: { ask: "start" } })).body.error.code, "not_offered");
+  assert.equal((await setup({ ready: false }).h.handle({ token: "good", body: { ask: "start" } })).body.error.code, "ig_off");
+});
+
+test("a reply goes only through the database's claim, cut to Instagram's limit, and is kept as sent", async () => {
+  const later = new Date(Date.now() + 40 * 864e5).toISOString();
+  const { h, rpcs, calls } = setup({
+    ig: { "/me/messages": () => [200, { recipient_id: "9001", message_id: "out-1" }] },
+    db: {
+      ig_state_for: () => ({ offered: true }),
+      ig_send_claim: a => (a.p_thread === "t1" ? { other: "9001", token: "tok", expires_at: later } : { error: "window_shut" }),
+    },
+  });
+  const r = await h.handle({ token: "good", body: { ask: "send", thread: "t1", text: "  Happy to help!  " } });
+  assert.deepEqual(r.body, { ok: true, text: "Happy to help!" });
+  const sent = calls.find(c => c.url.endsWith("/me/messages"));
+  assert.deepEqual(JSON.parse(sent.init.body), { recipient: { id: "9001" }, message: { text: "Happy to help!" } });
+  assert.equal(sent.init.headers.Authorization, "Bearer tok");
+  assert.deepEqual(rpcs.find(x => x[0] === "ig_sent")[1], { p_ws: "coach-1", p_thread: "t1", p_mid: "out-1", p_t: "Happy to help!", p_by: "coach-1" });
+  const shut = await h.handle({ token: "good", body: { ask: "send", thread: "t2", text: "Hi" } });
+  assert.equal(shut.body.error.code, "window_shut");
+  assert.equal(calls.filter(c => c.url.endsWith("/me/messages")).length, 1, "nothing sent outside the 24 hours");
+  assert.equal((await h.handle({ token: "good", body: { ask: "send", thread: "t1", text: "  " } })).body.error.code, "empty");
+  const long = replyText("word ".repeat(400));
+  assert.ok(new TextEncoder().encode(long).length <= 1000 && long.endsWith("word"));
+});
