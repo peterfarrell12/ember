@@ -67,7 +67,7 @@ await step('a first visit has the welcome card; the sample is marked and its nee
   const gs = await desk.innerText('#cmhGroups');
   assert.match(gs, /January group \(Sample\)/);
   assert.match(gs, /took part this week/);
-  assert.match(gs, /Journey/);
+  assert.match(gs, /Challenge/);
   assert.doesNotMatch(needs + gs, /Byrne|Walsh|@/); // chosen first names only
   await shot(desk, 'cmy-home-1440-light');
 });

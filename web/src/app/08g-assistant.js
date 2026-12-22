@@ -116,7 +116,7 @@ A.assistant = async () => {
     `<div class="sheet-h"><div class="grow"><h3>Ember AI</h3><div class="tiny muted" id="asSub">Say what you ate, ask how the day is going, or have it move a session.</div></div><button class="icon-btn hide" id="asSpk" data-act="asMute" aria-label="Spoken replies"></button><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
     <div class="sheet-b chat" id="asBody"></div>
     <div class="chat-f"><div class="also ch-q" id="asChips"></div><div class="as-live hide" id="asLive"></div>
-      <div class="row" style="align-items:flex-end;gap:8px">${AI.dict ? `<button class="mic as-mic" id="asMic" data-act="asMic" aria-label="Talk">${ic('mic')}</button>` : ''}<textarea class="inp" id="asT" rows="1" placeholder="${AI.dict ? 'Or type it' : 'Type, or use the microphone key on your keyboard'}" autocapitalize="sentences"></textarea><button class="btn sm ember" data-act="asGo" aria-label="Send">${ic('send')}</button></div></div>`,
+      <div class="row" style="align-items:flex-end;gap:8px">${AI.dict ? `<button class="mic as-mic" id="asMic" data-act="asMic" aria-label="Talk">${ic('mic')}</button>` : ''}<textarea class="inp" id="asT" aria-label="Message to Ember AI" rows="1" placeholder="${AI.dict ? 'Or type it' : 'Type, or use the microphone key on your keyboard'}" autocapitalize="sentences"></textarea><button class="btn sm ember" data-act="asGo" aria-label="Send">${ic('send')}</button></div></div>`,
     true,
   );
   sheets[sheets.length - 1]._onClose = () => {
@@ -853,7 +853,7 @@ async function asDo(a) {
       }
       commitDay(d);
       // a score moved by WHOOP's heart figures is not told to Ember AI (WHOOP's terms)
-      if (rec.ws) return 'Recovery check-in saved. The score is on the Train tab.';
+      if (rec.ws) return 'Recovery check-in saved. The score is under Fitness.';
       return 'Recovery check-in saved. Score ' + score + ': ' + readyBand(score)[0].toLowerCase() + '.';
     }
     case 'event': {

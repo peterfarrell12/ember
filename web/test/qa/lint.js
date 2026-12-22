@@ -143,7 +143,11 @@
       e.matches('button, a[href], [data-act], input, select, textarea, [role=button]'),
     )) {
       if (el.parentElement && el.parentElement.closest('button, [data-act]')) continue;
-      const r = el.getBoundingClientRect();
+      const box = el.getBoundingClientRect(),
+        af = getComputedStyle(el, '::after'),
+        // room added round it for a finger (style.css) counts
+        more = af.content !== 'none' && af.position === 'absolute' ? Math.max(0, -parseFloat(af.top) || 0) : 0,
+        r = { width: box.width + more, height: box.height + more * 2 };
       if (Math.max(r.width, r.height) < 32 || Math.min(r.width, r.height) < 24) {
         // a word that is a link, wide enough to hit, is a small matter; a small button or box is not
         const wordLink = el.matches('.link, a') && r.width >= 40 && r.height >= 16;
@@ -344,6 +348,31 @@
     }
   }
 
+  /* 9b. two blocks touching: a card, a list, a button or a field with no space before what comes next.
+     A label over its field, and rows inside one list, are meant to sit close */
+  const boxy = e => {
+    const s = getComputedStyle(e),
+      r = e.getBoundingClientRect();
+    return (
+      parseFloat(s.borderTopLeftRadius) >= 10 &&
+      r.height >= 34 &&
+      r.width >= 120 &&
+      (parseFloat(s.borderTopWidth) > 0 || (rgb(s.backgroundColor) || { a: 0 }).a > 0.5)
+    );
+  };
+  for (const parent of shown) {
+    const kids = [...parent.children].filter(e => vis(e) && !/absolute|fixed/.test(getComputedStyle(e).position));
+    for (let i = 1; i < kids.length; i++) {
+      const [a, b] = [kids[i - 1], kids[i]],
+        [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()],
+        gap = q.top - p.bottom;
+      if (gap < -1 || gap >= 6 || Math.min(p.right, q.right) - Math.max(p.left, q.left) < 100) continue;
+      if (!boxy(a) && !(boxy(b) && p.height >= 26)) continue;
+      if (/^(LABEL|H1|H2|H3)$/.test(a.tagName) || q.height < 10) continue;
+      add('touching', 'P2', `${Math.round(gap)} px between ${sel(a).split(' > ').pop()} and this`, b);
+    }
+  }
+
   /* 10. even gaps between items of the same kind */
   const sig = e => e.tagName + '.' + [...e.classList].sort().join('.');
   for (const parent of shown) {
@@ -452,7 +481,33 @@
   /* 15. buttons with no name for a screen reader */
   for (const el of shown.filter(e => e.matches('button, [role=button], a[href]')))
     if (!text(el) && !el.getAttribute('aria-label') && !el.getAttribute('title'))
-      add('no-name', 'P3', 'A button with no words and no label (screen readers say nothing)', el);
+      add('no-name', 'P2', 'A button with no words and no label (screen readers say nothing)', el);
+
+  /* for a screen reader and a keyboard: every field says what it is for, every picture has words or says it is
+     only decoration, and what can be pressed can be reached and pressed without a finger */
+  const named = el =>
+    (el.getAttribute('aria-label') || '').trim() ||
+    (el.getAttribute('aria-labelledby') || '')
+      .split(/\s+/)
+      .some(id => id && document.getElementById(id) && text(document.getElementById(id))) ||
+    (el.getAttribute('title') || '').trim() ||
+    [...(el.labels || [])].some(l => text(l));
+  for (const el of shown) {
+    if (el.matches('input:not([type=hidden]), select, textarea') && !named(el))
+      add(
+        'field-name',
+        'P2',
+        `A field with no label${el.placeholder ? ' (only a placeholder, "' + el.placeholder.slice(0, 40) + '")' : ''}`,
+        el,
+      );
+    if (el.matches('img:not([alt])')) add('img-alt', 'P2', 'A picture with no alt text', el);
+    if (
+      el.matches('[data-act]') &&
+      !el.matches('button, a[href], input, select, textarea, label, summary, .scrim') &&
+      el.tabIndex < 0
+    )
+      add('no-keyboard', 'P2', 'Can be tapped but not reached with a keyboard or a screen reader', el);
+  }
 
   /* the same id on two things at once: the second is never found by its id, so a field saved by id reads the
      wrong box (this is how a fee once said Saved and kept the old figure) */

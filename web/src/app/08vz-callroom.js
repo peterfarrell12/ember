@@ -339,7 +339,7 @@ function callWordsCard(kind, ref) {
 }
 A.callWordsDrop = ({ id, key }) =>
   openSheet(
-    `${sh('Remove these words?')}<div class="sheet-b"><p>The words of this call are removed for you and for the other side. This cannot be undone.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="callWordsDropGo" data-id="${esc(id)}" data-key="${esc(key)}" id="callWordsDropGo">Remove</button></div>`,
+    `${sh('Remove these words?')}<div class="sheet-b"><p>The words of this call are removed for you and for the other side. This cannot be undone.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="callWordsDropGo" data-id="${esc(id)}" data-key="${esc(key)}" id="callWordsDropGo">Remove</button></div>`,
   );
 A.callWordsDropGo = async ({ id, key }) => {
   closeSheet();

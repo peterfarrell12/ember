@@ -440,7 +440,7 @@ I.gcFile = async el => {
   try {
     blob = await gcShrink(f);
   } catch (e) {}
-  if (!blob) return toast('That photo could not be read here. Try a JPEG or PNG.');
+  if (!blob) return toast('That photo could not be read here. Try a JPEG or a PNG.');
   if (blob.size > GC_PHOTO_MAX) return toast('That photo is too large, even made smaller.');
   if (GQ.photo) URL.revokeObjectURL(GQ.photo.url);
   GQ.photo = { blob, url: URL.createObjectURL(blob) };
@@ -615,7 +615,7 @@ A.gcReact = async ({ id, k }) => {
   try {
     await (await grApi()).react(+id, next);
   } catch (e) {
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 A.gcReply = ({ id }) => {
@@ -644,7 +644,11 @@ A.gcPinMsg = async ({ id }) => {
   const m = gcFindMsg(id);
   gcMenuClose();
   if (!m) return;
-  await (await grApi()).pin(+id, !m.pinned).catch(() => toast('That did not save'));
+  await (
+    await grApi()
+  )
+    .pin(+id, !m.pinned)
+    .catch(() => toast('That did not save. Check your connection and try again.'));
   await gcFetch(true);
 };
 A.gcDel = ({ id }) => {
@@ -666,7 +670,7 @@ A.gcDelGo = async ({ id }) => {
     gcDraw();
     toast('Removed');
   } catch (e) {
-    toast('That did not go. Try again.');
+    toast('That did not send. Try again.');
   }
 };
 A.gcReport = ({ id }) => {
@@ -725,7 +729,7 @@ A.gcRepRemove = async ({ id }) => {
 };
 A.gcRepKeep = async ({ id }) => {
   closeSheet();
-  await (await grApi()).reportsClear(+id).catch(() => toast('That did not save'));
+  await (await grApi()).reportsClear(+id).catch(() => toast('That did not save. Check your connection and try again.'));
   await gcFetch(true);
   if (S.tab === 'groups') render();
 };
@@ -746,7 +750,7 @@ A.grSilenceGo = async ({ g, l, h }) => {
     await grLoad(true);
     toast(hours === 0 ? 'They can write again' : 'Their messages are paused', 'good');
   } catch (e) {
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 
@@ -799,7 +803,7 @@ function gcFilesHtml(g) {
       return `<div class="crow gc-file"><span class="av">${ic(k[0])}</span><button class="grow link-row" data-act="gcFileOpen" data-id="${f.id}"><b class="ell" style="display:block">${esc(f.name)}</b><span class="small muted">${esc(k[1])}${f.size ? ' · ' + gcSize(f.size) : ''} · ${niceDate(dkey(new Date(f.at)))}</span></button>${coach ? `<button class="icon-btn" data-act="gcFileDel" data-id="${f.id}" aria-label="Take ${esc(f.name)} out of the group">${ic('x')}</button>` : ''}</div>`;
     };
   return `<section class="card stack" id="gcFiles"><div class="between" style="flex-wrap:wrap;gap:8px"><h2>Files</h2>${coach && !g.closed ? `<span class="row" style="gap:6px;flex-wrap:wrap"><label class="btn sm ghost">${ic('upload')} Upload<input type="file" id="gqUp" accept="application/pdf,image/jpeg,image/png,image/webp" data-on="gcUp" hidden></label><button class="btn sm ghost" data-act="gcFromLib" data-id="${g.id}">${ic('book')} From your Library</button></span>` : ''}</div>
-    ${d.files === null ? '<p class="empty">Loading the files.</p>' : fs.length ? fs.map(row).join('') : `<p class="empty">${coach ? 'Nothing here yet. Upload a PDF or a picture, or add a guide, a checklist or a recipe from your Library.' : 'Nothing here yet.'}</p>`}
+    ${d.files === null ? '<p class="empty">Loading the files</p>' : fs.length ? fs.map(row).join('') : `<p class="empty">${coach ? 'Nothing here yet. Upload a PDF or a picture, or add a guide, a checklist or a recipe from your Library.' : 'Nothing here yet.'}</p>`}
     ${photos.length ? `<div class="grp">Photos from the chat</div><div class="gc-grid">${photos.map(m => `<button class="gc-ph" data-act="gcPhoto" data-p="${esc(m.photo)}" aria-label="Open the photo"><img alt="A photo from the chat" data-ph="${esc(m.photo)}" ${GQ.urls[m.photo] ? `src="${GQ.urls[m.photo]}"` : ''}></button>`).join('')}</div>` : ''}
     ${coach ? '<p class="tiny muted">Everyone in the group can open these while they are in it, through links that last six hours. Uploads count towards your 300 files.</p>' : ''}</section>`;
 }
@@ -861,7 +865,7 @@ A.gcLibGo = async ({ id }, el) => {
     toast('Added to the group', 'good');
   } catch (e) {
     el.disabled = false;
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 A.gcFileDel = async ({ id }) => {
@@ -874,7 +878,7 @@ A.gcFileDel = async ({ id }) => {
     await gcFilesLoad(GQ.id, true);
     toast('Taken out of the group');
   } catch (e) {
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 A.gcFileOpen = async ({ id }) => {

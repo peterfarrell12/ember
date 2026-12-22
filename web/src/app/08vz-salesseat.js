@@ -175,7 +175,7 @@ function seatMore() {
       `<button class="row-btn seat-row" data-act="${act}" ${data}>${ic(icon)}<span><b>${label}</b>${sub ? `<small class="muted">${sub}</small>` : ''}</span>${ic('chev-r')}</button>`,
     who = SLS.role && SEAT_ROLE[SLS.role];
   return `<div class="sl" id="seatMore">
-    <div class="between sl-h"><h2 class="sec-h" style="font-size:22px">More</h2></div>
+    <div class="between sl-h"><h2 class="sec-h pg-t">More</h2></div>
     ${who ? `<p class="small muted sl-sub" id="seatWho">You work in this team’s Sales as ${who}. You see its leads and calls, never its clients.</p>` : ''}
     <section class="card seat-rows">
       ${row('slSeatGo', 'users', 'Everyone as a list', 'Search, filter and sort', 'data-v="list"')}

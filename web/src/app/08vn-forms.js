@@ -44,7 +44,7 @@ const fmPlural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's')
 const fmHead = (title, sub, right, back) =>
   coDesk()
     ? `${back ? `<button class="link" data-act="${back}" style="align-self:flex-start">${ic('chev-l')} Forms</button>` : ''}${cdHead(title, sub, right)}`
-    : `<button class="link" data-act="${back || 'tab'}" data-tab="library" style="align-self:flex-start">${ic('chev-l')} ${back ? 'Forms' : 'Library'}</button><div class="between"><h2 class="sec-h" style="font-size:22px">${title}</h2></div>${sub ? `<p class="small muted" style="margin-top:-8px">${sub}</p>` : ''}${right ? `<div class="row" style="gap:8px;flex-wrap:wrap">${right}</div>` : ''}`;
+    : `<button class="link" data-act="${back || 'tab'}" data-tab="library" style="align-self:flex-start">${ic('chev-l')} ${back ? 'Forms' : 'Library'}</button><div class="between"><h2 class="sec-h pg-t">${title}</h2></div>${sub ? `<p class="small muted" style="margin-top:-8px">${sub}</p>` : ''}${right ? `<div class="row" style="gap:8px;flex-wrap:wrap">${right}</div>` : ''}`;
 
 function fmPage() {
   if (FORMS === null) {

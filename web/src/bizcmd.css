@@ -15,7 +15,7 @@
 .cm-sw button {
   min-height: 34px;
   padding: 0 var(--s4);
-  border-radius: 9px;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
@@ -442,7 +442,7 @@ button.bk-r:hover {
   padding: 0 4px;
 }
 .bk-start li .link {
-  min-height: 32px;
+  min-height: 0;
   padding: 0;
 }
 

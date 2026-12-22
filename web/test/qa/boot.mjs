@@ -40,7 +40,7 @@ export async function browser() {
 export async function coachPage(
   br,
   base,
-  { width = 1440, height = 900, theme = 'light', scale = 1, init, me = false } = {},
+  { width = 1440, height = 900, theme = 'light', scale = +process.env.QA_SCALE || 1, init, me = false } = {},
 ) {
   const ctx = await br.newContext({ viewport: { width, height }, colorScheme: theme, deviceScaleFactor: scale });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: PROTO + f });

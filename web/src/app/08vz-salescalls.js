@@ -603,7 +603,7 @@ A.slCallsEd = ({ tab } = {}) => {
   }
   SLC.tab = SLC_TABS.some(t => t[0] === tab) ? tab : SLC.kept && SLC.tab ? SLC.tab : 'types';
   openSheet(
-    `${sh('Calls, booking and forms')}<div class="sheet-b stack" id="slcEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slcEdSave" id="slcEdSave">Save</button></div>`,
+    `${sh('Calls, booking and forms')}<div class="sheet-b stack" id="slcEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="slcEdSave" id="slcEdSave">Save</button></div>`,
   );
   slcEdDraw();
   if (!SLS.sample) slcState().then(() => SLC.tab === 'pages' && slcEdDraw());

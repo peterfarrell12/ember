@@ -209,7 +209,7 @@ const csCanLink = () => csCanRead() && Store.durable && authConfigured();
 function csAboutStep() {
   const a = CS.about;
   return `<div class="cs-col"><h1 id="csT">Set up your coaching in a minute</h1>
-    <p class="cs-lead">Say how you coach${csCanRead() ? ', add what you already use, or both' : ''}. Ember AI builds your page, your welcome, your forms and a first package for you to check. Nothing reaches a client.</p>
+    <p class="cs-lead">Say how you coach${csCanRead() ? ', add what you already use, or both' : ''}. Ember AI builds your page, your welcome, your forms and a first phase for you to check. Nothing reaches a client.</p>
     <label class="f">Your name, as clients will see it<input class="inp" id="csName" maxlength="40" value="${esc(CS.name)}" autocomplete="name" data-on="csName"></label>
     <div class="cs-box" id="csBox"><textarea class="cs-desc" id="csDesc" aria-label="Your coaching" rows="5" maxlength="1200" data-on="csDesc" autofocus placeholder="For example: I coach busy parents online, mostly fat loss and getting stronger. About 12 clients on Trainerize, check-ins on Sunday evenings, and I reply within a day on weekdays.">${esc(a.desc)}</textarea>
       <div class="cs-srcs" id="csSrcs">${csSrcsHtml()}</div>
@@ -434,7 +434,7 @@ A.csDraft = async () => {
   let ai = null;
   if (words.length >= 20) {
     $('#csRead').innerHTML =
-      `<ol class="cs-making">${['Your page', 'Your welcome', 'Your consultation form', 'Your weekly check-in', 'A first package'].map((t, i) => `<li style="animation-delay:${i * 0.9}s">${esc(t)}</li>`).join('')}</ol>`;
+      `<ol class="cs-making">${['Your page', 'Your welcome', 'Your consultation form', 'Your weekly check-in', 'A first phase'].map((t, i) => `<li style="animation-delay:${i * 0.9}s">${esc(t)}</li>`).join('')}</ol>`;
     try {
       ai = await csAskSetup(words);
     } catch (e) {
@@ -610,7 +610,7 @@ function csSetupStep() {
       'sets',
       'bolt',
       'Ready-made rules',
-      `<p class="tiny muted">Your own words at the right moment. Each waits in To do for you to send until you say otherwise.</p>
+      `<p class="tiny muted">Your own words at the right moment. Each waits under Needs you for you to send until you say otherwise.</p>
       ${Object.entries(AUTO_SETS)
         .map(([id, s]) =>
           chk(
@@ -1004,7 +1004,7 @@ async function csApply(/** @type {string[]} */ fails) {
         saveCO();
       }
     } catch (e) {
-      fails.push('the package');
+      fails.push('the phase');
     }
   }
   // times for calls over the next four weeks

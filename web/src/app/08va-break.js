@@ -63,7 +63,7 @@ function brkWhatHtml(c, from, to) {
     n = daysBetweenKeys(from, to) + 1;
   return `<b class="small">${n} day${n === 1 ? '' : 's'}, ${esc(lifeDay(from))} to ${esc(lifeDay(to))}</b>
     <span class="small">${wks.length ? wks.length + ' check-in' + (wks.length === 1 ? ' is' : 's are') + ' not asked for' : 'No check-in falls in it'}. Their programme holds where it is.</span>
-    <span class="small">You are not told they have gone quiet, and your rules leave them alone. Habits you set carry on as usual, so pause one yourself if it should stop too. It ends by itself after ${esc(lifeDay(to))}, and your To do reminds you two days before.</span>`;
+    <span class="small">You are not told they have gone quiet, and your rules leave them alone. Habits you set carry on as usual, so pause one yourself if it should stop too. It ends by itself after ${esc(lifeDay(to))}, and Needs you reminds you two days before.</span>`;
 }
 const daysBetweenKeys = (a, b) => Math.round((pdate(b).getTime() - pdate(a).getTime()) / 864e5);
 /* the weeks whose check-in falls inside the dates: only for a weekly check-in the coach set */

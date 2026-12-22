@@ -170,8 +170,8 @@ function meSetSecs() {
 }
 function viewMySettings() {
   const head = meDesk()
-    ? `<div class="st-head"><h2 class="sec-h st-title">Settings</h2></div>`
-    : `<button class="st-back" data-act="tab" data-tab="you">${ic('chev-l')}You</button><h2 class="sec-h st-title">Settings</h2>`;
+    ? `<div class="st-head"><h2 class="sec-h pg-t st-title">Settings</h2></div>`
+    : `<button class="st-back" data-act="tab" data-tab="you">${ic('chev-l')}You</button><h2 class="sec-h pg-t st-title">Settings</h2>`;
   return stPage(meSetSecs(), head);
 }
 function meSetProf() {

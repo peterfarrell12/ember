@@ -87,7 +87,7 @@ A.fmDrop = ({ id }) => {
   const f = fmrList().find(x => x.id === id);
   if (!f) return;
   openSheet(
-    `${sh('Delete this record?')}<div class="sheet-b"><p>${esc(f.name || 'This client')} is removed from Former clients, with the dates and the notes you kept about them. This cannot be undone.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="fmDropGo" data-id="${esc(id)}">Delete record</button></div>`,
+    `${sh('Delete this record?')}<div class="sheet-b"><p>${esc(f.name || 'This client')} is removed from Former clients, with the dates and the notes you kept about them. This cannot be undone.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="fmDropGo" data-id="${esc(id)}">Delete record</button></div>`,
   );
 };
 A.fmDropGo = async ({ id }) => {

@@ -510,9 +510,9 @@ function lbEverything() {
           })
         : ask
           ? `<p class="small muted" id="lbAll">Everything you make is listed here, with who has it.</p>`
-          : `<section class="card stack lb-empty" id="lbAll"><h2>Make something once, give it to anyone</h2><p class="small muted">A programme, a recipe, a meal plan, a package of lessons, a guide. Everything you make is listed here, with who has it.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="lbNew" style="width:auto">${ic('plus')} New</button><button class="btn sm ghost" data-act="lbxF" data-v="ember" style="width:auto">${ic('book')} Start from Ember's</button></div></section>`
+          : `<section class="card stack lb-empty" id="lbAll"><h2>Make something once, give it to anyone</h2><p class="small muted">A programme, a recipe, a meal plan, a phase of lessons, a guide. Everything you make is listed here, with who has it.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="lbNew" style="width:auto">${ic('plus')} New</button><button class="btn sm ghost" data-act="lbxF" data-v="ember" style="width:auto">${ic('book')} Start from Ember's</button></div></section>`
     }
-    ${f === 'ember' ? `<p class="small muted">Ember also has ${libOn() ? `<button class="link" data-act="pkgExamples">example packages</button> and ` : ''}${guided() ? `<button class="link" data-act="lbShelf" data-s="habits">a library of habits</button>` : "a library of habits on each client's page"}.</p>` : ''}${rows.length > 200 ? `<p class="tiny muted">The first 200 are shown. Search, or open a shelf, for the rest.</p>` : ''}${foot}`;
+    ${f === 'ember' ? `<p class="small muted">Ember also has ${libOn() ? `<button class="link" data-act="pkgExamples">example phases</button> and ` : ''}${guided() ? `<button class="link" data-act="lbShelf" data-s="habits">a library of habits</button>` : "a library of habits on each client's page"}.</p>` : ''}${rows.length > 200 ? `<p class="tiny muted">The first 200 are shown. Search, or open a shelf, for the rest.</p>` : ''}${foot}`;
 }
 A.lbxF = ({ v }) => {
   LBX.f = v || '';
@@ -534,7 +534,7 @@ function lbReach() {
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${l}<small>${sm}</small></span></button>`,
     tiles = [
       grSample() ? t('tab', 'users', 'Group chats', 'Conversations with several clients', 'data-tab="groups"') : '',
-      grSample() ? t('tab', 'flag', 'Journeys', 'A route travelled by keeping habits', 'data-tab="journeys"') : '',
+      grSample() ? t('tab', 'flag', 'Challenges', 'A route travelled by keeping habits', 'data-tab="journeys"') : '',
       t('coRules', 'bolt', 'Automations', 'What happens by itself'),
     ].filter(Boolean);
   return `<div class="grp">Reach your clients</div><div class="lb-reach">${tiles.join('')}</div>`;

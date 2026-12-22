@@ -554,7 +554,7 @@ function mvCheckHtml() {
     ${p.missed.length ? `<div class="mv-missed"><b class="small">Not brought in</b>${p.missed.map(m => `<span class="tiny muted">${esc(m)}</span>`).join('')}</div>` : ''}</div></div>
     ${MV.err ? `<div class="banner">${ic('label')}<span>${esc(MV.err)}</span></div>` : ''}
     <p class="tiny muted" id="mvNeed">${open ? `Fill in the ${open} marked exercise${open === 1 ? '' : 's'}: the original did not say, or Ember could not read it.` : 'Saved to your programmes, marked as brought over. You can change it there and give it to clients.'}</p></div>
-    <div class="sheet-f"><button class="btn ghost" data-act="mvSkip">Skip this one</button><button class="btn ember" data-act="mvSaveProg" id="mvSave" ${open ? 'disabled' : ''}>Save</button></div>`;
+    <div class="sheet-f"><button class="btn ghost" data-act="mvSkip">Skip this one</button><button class="btn" data-act="mvSaveProg" id="mvSave" ${open ? 'disabled' : ''}>Save</button></div>`;
 }
 const mvCheckLeft = () => {
   const n = queueCounts(MV.q).check;
