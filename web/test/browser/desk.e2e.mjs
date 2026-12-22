@@ -152,6 +152,9 @@ try {
   await step(
     'a check-in opens on one screen: the answers, the week at a glance, what stands out, quick changes',
     async () => {
+      // reviewing goes down the page's own order, so ask for the longest waiting: who leads "with something wrong"
+      // depends on the sample's figures that day
+      await pg.selectOption('[data-on="ckqBy"]', 'old');
       await pg.click('.ckq-list [data-act="ckqSel"]:has-text("Aoife Brennan")');
       await pg.click('.ckq-pv [data-act="cgInboxOpen"]');
       await pg.waitForSelector('#ckrBody');
