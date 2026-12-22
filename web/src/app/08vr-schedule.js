@@ -36,10 +36,18 @@ function pgmStartHtml() {
 }
 
 /* ---------- the programme sheet ---------- */
+/* the first day offered: today, or next Monday for someone still in the last week of the one they are on */
+const pgmFirst = c =>
+  ((st, wk) => (st.progN && wk && st.progWk === wk ? nextMonday() : today()))(c.st || {}, (c.st || {}).progWeeks);
+/* straight to it for one client, from Needs you: their Training behind, the programmes in front */
+A.pgmFor = ({ id }) => {
+  A.coClientAt({ id, t: 'train' });
+  A.pgmOpen();
+};
 A.pgmOpen = () => {
   const c = getClient(CC);
   if (!c) return;
-  PGM = { cid: c.id, q: '', open: '', start: PGM && PGM.cid === c.id ? PGM.start || today() : today() };
+  PGM = { cid: c.id, q: '', open: '', start: PGM && PGM.cid === c.id && PGM.start ? PGM.start : pgmFirst(c) };
   const first = esc(c.name.split(' ')[0]),
     st = c.st || {},
     way = (act, icon, title, sub) =>

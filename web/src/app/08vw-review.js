@@ -431,7 +431,9 @@ function ckrRows(c, k) {
 const ckrTitle = k =>
   (k.kind === 'checkin' ? 'Check-in' : ckLabel(k).replace(/,.*/, '')) +
   (k.created_at ? ', ' + wkDate(dkey(new Date(k.created_at))) : '');
-function ckrPanel(c, k) {
+/* mid: what a phone shows between the answers and the reply (the week, what stands out, quick changes), so the
+   reply is written after them and not above them; on a computer they stand beside the panel */
+function ckrPanel(c, k, mid = '') {
   const first = esc(c.name.split(' ')[0]);
   if (!k) {
     const s = ckStatus(c);
@@ -483,6 +485,7 @@ function ckrPanel(c, k) {
       : `<p class="small muted">No answers in this one.</p>`
   }</div>
   ${photos.length ? `<div class="phg ckr-ph">${photos.map(p => photoTile(p, c.id)).join('')}</div>` : ''}
+  ${mid ? `<div class="ckr-mid">${mid}</div>` : ''}
   <div class="ckr-rp">
     <div class="between"><label for="ckReply"><b>Your reply</b></label><span class="row" style="gap:12px;flex-wrap:wrap"><button class="link small" data-act="snips" data-tour="ck.saved">Saved replies</button>${dictBtn('#ckReply')}</span></div>
     <textarea class="inp" id="ckReply" data-tour="ck.reply" rows="4" maxlength="2000" autocapitalize="sentences" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc(st.overall)}</textarea>
@@ -491,7 +494,7 @@ function ckrPanel(c, k) {
     <div id="ckrVideo">${rvwVideo(k, c)}</div>
     <label class="f small">A link to a recording, if you made one<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
     <div class="ckr-tl" data-tour="ck.overall"><div class="between"><b class="small">How is ${first} doing?</b>${tlBtns(c)}</div><input class="inp" id="tlNote" maxlength="200" value="${esc((tlOf(c) || {}).n || '')}" placeholder="A note to yourself for next week" aria-label="A note to yourself for next week" autocomplete="off"><p class="tiny muted">The colour and the note are yours. ${first} never sees them.</p></div>
-    <button class="btn ember" data-act="cgCkReply" id="ckSend" data-tour="ck.send">${k.feedback ? 'Send the changed reply' : at >= 0 && at < q.length - 1 ? 'Send, and open the next' : 'Send reply'}</button>
+    <button class="btn ember" data-act="cgCkReply" id="ckSend" data-tour="ck.send">${k.feedback ? 'Send the changed reply' : rvNext(k.id, q) ? 'Send, and open the next' : 'Send reply'}</button>
     <p class="tiny muted">${first} gets your words, then each note under the answers it is about. ${coDesk() ? 'Ctrl and Enter sends.' : ''}</p>
   </div></section>`;
 }
@@ -503,6 +506,8 @@ function rvwHtml(c, D) {
   const k = rvwPick(c),
     days = rvwDays(k),
     inline = !CKR.min;
+  if (inline && k && !coDesk())
+    return `<div class="rvw wide ph" id="rvw" data-tour="client.areas">${ckrPanel(c, k, rvwSummary(c, k, D, days) + rvwWeek(c, D, days) + rvwQuick(c, D))}${rvwWeight(c, D)}</div>`;
   return `<div class="rvw wide ${inline ? '' : 'min'}" id="rvw" data-tour="client.areas">${inline ? ckrPanel(c, k) : ''}<div class="rvw-mid">${rvwWeek(c, D, days)}${rvwWeight(c, D)}</div><div class="rvw-side">${rvwSummary(c, k, D, days)}${rvwQuick(c, D)}</div></div>`;
 }
 /* the bar the panel folds to, at the foot of the client's page whatever section is open; from another section it

@@ -30,8 +30,9 @@ test('no action name is defined twice by accident', () => {
   for (const f of readdirSync(dir)
     .filter(n => /^0.*\.js$/.test(n))
     .sort())
-    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^\s*A\.([A-Za-z0-9_]+) = /gm))
-      (seen[m[1]] = seen[m[1]] || []).push(f);
+    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^\s*(?:A\.|(I\.))([A-Za-z0-9_]+) = /gm))
+      // I holds what a field does as it is typed in: the same table, and the same trap
+      (seen[(m[1] || '') + m[2]] = seen[(m[1] || '') + m[2]] || []).push(f);
   const twice = Object.keys(seen)
     .filter(k => seen[k].length > 1)
     .sort();
