@@ -200,3 +200,22 @@ test('nothing here counts an open or a click, and the screens never ask for a cl
   assert.doesNotMatch(src, /pixel|open_rate|click_rate|utm_|track(ing)?[_-]?(id|url)/i);
   assert.doesNotMatch(src, /from\(['"]coach_links|from\(['"]email_/);
 });
+
+test('the same address twice: having unsubscribed or bounced stands, whichever row comes first', () => {
+  const read = (...st) => readContacts([['Email', 'Status'], ...st.map(x => ['eve@m.ie', x])]);
+  for (const st of [
+    ['subscribed', 'unsubscribed'],
+    ['unsubscribed', 'subscribed'],
+    ['pending', 'unsubscribed'],
+    ['unsubscribed', 'pending'],
+  ]) {
+    const r = read(...st);
+    assert.equal(r.rows.length, 1);
+    assert.equal(r.rows[0].unsub, true, st.join());
+    assert.deepEqual([r.marked, r.unsure, r.twice], [1, 0, 1]);
+  }
+  assert.equal(read('subscribed', 'cleaned').rows[0].bounced, true);
+  const joined = read('pending', 'subscribed');
+  assert.deepEqual([joined.rows.length, joined.unsure, !!joined.rows[0].unsub], [1, 0, false]);
+  assert.deepEqual([read('pending', 'pending').rows.length, read('pending', 'pending').unsure], [0, 1]);
+});

@@ -71,7 +71,7 @@ function callBtn(kind, ref, at, mins, words, cls = 'btn sm ember') {
   return `<button class="${cls}" data-act="callStart" data-k="${kind}" data-id="${esc(ref)}" data-tour="call.start">${ic('video')} ${esc(words)}</button>`;
 }
 const callSalesBtn = c =>
-  c && !c.cancelledAt && !c.outcome && !SLS.sample
+  c && !c.cancelledAt && !c.outcome && !SLS.sample && !bookedElsewhere(c.type)
     ? callBtn('sales', c.id, c.at, c.mins, 'Start the call in Ember')
     : '';
 

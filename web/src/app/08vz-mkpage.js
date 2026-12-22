@@ -498,8 +498,7 @@ function mkpCapture() {
     refer: !!FEATURES.referLink,
     email: !!(MH.live && MH.live.email === 'live'),
     quizzes: typeof WPD !== 'undefined' && WPD.items ? (WPD.items.forms || []).filter(f => f.quiz && f.live).length : 0,
-    hooks: mhkCount(),
-    hooksWait: mhkWaiting(),
+    hooks: cnCount(),
   });
   const cards = ways
     .map(
@@ -533,7 +532,7 @@ function mkpWayAct(w) {
     return CG.page && CG.page.slug
       ? b('wpFormOpen', w.st.on ? 'Make another' : 'Start from “What should I focus on?”', 'data-starter="1"')
       : b('mkpBuild', 'Build your page first');
-  if (w.k === 'apps') return b('mhkOpen', w.st.on ? 'Your addresses' : 'Make an address');
+  if (w.k === 'apps') return b('cnOpen', w.st.on ? 'Your connections' : 'Connect one');
   if (w.k === 'hand') return b('mkpGo', 'Add someone in Sales', 'data-to="sales"');
   return '';
 }

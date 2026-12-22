@@ -1,9 +1,9 @@
 // @ts-check
-// Two more ways in from the Marketing rethink's round 3 (owner's approval, 17 December 2026, "Build as written,
+// A way in from the Marketing rethink's round 3 (owner's approval, 17 December 2026, "Build as written,
 // three rounds", of https://claude.ai/artifact/LebR4RnFTfK2BJyNeNRCT3): a quiz, which is one of the coach's forms
-// on their own with results, and an address another app (Zapier, Make, a form builder) sends a lead to. Both land
-// in Sales as someone new through sales_lead_inbound. These are the rules and every word; 08vz-mkcapture.js draws
-// them. The database counts a quiz's result (coach_page_quiz_result) the same way quizResultOf does here.
+// on their own with results. It lands in Sales as someone new through sales_lead_inbound. These are the rules and
+// every word. The other way in of that round, an address another app sends to, is on the Connections page
+// (connect.js). The database counts a quiz's result (coach_page_quiz_result) the same way quizResultOf does here.
 
 /** The most results a quiz has, and the fewest. */
 export const QUIZ_MAX = 4;
@@ -155,54 +155,4 @@ export function quizResultOf(qs, quiz, answers) {
     }
   });
   return best < 0 ? null : res[best];
-}
-
-/* ---------- an address for other apps ---------- */
-
-/** The most addresses a coach keeps; the database holds the same (mkt_hook_make). */
-export const HOOK_MAX = 5;
-
-/** The address another app posts to. The key is shown once, when it is made. */
-export const hookUrl = (site, key) => `${site}/_in/${key}`;
-
-/**
- * Words for the Other apps sheet. Drafts for the owner and Cillian.
- */
-export const HOOK_WORDS = Object.freeze({
-  intro:
-    'Another app you use can put someone straight into Sales as new, through Zapier or Make, or any app that lets you choose the fields it sends. Make an address, paste it into that app, and send a name and email with each one.',
-  once: 'Copy this address now. Ember keeps only a scrambled copy of it, so it cannot be shown again. If it is lost, remove it and make another.',
-  health:
-    'Ember leaves out an answer to a question that reads as about health, weight, injury or anything medical before anything is saved. Keep such questions out of the other app anyway.',
-  mail: 'They are treated as an enquiry: you are told at once, and once Ember sends email they get the same short note your page’s form sends.',
-  limit: 'Each address takes up to 60 an hour.',
-  off: 'Nothing sent here is kept until Ember opens coaches’ pages to the public. Until then the other app is told to try again later.',
-});
-
-/**
- * What to send, as an example a coach pastes into the other app: JSON with the fields Ember reads.
- */
-export const HOOK_EXAMPLE = JSON.stringify(
-  {
-    first_name: 'Aoife',
-    last_name: 'Byrne',
-    email: 'aoife@example.com',
-    phone: '+353 87 123 4567',
-    instagram: 'aoife.trains',
-    answers: [{ q: 'What would you like help with?', a: 'Getting stronger' }],
-  },
-  null,
-  2,
-);
-
-/**
- * A line saying how an address has been used.
- * @param {{ n?: number, last_at?: string|null }} h
- * @param {(iso: string) => string} [when] how a date reads
- */
-export function hookLine(h, when) {
-  const n = Number(h && h.n) || 0;
-  if (!n) return 'Nothing sent yet';
-  const at = h.last_at && when ? `, last ${when(h.last_at)}` : '';
-  return `${n} sent${at}`;
 }
