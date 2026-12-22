@@ -766,3 +766,44 @@ nav.tabs .tab svg.fill {
 .fv-call .grow {
   min-width: 0;
 }
+
+/* the first run's targets: said large in the card and again beside the button, so nobody has to scroll to find them */
+.tg-foot {
+  flex-direction: column;
+}
+.tg-sum {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--s3);
+  font-size: 14px;
+}
+.tg-sum b {
+  font-size: 18px;
+}
+.tg-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+.tg-figs span:first-child {
+  flex-basis: 100%;
+}
+.tg-figs b {
+  display: block;
+  font-size: 20px;
+  line-height: 1.15;
+}
+.tg-figs span:first-child b {
+  font-size: 32px;
+}
+.tg-figs small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* a typed meal worked out as a list, with one button for all of it */
+.tymeal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}

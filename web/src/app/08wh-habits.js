@@ -534,7 +534,7 @@ function todoRows(k) {
       rows.push({
         kind: 'task',
         title: t.label,
-        sub: t.auto ? 'Ticks itself' : '',
+        sub: t.auto ? TASK_HOW[t.auto] || 'Ticks itself' : '',
         auto: !!t.auto,
         done: t.done,
         self: t.done && !!t.auto,

@@ -2115,7 +2115,7 @@ function openTargets(first) {
   // the date of birth given with the health consent sets the age, so it is not asked for again
   if (P.dob && ageOn(P.dob, today()) >= MIN_AGE) TG.age = ageOn(P.dob, today());
   openSheet(
-    `<div class="sheet-h"><h3>${first ? 'Set your daily targets' : 'Targets and profile'}</h3>${first ? '' : `<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button>`}</div><div class="sheet-b" id="tgBody"></div><div class="sheet-f"><button class="btn ${first ? 'ember' : ''}" data-act="saveTargets">${first ? 'Start tracking' : 'Save'}</button></div>`,
+    `<div class="sheet-h"><h3>${first ? 'Set your daily targets' : 'Targets and profile'}</h3>${first ? '' : `<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button>`}</div><div class="sheet-b" id="tgBody"></div><div class="sheet-f ${tgFold() ? 'tg-foot' : ''}">${tgFold() ? '<div class="tg-sum hide" id="tgSum"></div>' : ''}<button class="btn ${first ? 'ember' : ''}" data-act="saveTargets">${first ? 'Start tracking' : 'Save'}</button></div>`,
     true,
   );
   if (first) sheets[sheets.length - 1]._locked = true;
@@ -2164,6 +2164,24 @@ function renderTargets() {
 }
 /* Ember does not set a weight-loss target for someone at or under a healthy weight for their height: the goal
    becomes holding steady, and the card says why and where to find support. */
+/* The first run with an account: the figures are said, large, beside the button that accepts them, and the five
+   boxes to change them wait behind "Change these". They were below the fold, under a form, and read as homework. */
+const tgFold = () => !!(TG.first && guided() && !TG.open);
+A.tgOpen5 = () => {
+  TG.open = true;
+  const c = $('#tgCard');
+  if (c) c.innerHTML = tgCard();
+  tgSum();
+};
+function tgSum() {
+  const el = $('#tgSum');
+  if (!el) return;
+  const on = tgReady() && TG.t.k > 0;
+  el.classList.toggle('hide', !on);
+  el.innerHTML = on
+    ? `<span><b class="tn">${fmt(TG.t.k)}</b> kcal a day</span><span><b class="tn">${fmt(TG.t.p)}</b> g protein</span>${TG.auto ? '<span class="pill">Estimate</span>' : ''}`
+    : '';
+}
 const tgLow = () => TG.goal === 'lose' && TG.cm >= 120 && TG.kg >= 30 && !canLose(TG.kg, TG.cm);
 const tgGoal = () => (tgLow() ? 'keep' : TG.goal);
 const LOW_HELP =
@@ -2211,9 +2229,23 @@ function tgCard() {
       ${tgLow() ? `<div class="banner">${ic('label')}<span>At your height and weight Ember does not set a weight-loss target, so this one holds your weight steady. ${LOW_HELP}</span></div>` : ''}
       ${changed ? `<div class="tg-chg"><span>${TG.auto ? 'Updated to match your details.' : 'Changed.'} Before: <b class="tn">${fmt(o.k)} kcal</b>, ${o.p} g protein.</span><button class="btn sm ghost" data-act="tgRevert">${ic('undo')} Keep the old ones</button></div>` : ''}
       <p class="small muted" id="tgNote">${pace}${s.floored && TG.auto ? ' It is held at a sensible minimum rather than going lower.' : ''}</p>
-      <label class="f">Calories ${was('k', '')}<input class="inp" inputmode="numeric" id="tgK" value="${t.k}" data-on="tgT" data-k="k"></label>
+      ${
+        tgFold()
+          ? `<div class="tg-figs tn">${[
+              ['k', 'kcal'],
+              ['p', 'g protein'],
+              ['c', 'g carbs'],
+              ['f', 'g fat'],
+              ['w', 'ml water'],
+            ]
+              .map(([k, u]) => `<span><b>${fmt(t[k])}</b><small>${u}</small></span>`)
+              .join(
+                '',
+              )}</div><button class="link" data-act="tgOpen5" style="align-self:flex-start">Change these</button></div>`
+          : `<label class="f">Calories ${was('k', '')}<input class="inp" inputmode="numeric" id="tgK" value="${t.k}" data-on="tgT" data-k="k"></label>
       <div class="grid3"><label class="f">Protein g ${was('p', '')}<input class="inp" inputmode="numeric" id="tgP" value="${t.p}" data-on="tgT" data-k="p"></label><label class="f">Carbs g ${was('c', '')}<input class="inp" inputmode="numeric" id="tgC" value="${t.c}" data-on="tgT" data-k="c"></label><label class="f">Fat g ${was('f', '')}<input class="inp" inputmode="numeric" id="tgF" value="${t.f}" data-on="tgT" data-k="f"></label></div>
-      <label class="f">Water ml ${was('w', '')}<input class="inp" inputmode="numeric" id="tgW" value="${t.w}" data-on="tgT" data-k="w"></label></div>`;
+      <label class="f">Water ml ${was('w', '')}<input class="inp" inputmode="numeric" id="tgW" value="${t.w}" data-on="tgT" data-k="w"></label></div>`
+      }`;
 }
 /* touched: something about the person changed, so the targets follow it */
 const tgReady = () => !!TG.sex && TG.age >= MIN_AGE && TG.cm >= 120 && TG.kg >= 30;
@@ -2223,10 +2255,14 @@ function tgRecalc(full, touched) {
     const s = calcTargets({ ...TG, goal: tgGoal() });
     TG.t = { k: s.k, p: s.p, c: s.c, f: s.f, w: s.w };
   }
-  if (full) return renderTargets();
+  if (full) {
+    tgSum();
+    return renderTargets();
+  }
   const c = $('#tgCard');
   if (c) c.innerHTML = tgCard();
   tgSaveLabel();
+  tgSum();
 }
 function tgSaveLabel() {
   const b = topSheet() && topSheet().querySelector('[data-act="saveTargets"]');
@@ -2253,6 +2289,7 @@ I.tgT = el => {
   TG.t[el.dataset.k] = r0(num(el.value));
   TG.auto = false;
   tgSaveLabel();
+  tgSum();
   clearTimeout(TG.tm);
   TG.tm = setTimeout(() => {
     if (TG && $('#tgCard') && document.activeElement && !document.activeElement.closest('#tgCard'))

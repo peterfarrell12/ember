@@ -96,6 +96,7 @@ export const MODULES = [
   'cycle.js',
   'cyclehealth.js',
   'shortcuts.js',
+  'typedmeal.js',
   'business.js',
   'push.js',
   'mailsender.js',
