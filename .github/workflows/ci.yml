@@ -141,6 +141,9 @@ jobs:
       - name: Community's home (the coach's own groups only, a question unanswered, someone to welcome, quiet chats and travellers, names they chose)
         working-directory: supabase
         run: npm run test:community
+      - name: A message sent again is there once (both conversations, the wall round a group, only the sender's own id)
+        working-directory: supabase
+        run: npm run test:sendonce
       - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
         working-directory: supabase
         run: npm run test:sales
@@ -233,6 +236,10 @@ jobs:
           npm run test:squads
           npm run test:coach
           npm run test:usage
+      - name: Nothing lost or doubled on a bad signal (two devices, answers lost, reloads part-way, a new version arriving)
+        run: |
+          cd web
+          npm run qa:saving
       - name: Payments in a real browser, with the test playing Stripe (set up, ask, pay, stop, end)
         run: |
           cd supabase

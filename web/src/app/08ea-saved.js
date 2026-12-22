@@ -232,7 +232,7 @@ function savedDraw() {
         ? n
           ? 'No signal. What you add is kept on this device and sends by itself.'
           : 'No signal. You can carry on: what you add is kept on this device.'
-        : 'Still saving. It is kept on this device until it has gone.',
+        : 'Still saving. Kept on this device until it is sent.',
     html = `${ic(bad ? 'alert' : 'clock')}<span class="grow">${words}</span>${n ? `<b>See what</b>` : ''}`;
   SVD.shown = k;
   if (SVD.html !== html) bar.innerHTML = SVD.html = html;

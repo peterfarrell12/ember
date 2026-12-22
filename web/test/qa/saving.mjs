@@ -284,6 +284,47 @@ try {
     assert.equal(await b.locator('#chBody .bub:has-text("of two")').count(), 2);
   });
 
+  await step('the line, the list and a waiting message fit every width, in light and dark', async () => {
+    await closeSheets(b);
+    net(b, 'off');
+    await eat(b);
+    await act(b, 'chat', { id: 'me' });
+    await b.waitForSelector('#chT');
+    await type(b, 'Will the gym on the long road out of town be open early on Saturday, or is it nine again?');
+    await b.waitForSelector('#chBody .bub-w');
+    await closeSheets(b);
+    await until('the line', () => bar(b), 12000);
+    const looks = {
+      page: () => {},
+      list: () => act(b, 'savedOpen', {}),
+      chat: () => act(b, 'chat', { id: 'me' }),
+    };
+    for (const theme of ['light', 'dark']) {
+      await b.emulateMedia({ colorScheme: theme });
+      for (const w of [320, 390, 1280, 1440]) {
+        await b.setViewportSize({ width: w, height: w < 500 ? 780 : 860 });
+        for (const [k, go] of Object.entries(looks)) {
+          await go();
+          await settle(b, 450);
+          if (out) await b.screenshot({ path: path.join(out, `look-${k}-${w}-${theme}.png`) });
+          const wide = await b.evaluate(() =>
+            [document.documentElement, ...document.querySelectorAll('#saveBar, #svdList, #chBody')]
+              .filter(e => e.scrollWidth > e.clientWidth + 1)
+              .map(e => e.id || e.tagName),
+          );
+          assert.deepEqual(wide, [], `${k} at ${w} ${theme} runs off the side`);
+          await closeSheets(b);
+        }
+      }
+    }
+    await b.emulateMedia({ colorScheme: 'light' });
+    await b.setViewportSize({ width: 390, height: 844 });
+    net(b, 'on');
+    await until('nothing waiting', async () => !(await bar(b)) || /Everything/.test(await bar(b)), 40000);
+    await act(b, 'chat', { id: 'me' });
+    await b.waitForSelector('#chT');
+  });
+
   await step('Send pressed twice quickly sends once', async () => {
     await fillSure(b, '#chT', 'Pressed twice');
     await b.evaluate(() => {
