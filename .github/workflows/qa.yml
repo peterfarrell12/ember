@@ -57,6 +57,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # the local Supabase listens on 54320 to 54329, which Linux may also hand to an outgoing connection: when it did,
+      # the database could not start ("address already in use") and the job failed before any test ran
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start a local Supabase with the migrations applied
         working-directory: supabase
         run: |
@@ -93,6 +97,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # the local Supabase listens on 54320 to 54329, which Linux may also hand to an outgoing connection: when it did,
+      # the database could not start ("address already in use") and the job failed before any test ran
+      - name: Keep Supabase's ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start a local Supabase with the migrations applied
         working-directory: supabase
         run: |
