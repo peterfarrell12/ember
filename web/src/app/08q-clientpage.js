@@ -761,8 +761,8 @@ I.cvPhone = el => {
 function cvNotes(c, D) {
   const notes = (c.notes || []).slice(0, 12),
     th = threadOf(c),
-    lm = th[th.length - 1],
     un = unreadFrom(c),
+    lm = msgTop(c, th, un),
     log = (D.rec.log || []).slice(0, 20);
   return `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(D.first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : D.first + ': ') + lm.t) : 'Start the thread with ' + esc(D.me ? 'yourself' : D.first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
       ${cvContact(c, D)}

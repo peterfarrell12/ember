@@ -1200,7 +1200,7 @@ try {
       );
       assert.match(
         await text(a, '#main [data-act="coClient"][data-id^="u:"]'),
-        /Bee \| Live[\s\S]*(On track|Check in|Book a call)/,
+        /Bee \|[\s\S]*(On track|Check in|Book a call)/,
       );
       assert.doesNotMatch(over, /Physique/, "nothing on weight unless shared");
       await shot(a, "coach-client-overview", true);

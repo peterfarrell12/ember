@@ -972,6 +972,7 @@ async function assignItem(cid, what, id, start, quiet) {
       return false;
     if (prog) {
       recOf(cid).progId = id;
+      recOf(cid).progGave = today(); // so nobody is asked to plan what is already with the client (progLined)
       if (on) recOf(cid).progOn = on;
       else delete recOf(cid).progOn;
       saveCO();

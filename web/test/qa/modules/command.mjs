@@ -182,5 +182,10 @@ export default {
       'src:export function endAsks',
       'test:endAsks',
     ]),
+    f(
+      'Coach’s day',
+      'Needs you says each thing once, oldest check-in first, and a next programme already sent is not asked for',
+      ['src:ATTN_OWN_ROW', 'src:export function progLined', 'test:progLined', 'test:no row says the same thing twice'],
+    ),
   ],
 };

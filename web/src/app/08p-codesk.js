@@ -298,8 +298,8 @@ const CD_COLS = {
     x => (t => (t.length ? unreadFrom(x.c) * 1e13 + t[t.length - 1].ts : null))(threadOf(x.c)),
     c => {
       const th = threadOf(c),
-        m = th[th.length - 1],
-        n = unreadFrom(c);
+        n = unreadFrom(c),
+        m = msgTop(c, th, n);
       return `<span class="row cd-msg" style="gap:8px">${c.kind === 'me' ? '' : cdMsgBtn(c, true)}${
         m
           ? `<span style="min-width:0"><span class="small ell" style="display:block;${n ? 'font-weight:600' : ''}">${esc((m.f === 'c' ? 'You: ' : '') + m.t)}</span><span class="tiny muted">${niceDate(dkey(new Date(m.ts)))}</span></span>${n ? `<b class="tab-n" style="position:static;flex:none">${n}</b>` : ''}`
@@ -439,12 +439,17 @@ function cdTableBody() {
         const st = c.st || {};
         return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}">
         <td class="pick">${c.kind === 'me' ? '' : `<input type="checkbox" data-act="cdPick" data-id="${c.id}" ${CD.sel.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.name)}">`}</td>
-        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span class="cd-who"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? youPill(c) : kindPill(c)}${guided() ? lifePill(lifeFor(c)) + (lifeQuiet(c) ? '' : lightPill(c)) : engPill(c) + (c.paused ? '<span class="pill">Paused</span>' : '')}${cols.includes('tags') ? '' : tagPills(c)}</span>${guided() ? rvWaitLine(c) : ''}</span><span class="cd-btns">${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}${peekBtn(c)}</span></span></td>
+        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span class="cd-who"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? youPill(c) : kindPill(c)}${guided() ? lifePill(lifeFor(c)) + (lifeQuiet(c) ? '' : lightPill(c)) : engPill(c) + (c.paused ? '<span class="pill">Paused</span>' : '')}${cols.includes('tags') || guided() ? '' : tagPills(c)}</span>${guided() ? (cols.includes('tags') ? '' : cdTagLine(c)) + rvWaitLine(c) : ''}</span><span class="cd-btns">${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}${peekBtn(c)}</span></span></td>
         ${cols.map(k => `<td class="c-${k}">${CD_COLS[k][2](c, st, al)}</td>`).join('')}<td class="cd-ce"></td>
       </tr>`;
       })
       .join('') + inv
   );
+}
+/* a client's tags under their name, as one line of words: as pills, two of them made every row half as tall again */
+function cdTagLine(c) {
+  const t = coTagsOf(c);
+  return t.length ? `<span class="cd-tags" title="${esc(t.join(', '))}">${esc(t.join(' · '))}</span>` : '';
 }
 /* the week: everyone on one screen, a row a client and a square a day, over the last 7, 14 or 30 days (the
    same choice a client's Overview keeps, ovDays). Food against target where it is shared, a dot for a session;

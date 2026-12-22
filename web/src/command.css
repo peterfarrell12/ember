@@ -650,3 +650,22 @@ button.cm-pn:active {
 .sb-list .sb-grp > .sb-gb {
   padding-top: 14px;
 }
+/* finding one person in a long list on a phone */
+.cm-find {
+  display: grid;
+  gap: var(--s2);
+}
+.cm-fc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+}
+.cm-fc .chip-b {
+  padding: 0 var(--s3);
+  font-size: 13px;
+}
+.cm-fc .chip-b[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
