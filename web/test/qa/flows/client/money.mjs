@@ -225,7 +225,7 @@ export default [
         'one message about their coaching',
         async () =>
           ((await admin.from('coach_messages').select('ref').eq('link_id', ctx.link.id)).data || []).filter(
-            m => m.ref && m.ref.k === 'term',
+            m => m.ref && m.ref.k === 'term' && m.ref.id === 'term', // not the "I've paid" from the first step
           ).length === 1,
         15000,
       );

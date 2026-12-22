@@ -87,6 +87,7 @@
     "hawkeye": "node test/qa/hawkeye.mjs",
     "qa:full": "node test/qa/run.mjs --full",
     "qa:client": "node test/qa/client.mjs",
+    "qa:saving": "node test/qa/saving.mjs",
     "qa:own": "node test/qa/own.mjs",
     "qa:call": "node test/qa/call.mjs",
     "qa:sales": "node test/qa/sales.mjs",

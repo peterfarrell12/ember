@@ -522,12 +522,30 @@ function offerNewPassword() {
   LS.del('ember:recover');
   if (Store.durable) A.setPassword({ recover: 1 });
 }
-A.signOut = async () => {
-  for (let i = 0; i < 40 && Store.busy; i++) await sleep(100); // let queued saves finish first
+A.signOut = async ({ sure } = {}) => {
+  if (OUTQ) OUTQ.flush();
+  Store.wake();
+  // let what is on its way finish first
+  for (let i = 0; i < 40 && navigator.onLine !== false && (Store.unsent || (OUTQ && OUTQ.waiting())); i++)
+    await sleep(100);
+  const left = savedList();
+  if (left.length && !sure)
+    return void openSheet(
+      `${sh('Not everything has saved yet')}<div class="sheet-b stack" id="soLeft"><p>${left.length === 1 ? 'One thing you entered is' : left.length + ' things you entered are'} on this device and not in your account yet:</p>${left
+        .slice(0, 6)
+        .map(x => `<div class="svd-r"><b>${esc(x.w)}</b></div>`)
+        .join(
+          '',
+        )}<p class="small muted">Stay signed in until there is signal and they go by themselves. If you sign out now they stay on this device, and go the next time you sign in here.</p></div><div class="sheet-f"><button class="btn ghost" data-act="signOut" data-sure="1">Sign out anyway</button><button class="btn" data-act="close">Stay signed in</button></div>`,
+    );
+  if (OUTQ) OUTQ.stop();
+  if (Store.docs) Store.docs.stop();
   // the copy of the diary kept for opening offline does not stay on a device after its owner signs out
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
+  LS.keys('ember:coach:').forEach(k => LS.del(k)); // nor who their coach is
+  LS.keys(DRAFTS).forEach(k => LS.del(k)); // nor a message kept part-way
   LS.del('ember:wkLast'); // nor the session last finished, kept so it can be opened again
   LS.del('ember:ckrDraft'); // nor a coach's reply to a check-in kept part-way (08vw-review.js)
   try {

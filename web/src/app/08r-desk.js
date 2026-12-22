@@ -503,7 +503,7 @@ function cgAskCard() {
 }
 async function cgAskAnswer(yes) {
   const a = P.offer && P.offer.ask,
-    l = CG.coach;
+    l = yes ? await cgSureNow() : CG.coach;
   if (!a || !l) return;
   if (yes) {
     const share = { ...l.share };
@@ -511,6 +511,7 @@ async function cgAskAnswer(yes) {
     try {
       await (await cgApi()).setShare(l.id, share);
       l.share = share;
+      cgLinkKeep(l);
       CG.sent = '';
       CG.wkSent = {};
     } catch (e) {
@@ -759,7 +760,7 @@ const addedWords = r =>
     .join(', ') || 'Nothing was added.';
 
 /* ---------- one inbox: every conversation, on a computer ---------- */
-const MX = { cid: '', draft: {}, live: false, fast: 0 };
+const MX = { cid: '', draft: draftBox('m'), live: false, fast: 0 };
 function mxThreads() {
   return clientList()
     .filter(c => c.kind !== 'me' && !coArchived(c))

@@ -118,12 +118,13 @@ A.cmtGo = async () => {
     c = getClient(CC);
   if (!text || !c || !CMT) return toast('Write the comment first.');
   $('#cmtGo').disabled = true;
-  if (!(await cgSendMsg(c.link, text, CMT))) return void ($('#cmtGo').disabled = false);
+  const how = await cgSendMsg(c.link, text, CMT);
+  if (!how) return void ($('#cmtGo').disabled = false);
   recOf(c.id).seen = Date.now();
   saveCO();
   closeSheet();
   renderClient();
-  toast('Sent.');
+  toast(sentSay(how, 'Sent.'));
 };
 
 /* ---------- saved replies ---------- */
@@ -197,8 +198,16 @@ A.chatLaterGo = async () => {
   if (!c || !d || isNaN(at.getTime())) return toast('Choose a day and a time.');
   if (at.getTime() < Date.now() + 60000) return toast('Choose a time later than now.');
   $('#clGo').disabled = true;
+  const text = $('#chT').value.trim(),
+    there = () => outboxFor(c.link).some(o => o.body === text && +new Date(o.send_at) === +at);
   try {
-    await (await cgApi()).sendLater(c.link, $('#chT').value.trim(), at.toISOString());
+    try {
+      if (!there()) await (await cgApi()).sendLater(c.link, text, at.toISOString());
+    } catch (e) {
+      // the answer can be lost after the message was kept: looked for before saying it was not
+      await outboxLoad();
+      if (!there()) throw e;
+    }
     $('#chT').value = '';
     if (MX.draft) delete MX.draft[c.id];
     await outboxLoad();

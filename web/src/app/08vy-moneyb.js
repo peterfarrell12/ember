@@ -114,7 +114,7 @@ A.myRenew = async ({ k }, el) => {
   saveProfile();
   const b = $('#myRenew');
   if (b) b.outerHTML = myRenewHtml(esc(CG.coach.coach_name || 'your coach'));
-  toast('Sent to ' + (CG.coach.coach_name || 'your coach'));
+  toast(sentSay(msgSend.how, 'Sent to ' + (CG.coach.coach_name || 'your coach')));
 };
 
 /* B7: a pause moves the term. When a client takes a break the coach chooses what happens to the money, and nothing

@@ -109,11 +109,16 @@ function ovMsgCard(c) {
   const th = threadOf(c),
     n = unreadFrom(c),
     first = c.name.split(' ')[0],
-    last = th.slice(-3);
+    // with what was written here and has not arrived yet, each saying so
+    last = th
+      .concat(
+        (c.link ? outFor(c.link) : []).map(x => ({ id: 'q' + x.cid, f: 'c', t: x.t, ts: x.at, md: x.md, out: x })),
+      )
+      .slice(-3);
   return `<section class="card stack wide ov-msg" id="ovMsg" data-tour="client.msgs"><div class="between"><h2>Messages${n ? ` <span class="pill bad">${n} new</span>` : ''}</h2><button class="link" data-act="chat" data-id="${c.id}">${th.length ? 'See all' : 'Open'}</button></div>
     ${
       last.length
-        ? `<div class="ov-msg-th" data-act="chat" data-id="${c.id}" role="button" tabindex="0" aria-label="Open the conversation with ${esc(c.name)}">${msgRuns(last, { mine: 'c', head: m => (m.ref && m.ref.d ? `<small class="bub-ref">${esc(refWords(m.ref, false))}</small>` : '') }).join('')}</div>`
+        ? `<div class="ov-msg-th" data-act="chat" data-id="${c.id}" role="button" tabindex="0" aria-label="Open the conversation with ${esc(c.name)}">${msgRuns(last, { mine: 'c', foot: m => (m.out ? outSt(m.out) : ''), head: m => (m.ref && m.ref.d ? `<small class="bub-ref">${esc(refWords(m.ref, false))}</small>` : '') }).join('')}</div>`
         : `<p class="small muted">No messages yet. A short note after a session goes a long way.</p>`
     }
     <div class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="ovMsgT" aria-label="Message" rows="1" placeholder="${esc((n ? 'Reply to ' : 'Message ') + first)}" autocapitalize="sentences" data-on="chT">${esc(MX.draft[c.id] || '')}</textarea><button class="btn sm ember" data-act="ovMsgGo" aria-label="Send">${ic('send')}</button></div>
@@ -124,15 +129,20 @@ A.ovMsgGo = async () => {
     c = getClient(CC),
     text = ((box && box.value) || '').trim();
   if (!text || !c) return;
-  const copy = await msgSend(c, text, null, 'c');
-  if (copy === false) return;
+  box.value = ''; // a second tap has nothing to send again
   delete MX.draft[c.id];
+  const copy = await msgSend(c, text, null, 'c');
+  if (copy === false) {
+    MX.draft[c.id] = text;
+    if (box.isConnected && !box.value) box.value = text;
+    return;
+  }
   recOf(c.id).seen = Date.now();
   saveCO();
   renderClient();
   render();
   if (copy) copyText(copy, 'Saved and copied. Paste it into a message to them.');
-  else toast('Sent.');
+  else toast(sentSay(msgSend.how, 'Sent.'));
 };
 /* what is typed on the Overview is kept for the client, as in the conversation itself */
 document.addEventListener('input', e => {

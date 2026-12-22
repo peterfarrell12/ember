@@ -406,7 +406,7 @@ A.dhSend = async () => {
   if (copy) copyText(copy, 'Saved and copied. Paste it into a message to them.');
   else
     toast(
-      (c.kind === 'sample' ? 'Kept with the sample.' : 'Sent to ' + dhFirst(c) + '.') +
+      (c.kind === 'sample' ? 'Kept with the sample.' : sentSay(msgSend.how, 'Sent to ' + dhFirst(c) + '.')) +
         (put
           ? dhFind(key)
             ? ' What is left on their row still needs you.'
