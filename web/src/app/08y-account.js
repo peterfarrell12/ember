@@ -478,7 +478,7 @@ A.signInGo = async () => {
       mode === 'link' && (e.status === 429 || /rate|seconds/i.test(e.message || ''))
         ? 'Too many links asked for. Wait a minute and try again.'
         : mode === 'link' && !code
-          ? 'Could not send the link. Check your connection.'
+          ? 'Could not send the link. Check your connection and try again.'
           : siWhy(e),
     );
   }
@@ -497,7 +497,7 @@ A.setPassword = ({ recover } = {}) => {
   openSheet(
     `${sh(recover ? 'Choose a new password' : 'Set or change your password')}<div class="sheet-b"><p class="small">${recover ? 'You are signed in from the link we sent. Choose a new password for next time.' : 'Your password signs you in on any device, with your email. If you have only used emailed links so far, this adds one.'}</p>
     ${passField('npPass', 'New password', true)}<div id="siMsg" role="alert"></div></div>
-    <div class="sheet-f"><button class="btn ember" data-act="setPasswordGo" id="npGo">Save password</button></div>`,
+    <div class="sheet-f"><button class="btn" data-act="setPasswordGo" id="npGo">Save password</button></div>`,
   );
   setTimeout(() => $('#npPass') && $('#npPass').focus(), 60);
 };
@@ -688,7 +688,7 @@ A.fdWrongGo = async () => {
     if (shared && ADD) renderAddList();
   } catch (e) {
     go.disabled = false;
-    toast('Could not send that. Check your connection.');
+    toast('That did not send. Check your connection and try again.');
   }
 };
 

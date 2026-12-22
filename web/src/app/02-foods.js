@@ -1347,8 +1347,8 @@ const AI_MSG = {
   refused: 'Ember AI could not work with that. Try rewording it.',
   image_rejected: 'That image could not be read. Try another photo.',
   file_rejected: 'That file could not be read. Try a PDF of the programme, or paste it as text.',
-  invalid_json: 'The answer came back garbled. Try again.',
-  upstream_error: 'Connection hiccup. Try again.',
+  invalid_json: 'The answer did not come back whole. Try again.',
+  upstream_error: 'The connection dropped. Try again.',
 };
 function aiError(e) {
   const code = e && e.code;
@@ -1362,7 +1362,7 @@ function aiError(e) {
     AI.images = false;
     return 'Photos cannot be sent to Ember AI in this view.';
   }
-  return AI_MSG[code] || 'Something went wrong. Try again.';
+  return AI_MSG[code] || 'That did not work. Try again.';
 }
 /* Phone photos are far bigger than Claude needs and the big ones get refused, so every image is resized first. */
 async function prepImages(files) {

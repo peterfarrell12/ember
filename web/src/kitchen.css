@@ -44,7 +44,7 @@
 }
 .nv-wd.cov i {
   border-color: var(--ice);
-  color: var(--ice);
+  color: var(--ice-ink);
 }
 .nv-wd.now i {
   border-color: var(--ember);
@@ -343,7 +343,7 @@
   background: var(--surface-2);
 }
 .cb-card .kt-c b {
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .cb-sv {
   display: flex;
@@ -454,6 +454,7 @@
 }
 .nv-log {
   height: 36px;
+  min-height: 0;
   padding: 0 14px;
 }
 @media (max-width: 360px) {

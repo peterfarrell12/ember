@@ -494,7 +494,7 @@ function lessonCounts() {
 function cvCourses(c) {
   const rows = Object.entries(c.less || {});
   return rows.length
-    ? `<section class="card stack" id="cvCourses"><h2>Courses</h2>${rows.map(([n, [d, of]]) => `<div><div class="between small"><span>${esc(n)}</span><b class="tn">${d} of ${of} lessons</b></div><div class="bar ${d === of ? 'good' : ''}" style="margin-top:4px"><i style="width:${of ? Math.round((d / of) * 100) : 0}%"></i></div></div>`).join('')}<p class="tiny muted">You see how far along they are. Name a folder in your vault "Course: ..." and its lines become lessons done in order. End the name with ", one a day" or ", one a week" to release them at that pace.</p></section>`
+    ? `<section class="card stack" id="cvCourses"><h2>Courses</h2>${rows.map(([n, [d, of]]) => `<div><div class="between small"><span>${esc(n)}</span><b class="tn">${d} of ${of} lessons</b></div><div class="bar ${d === of ? 'good' : ''}" style="margin-top:4px"><i style="width:${of ? Math.round((d / of) * 100) : 0}%"></i></div></div>`).join('')}<p class="tiny muted">You see how far along they are. Name a folder in your guides and files "Course: ..." and its lines become lessons done in order. End the name with ", one a day" or ", one a week" to release them at that pace.</p></section>`
     : '';
 }
 

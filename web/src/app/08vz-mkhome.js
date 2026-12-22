@@ -189,7 +189,7 @@ function mhLinks() {
   if (res === undefined)
     return `<section class="card stack" id="mhLinks">${head}<p class="empty">Counting.</p></section>`;
   if (res === null)
-    return `<section class="card stack" id="mhLinks">${head}<p class="empty">This could not be read just now. Check your connection.</p><button class="btn ghost" data-act="mhRetry" style="align-self:center">Try again</button></section>`;
+    return `<section class="card stack" id="mhLinks">${head}<p class="empty">This could not be read just now. Check your connection and try again.</p><button class="btn ghost" data-act="mhRetry" style="align-self:center">Try again</button></section>`;
   const line = mktSourcesLine({ rows, total: res.total }, mhSrcName);
   const any = rows.some(srcRowAny);
   const num = (n, w) =>

@@ -589,8 +589,8 @@ const vaultItem = l => {
 const vaultLine = v => [v.t, v.url, v.note].filter(Boolean).join(' | ');
 const LISTS = {
   extras: {
-    title: 'Their own vault',
-    lead: 'Guides, videos or files for this client only, beside the vault every client gets. One on each line: title | link | a line about it.',
+    title: 'Their own guides and files',
+    lead: 'Guides, videos or files for this client only, beside the ones every client gets. One on each line: title | link | a line about it.',
     blank: 'Links only this client sees: a plan for their trip, a video you made for them.',
     parse: vaultItem,
     show: vaultLine,
@@ -826,10 +826,10 @@ function vaultText(list) {
   return out.join('\n');
 }
 A.coVault = async () => {
-  if (!libOn()) return toast('The vault works between real accounts, signed in.');
+  if (!libOn()) return toast('Guides and files work between real accounts, signed in.');
   if (LIB.items === null) await libLoad();
   while (LIB.busy) await sleep(120); // the page may already be opening the library: the list is drawn from what it finds
-  if (LIB.items === null) return toast('Your vault did not load. Check your connection and try again.');
+  if (LIB.items === null) return toast('Your guides and files did not load. Check your connection and try again.');
   openSheet(
     `${sh('Your links, as a list')}<div class="sheet-b"><p class="small">A quick way to add, reorder or remove many links at once. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is. End the name with ", one a day" or ", one a week" and each lesson opens that long after the one before is done.</p>
     <label class="f">Links<textarea class="inp" id="vtT" rows="11" maxlength="8000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(libLegacy()))}</textarea></label>

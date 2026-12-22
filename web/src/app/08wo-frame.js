@@ -539,7 +539,7 @@ function viewHub() {
   tiles.push(...ecTiles(tile));
   tiles.push(...myJrTiles(tile));
   const squads = squadsOn() ? squadsCard() : '';
-  return `<div class="nv-h1">Hub</div>
+  return `<h1 class="nv-h1">Hub</h1>
   ${co && CG.coach.status === 'paused' ? `<div class="banner">${ic('lock')}<span>You have stopped sharing. ${who} sees nothing until you share again.</span></div>` : ''}
   ${hubCheckin()}
   ${co ? hubCmy() : ''}
@@ -576,7 +576,7 @@ function viewMoreNew() {
         ? `<div class="mgrp"${id ? ` id="${id}"` : ''}>${title ? `<h3>${title}</h3>` : ''}<div class="card mlist">${rows.filter(Boolean).join('')}</div></div>`
         : '',
     conn = [hkOn() ? hkName() : '', whOn() ? 'WHOOP' : '', svOn() ? 'Strava' : ''].filter(Boolean);
-  return `<div class="nv-h1">More</div>
+  return `<h1 class="nv-h1">More</h1>
     <section class="card mo-me" id="moMe"><button class="pav" data-act="setCoachName" aria-label="Change your name">${esc(initials(name))}</button><div class="grow" style="min-width:0"><h2 class="ell">${esc(name)}</h2><small class="muted ell">${co ? 'Coached by ' + esc(fvCoachFirst()) + (since ? ' · since ' + since : '') : Store.account ? esc(Store.account) : 'Your own diary'}</small></div></section>
     <button class="pstrip mo-q" data-act="tab" data-tab="quests" id="moQuests">${ic('flame', 'fill')}<span class="grow" style="min-width:0"><b>${st.count}-day streak</b><small style="white-space:normal">Level ${L} · ${fmt(P.gems)} gems · quests and awards</small></span>${ic('chev-r')}</button>
     ${grp(

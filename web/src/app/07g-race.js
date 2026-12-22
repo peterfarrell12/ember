@@ -385,7 +385,7 @@ A.raceEd = ({ who } = {}) => {
     more: 0,
   };
   openSheet(
-    `${sh(c ? 'Race for ' + c.name.split(' ')[0] : r && !past ? 'Your race' : 'Set your race')}<div class="sheet-b" id="raceEd"></div><div class="sheet-f">${r && !past ? `<button class="btn ghost" style="width:auto" data-act="raceDel" aria-label="Remove this race">${ic('trash')}</button>` : ''}<button class="btn ember" data-act="raceSave" id="raceGo">Save</button></div>`,
+    `${sh(c ? 'Race for ' + c.name.split(' ')[0] : r && !past ? 'Your race' : 'Set your race')}<div class="sheet-b" id="raceEd"></div><div class="sheet-f">${r && !past ? `<button class="btn ghost" style="width:auto" data-act="raceDel" aria-label="Remove this race">${ic('trash')}</button>` : ''}<button class="btn" data-act="raceSave" id="raceGo">Save</button></div>`,
   );
   raceEdDraw();
 };
@@ -496,7 +496,7 @@ A.raceRes = () => {
   const r = myRace();
   if (!r) return;
   openSheet(
-    `${sh('Your finish time')}<div class="sheet-b"><label class="f">Hours, minutes and seconds<input class="inp" id="raceT" inputmode="numeric" placeholder="1:20:00" value="${r.res ? raceTime(r.res) : ''}" autocomplete="off"></label></div><div class="sheet-f"><button class="btn ember" data-act="raceResOk">Save</button></div>`,
+    `${sh('Your finish time')}<div class="sheet-b"><label class="f">Hours, minutes and seconds<input class="inp" id="raceT" inputmode="numeric" placeholder="1:20:00" value="${r.res ? raceTime(r.res) : ''}" autocomplete="off"></label></div><div class="sheet-f"><button class="btn" data-act="raceResOk">Save</button></div>`,
   );
 };
 A.raceResOk = () => {
@@ -594,7 +594,7 @@ A.racePace = ({ who } = {}) => {
     was = simPace(r, last);
   RCP = { who: c ? 'c' : '', r, last, was, pc: r.pc || (was ? Math.round(was / 5) * 5 : 330) };
   openSheet(
-    `${sh('Run pace for ' + raceTime(r.goal))}<div class="sheet-b" id="racePc"></div><div class="sheet-f"><button class="btn ember" data-act="racePaceOk">Save</button></div>`,
+    `${sh('Run pace for ' + raceTime(r.goal))}<div class="sheet-b" id="racePc"></div><div class="sheet-f"><button class="btn" data-act="racePaceOk">Save</button></div>`,
   );
   racePaceDraw();
 };

@@ -185,7 +185,7 @@ function renderCat() {
     : [];
   const pf = coachProfile(),
     tc = trustChecks(pf);
-  b.innerHTML = `${demo ? `<div class="banner">${ic('alert')}<span>Demo catalogue. Every coach, price, qualification and review below is invented to show how this works, and is marked Sample. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : ''}
+  b.innerHTML = `${demo ? `<div class="banner">${ic('alert')}<span>Demo catalogue. Every coach, price, qualification and review below is invented to show how this works, and is marked Sample. <button class="link" data-act="coDropSamples">Put the Sample clients away</button></span></div>` : ''}
     ${owner ? `<button class="crow card" data-act="catMe" style="padding:14px"><span class="av">${esc(initials(pf.name || 'You'))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(pf.name || 'Your profile')}</b><span class="pill gold">You</span></span><span class="small muted" style="display:block">${tc.filter(t => t[1]).length} of ${tc.length} trust checks · ${REVIEWS.length} real review${REVIEWS.length === 1 ? '' : 's'}</span></span>${ic('chev-r')}</button>` : ''}
     ${
       demo

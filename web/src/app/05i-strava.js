@@ -23,7 +23,7 @@ const SV_WHY = {
   strava_busy: 'Strava is busy. Try again in a quarter of an hour.',
   strava_unreachable: 'Strava did not answer. Try again in a minute.',
   session_expired: 'Sign in to Ember again first.',
-  unreachable: 'Could not reach Ember. Check your connection.',
+  unreachable: 'Could not reach Ember. Check your connection and try again.',
 };
 /* The copy on this device, if there is one that may still be shown. One that has reached a week old is
    removed here, whether or not the app is asked to draw it. */

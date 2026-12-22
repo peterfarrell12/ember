@@ -539,7 +539,7 @@ function viewNutrition() {
     isToday = S.date === today(),
     m = isToday ? measuredTdee() : { ok: false };
   warmDay(addDays(S.date, -1));
-  return `<div class="nv-h1">Nutrition</div>
+  return `<h1 class="nv-h1">Nutrition</h1>
   <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${nvStreak()}${nvDayCard(d, t, z)}${nvFluids(d)}${nvDiary(d)}
   ${exerciseCard(d, t)}${svSection(d)}

@@ -845,7 +845,7 @@ function coClients() {
     return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
   };
   const tc = trustChecks(coachProfile());
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
+  return `<div class="between"><h2 class="sec-h pg-t">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
   ${csSetupCard()}
   ${WK ? `<section class="card stack" style="border-color:var(--ember)"><div class="between"><b>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</b><span class="pill gold">In progress</span></div><div class="two"><button class="btn sm ember" data-act="wkResume">Resume</button><button class="btn sm ghost" data-act="wkDiscard">Discard</button></div></section>` : ''}
   <div class="two">${coachingOn() ? `<button class="act" data-act="cgPage">${ic('flag')}<span>Your page<small>${CG.page ? 'Your link ends #c=' + esc(CG.page.slug) : 'A link people can apply from'}</small></span></button>` : `<button class="act" data-act="coProfile">${ic('shield')}<span>Your profile<small>${tc.filter(t => t[1]).length} of ${tc.length} trust checks</small></span></button>`}${FEATURES.community ? `<button class="act" data-act="catalogue">${ic('search')}<span>Coach catalogue<small>How clients find you</small></span></button>` : `<button class="act" data-act="cgInvite">${ic('link')}<span>Invite a client<small>They choose what you see</small></span></button>`}</div>${cgInvitesCard()}${coBriefCard()}${coQueueCard(6)}
@@ -853,8 +853,8 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button>${fmrLink()}<button class="link" data-act="coHeat">Everyone, day by day</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
-  ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Move clients from another app</button>${fmrLink()}<button class="link" data-act="coHeat">Everyone, day by day</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Put the Sample clients away</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show the Sample clients</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
 /* over any page while the Sample clients are switched on, with the way back to the coach's own */
@@ -913,7 +913,7 @@ async function pushAssign(uid, part, val) {
     await ref.set(data);
     return true;
   } catch (e) {
-    toast('That could not be sent to the client. Check your connection.');
+    toast('That could not be sent to the client. Check your connection and try again.');
     return false;
   }
 }
@@ -1308,7 +1308,7 @@ function coFeed() {
     .flatMap(c => (c.ev || []).map(e => ({ ...e, c })))
     .sort((a, b) => (a.d < b.d ? 1 : -1))
     .slice(0, 40);
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Feed</h2></div>
+  return `<div class="between"><h2 class="sec-h pg-t">Feed</h2></div>
   ${inboxCard()}
   ${squadCard()}
   ${ev.length ? `<section class="card" style="padding:4px 14px">${ev.map(e => `<div class="lk-row"><button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span><span class="tiny muted">${niceDate(e.d)}</span></span></button>${likeBtn(e.c, e)}</div>`).join('')}</section>` : `<p class="empty">Sessions, check-ins and weigh-ins from your clients will show up here.</p>`}`;

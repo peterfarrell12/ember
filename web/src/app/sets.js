@@ -58,7 +58,7 @@ export function setOnWhy(r) {
   if (no === 'prompt')
     return n + ' still has a prompt in square brackets. Put your own words in its place, then send yourself a test.';
   if (no === 'no_test') return n + ' has not been tested as it stands. Open it and send yourself a test.';
-  return 'It could not be switched on. Check your connection.';
+  return 'It could not be switched on. Check your connection and try again.';
 }
 
 /** the gap before an email, in words. @param {number} gap @param {number} i its place, from 0 */

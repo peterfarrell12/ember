@@ -116,7 +116,7 @@ function ovMsgCard(c) {
         ? `<div class="ov-msg-th" data-act="chat" data-id="${c.id}" role="button" tabindex="0" aria-label="Open the conversation with ${esc(c.name)}">${msgRuns(last, { mine: 'c', head: m => (m.ref && m.ref.d ? `<small class="bub-ref">${esc(refWords(m.ref, false))}</small>` : '') }).join('')}</div>`
         : `<p class="small muted">No messages yet. A short note after a session goes a long way.</p>`
     }
-    <div class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="ovMsgT" rows="1" placeholder="${esc((n ? 'Reply to ' : 'Message ') + first)}" autocapitalize="sentences" data-on="chT">${esc(MX.draft[c.id] || '')}</textarea><button class="btn sm ember" data-act="ovMsgGo" aria-label="Send">${ic('send')}</button></div>
+    <div class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="ovMsgT" aria-label="Message" rows="1" placeholder="${esc((n ? 'Reply to ' : 'Message ') + first)}" autocapitalize="sentences" data-on="chT">${esc(MX.draft[c.id] || '')}</textarea><button class="btn sm ember" data-act="ovMsgGo" aria-label="Send">${ic('send')}</button></div>
     ${c.kind === 'manual' ? `<p class="tiny muted">${esc(first)} is not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.</p>` : c.kind === 'sample' ? `<p class="tiny muted">Sample client. Nothing is sent anywhere.</p>` : ''}</section>`;
 }
 A.ovMsgGo = async () => {

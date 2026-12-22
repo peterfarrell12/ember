@@ -192,7 +192,7 @@ I.tpzN = el => {
 };
 /* a sample client's terms change on this device only */
 function trmSampleSet(c, r, words, shut = true) {
-  if (!r || !r.ok) return toast('That did not go through.');
+  if (!r || !r.ok) return toast('That did not go through. Try again.');
   trmSample(c).terms = r.terms;
   if (shut) closeSheet();
   toast(words + ' Kept on this device: a sample client is never sent anywhere.');
