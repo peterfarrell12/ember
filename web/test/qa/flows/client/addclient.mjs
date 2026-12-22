@@ -67,7 +67,16 @@ export default [
       await f.click('#cjGo');
       // nothing was switched on: Ember asks once before leaving it so
       await f.click('[data-act="cgJoinNone"]');
-      await f.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+      // if the sheet stays, say what it says: the join was refused, or never answered
+      await f
+        .waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 })
+        .catch(async e => {
+          const busy = await f.locator('#cjGo').isDisabled();
+          const says = (await text(f, '#cjBody')).slice(0, 400);
+          throw new Error(`the join sheet is still open (Join is ${busy ? 'still working' : 'ready again'}): ${says}`, {
+            cause: e,
+          });
+        });
       await ctx.settle(f, 800);
       if (await f.locator('#tgBody').count()) await L.targets(f, 'Male');
       await ctx.closeSheets(f);
