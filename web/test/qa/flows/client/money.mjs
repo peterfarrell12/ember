@@ -225,7 +225,8 @@ export default [
         'one message about their coaching',
         async () =>
           ((await admin.from('coach_messages').select('ref').eq('link_id', ctx.link.id)).data || []).filter(
-            m => m.ref && m.ref.k === 'term',
+            // the "I've paid" message from an earlier step is about the term too, so count only this kind
+            m => m.ref && m.ref.k === 'term' && m.ref.id === 'term',
           ).length === 1,
         15000,
       );

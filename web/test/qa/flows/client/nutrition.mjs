@@ -59,6 +59,8 @@ export default [
         const d3 = (s.list || []).find(x => x.n === 'Vitamin D3');
         return !!(d3 && d3.code === 'BEE10' && d3.st && (s.stacks || []).some(m => m.sid === d3.st && m.from));
       });
+      // the sheet is drawn once the server has answered the app, a moment after the row is there to read
+      await a.waitForFunction(() => /Vitamin D3/.test((document.querySelector('#nfStacks') || {}).textContent || ''));
       assert.match(await text(a, '#nfStacks'), /Morning stack[\s\S]*Vitamin D3[\s\S]*2,000 IU/);
       await ctx.closeSheets(a);
     },
