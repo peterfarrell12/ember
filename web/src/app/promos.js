@@ -204,11 +204,15 @@ export function mailSync(list, camps, at = Date.now()) {
   }
   return n ? out : null;
 }
-/** the emails set to go that no piece of the plan names, as rows for Going out next. @param {unknown} list @param {any[]} camps */
-export function plannedMails(list, camps) {
+/**
+ * The emails set to go that no piece of the plan names, as rows for Going out next; with 'sent' in `states`, those
+ * that went, on the day they did.
+ * @param {unknown} list @param {any[]} camps @param {string[]} [states]
+ */
+export function plannedMails(list, camps, states = ['scheduled']) {
   const have = new Set(contentClean(list).map(p => p.mail));
   return camps
-    .filter(c => c.state === 'scheduled' && !have.has(c.id) && whenOf(c.send_at))
+    .filter(c => states.includes(c.state) && !have.has(c.id) && whenOf(c.sent_at || c.send_at))
     .map(c => ({
       id:
         'cm' +
@@ -224,7 +228,7 @@ export function plannedMails(list, camps) {
       mail: c.id,
       link: '',
       at: 0,
-      ...whenOf(c.send_at),
+      ...whenOf(c.sent_at || c.send_at),
     }));
 }
 

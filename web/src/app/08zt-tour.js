@@ -97,7 +97,7 @@ function tuHome() {
   if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() !== 'c') A.cmHalf({ h: 'c' });
 }
 /* whether this chapter's page is the rebuilt one, which has its own words (nw in tours.js) */
-const tuNew = ch => (ch.area === 'mkt' ? mnOn() : ch.id === 'co-cal' ? jnOn() : snOn());
+const tuNew = ch => (ch.area === 'mkt' ? mnOn() : ['co-cal', 'co-start', 'co-desk'].includes(ch.id) ? jnOn() : snOn());
 /* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
 async function tuSales(then) {
   closeAll();

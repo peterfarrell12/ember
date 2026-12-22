@@ -12,6 +12,7 @@ const MQ = {
   id: '', // the promotion that is open
   all: false, // every piece, not the next few
   posts: undefined, // coach_posts_mine's answer
+  got: false, // whether it has truly answered: until then nobody is told a post is theirs to put up
   res: undefined, // mkt_sources' answer for as long as the promotions have run
   at: 0,
   loading: false,
@@ -94,7 +95,7 @@ async function mqLoad(force) {
         ? mkRpc('mkt_sources', { p_from: from > oldest ? from : oldest, p_to: mcToday() }).catch(() => null)
         : Promise.resolve(null),
     ]);
-    if (posts) MQ.posts = posts;
+    if (posts) Object.assign(MQ, { posts, got: true });
     MQ.posts = MQ.posts || { live: [], rows: [] };
     MQ.res = res || MQ.res || null;
     mqPosted();
@@ -897,16 +898,24 @@ A.mqKeep = async () => {
   if (was) {
     const goes = p.d && pieceAt(p) > Date.now() + 6e4 && p.cap;
     MQ.busy = 'keep';
-    const ok = goes ? await mqClock(p) : await mqStop(p, true);
+    const failed = (mqX().rows[p.id] || {}).state === 'failed',
+      on = goes && (await mqClock(p)),
+      // one that failed can still be moved where it cannot be scheduled again (no notifications on this device)
+      ok = on || ((!goes || failed) && (await mqStop(p, true)));
     MQ.busy = '';
     if (!ok) return;
-    off = !goes;
+    off = !on;
     if (off) p.sch = 0;
   }
   if (!was || off) if (!mqKeepIt()) return;
   closeAll();
   render();
-  if (off) return toast('Saved, and taken off the clock. Give it words and a time still to come to put it back on.');
+  if (off)
+    return toast(
+      p.cap && pieceAt(p) > Date.now()
+        ? 'Saved, but not scheduled. Open it to schedule it, or post it yourself on the day.'
+        : 'Saved, and taken off the clock. Give it words and a time still to come to put it back on.',
+    );
   toast(isNew ? `On your calendar${p.d ? ' for ' + mcDay(p.d) : ''}.` : 'Saved.');
 };
 A.mqDel = async () => {

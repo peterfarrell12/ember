@@ -53,12 +53,16 @@ function cclOut(k) {
   if (!CCL_OUT) {
     const x = mqX();
     CCL_OUT = new Map();
-    for (const p of mqList()) if (p.d) CCL_OUT.set(p.d, [...(CCL_OUT.get(p.d) || []), { p, st: pieceState(p, x) }]);
+    // what went and is on no plan is here too, so a day gone by still says what was sent
+    const gone = plannedMails(mcList(), MK.camps || [], ['sending', 'sent']);
+    for (const p of [...mqList(), ...gone])
+      if (p.d) CCL_OUT.set(p.d, [...(CCL_OUT.get(p.d) || []), { p, st: pieceState(p, x) }]);
     setTimeout(() => (CCL_OUT = null));
   }
   return (CCL_OUT.get(k) || []).map(({ p, st }) => ({
     c: { id: '', name: p.title || (pieceKind(p) === 'email' ? 'An email' : 'A post'), kind: 'out' },
     out: p.id,
+    camp: st === 'sent' ? p.mail : '',
     mail: pieceKind(p) === 'email',
     g: 'out',
     it: {
@@ -66,7 +70,16 @@ function cclOut(k) {
       icon: { email: 'send', story: 'camera', post: 'pen' }[pieceKind(p)],
       done: st === 'done' || st === 'sent' ? 1 : 0,
       label: pieceWhere(p, st),
-      sub: { draft: 'Not scheduled yet', done: 'Posted', sent: 'Sent', copy: 'For you to post' }[st] || '',
+      // whose job a post is waits for the server's answer
+      sub:
+        MQ.got || pieceKind(p) === 'email'
+          ? {
+              draft: 'Not scheduled yet',
+              done: 'Posted',
+              sent: 'Sent',
+              copy: k > today() ? 'You post this one' : 'For you to post',
+            }[st] || ''
+          : '',
       tm: pieceTime(p),
     },
   }));
@@ -109,13 +122,40 @@ const cclOnly = () =>
         ([k, w]) => `<option value="${k}" ${k === CCL.only ? 'selected' : ''}>${w}</option>`,
       ).join('')}</select>`
     : '';
-const cclKey = () =>
-  jnOn()
-    ? `<div class="row small ccl-key" id="cclKey">${cclFilters()
-        .filter(([k]) => k !== 'all')
-        .map(([k, w]) => `<span class="a-${k}"><i></i>${w}</span>`)
-        .join('')}</div>`
-    : '';
+/* a sample left on would leave the coach's own out of the calendar without a word */
+const cclSamples = () =>
+  !jnOn()
+    ? ''
+    : [
+        slOn() && SLS.sample ? ['Your own leads and calls', 'slSampleOff'] : null,
+        mnOn() && MQ.sample ? ['Your own posts and emails', 'mqSample'] : null,
+      ]
+        .filter(Boolean)
+        .map(
+          ([w, act]) =>
+            `<div class="banner ccl-smp">${ic('users')}<span>${w} are not here while the sample is on. <button class="link" data-act="${act}">Show mine</button></span></div>`,
+        )
+        .join('');
+/* a day of the week view in a few rows: more than three clients' sessions, or things set, are said as one */
+function cclBrief(list, k) {
+  if (!jnOn() || cclNow() !== 'all') return list.map(x => cclRow(x, k, true)).join('');
+  const many = { ck: 'check-ins', train: 'sessions', set: 'things you set' };
+  let out = '';
+  for (const x of list) {
+    const of = many[x.g] ? list.filter(y => y.g === x.g) : [];
+    if (of.length <= 3) out += cclRow(x, k, true);
+    else if (of[0] === x) {
+      const done = of.filter(y => y.it.done).length;
+      out += `<button class="cal-it ccl-it a-c" data-act="cclSel" data-d="${k}" data-to="m"><span class="grow"><b>${of.length} ${many[x.g]}</b><small class="muted" style="display:block">${done ? `${done === of.length ? 'All' : done} done` : 'See them'}</small></span></button>`;
+    }
+  }
+  return out;
+}
+/* an email that has gone opens on its own page, with who got it */
+A.cclMail = ({ id }) => {
+  A.mkOpen({ sub: 'camps' });
+  A.mkCamp({ id });
+};
 I.cclOnly = el => {
   CCL.only = CCL_F.some(([k]) => k === el.value) ? el.value : 'all';
   render();
@@ -146,13 +186,18 @@ function snByPromo(r) {
   if (!list.length) return '';
   snPromoLoad(r);
   if (SNP.key !== r.from + ':' + r.to || !SNP.res) return '';
-  const rows = list.map(p => ({ p, f: promoFigs(p, SNP.res) })).filter(x => x.f.leads || x.f.won || x.f.calls);
+  // every promotion that ran in the period, one that brought nobody too
+  const rows = list
+    .map(p => ({ p, f: promoFigs(p, SNP.res) }))
+    .filter(
+      ({ p, f }) => f.leads || f.won || f.calls || (!p.end && (!p.on || p.on <= r.to) && (!p.till || p.till >= r.from)),
+    );
   return `<section class="card stack" id="snPromos"><h2>By promotion</h2>${
     rows.length
       ? `<table class="sn-from"><thead><tr><th scope="col">Promotion</th><th scope="col">Leads</th><th scope="col">Calls</th><th scope="col">Joined</th></tr></thead><tbody>${rows
           .map(
             ({ p, f }) =>
-              `<tr><th scope="row"><button class="link" data-act="mqPromo" data-id="${esc(p.id)}">${esc(p.n)}</button></th><td class="tn">${f.leads ? `<button class="link" data-act="slOpen" data-link="${esc(p.link)}" data-link-name="${esc(p.n)}" aria-label="${f.leads} from ${esc(p.n)}, see them">${f.leads}</button>` : 0}</td><td class="tn">${f.calls}</td><td class="tn">${f.won}</td></tr>`,
+              `<tr><th scope="row"><button class="link" data-act="mqPromo" data-id="${esc(p.id)}">${esc(p.n)}</button></th><td class="tn">${f.leads ? `<button class="link" data-act="slOpen" data-link="${esc(p.link)}" data-link-name="${esc(p.n)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" aria-label="${f.leads} from ${esc(p.n)}, see them">${f.leads}</button>` : 0}</td><td class="tn">${f.calls}</td><td class="tn">${f.won}</td></tr>`,
           )
           .join(
             '',
@@ -165,8 +210,10 @@ function snByPromo(r) {
 /* one that did not go out, or whose time has come and is the coach's to post; everything else looks after itself */
 function mqQueueRows() {
   if (!mnOn() || MQ.sample) return [];
-  const list = mcList();
-  if (!MQ.at && list.some(p => p.sch)) mqLoad();
+  const list = mcList().filter(p => p.d);
+  if (!list.length) return [];
+  // no row until the server has said what went: a post that is already up must never be asked for again
+  if (!MQ.got) return (mqLoad(), []);
   const x = mqX(),
     now = Date.now();
   return list
@@ -180,6 +227,6 @@ function mqQueueRows() {
       what: st === 'fail' ? 'A post did not go out' : 'Ready for you to post',
       why: pieceWhere(p, st),
       go: 'Open',
-      act: `data-act="mqOpenPiece" data-id="${esc(p.id)}"`,
+      act: `data-act="mqOpen" data-id="${esc(p.id)}"`,
     }));
 }

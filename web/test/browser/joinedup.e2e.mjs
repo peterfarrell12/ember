@@ -210,7 +210,7 @@ await step('the calendar has a follow-up due today, by name, and the hours peopl
   assert.match(await text(pg, '#cclDay'), /Follow-ups 1 Brian Walsh Send him the prices/);
   assert.match(await text(pg, '#cclDay'), /People can book 09:00 to 17:00/);
   assert.equal(await pg.locator('#cclHours').count(), 1);
-  assert.match(await text(pg, '#cclKey'), /Clients Sales Marketing/);
+  assert.equal(await pg.locator('#cclStats, .cal-lg').count(), 0, 'one key, and the figures folded');
 });
 await step('Clients keeps the narrower choices it always had; Sales shows only Sales', async () => {
   assert.equal(await pg.locator('#cclOnly').count(), 0);
@@ -282,6 +282,10 @@ await step('a post Ember could not send is on Coach Command, and opens', async (
   await settle(pg, 500);
   assert.match(await text(pg, '#coQueue'), /A post did not go out/);
   assert.match(await text(pg, '#coQueue'), /Brian Walsh/);
+  await pg.click('#coQueue [data-act="mqOpen"]');
+  await pg.waitForSelector('#mqEd');
+  await shut(pg);
+  assert.ok(await pg.locator('#coQueue').count(), 'still on Command');
   assert.match(await text(pg, '#cmGlance'), /Leads waiting/);
 });
 await step('Results says what each promotion brought, and its leads open', async () => {

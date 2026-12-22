@@ -84,7 +84,7 @@ function cclSlots(k) {
    signed-in person's own, as the fortnight ahead lists them (slAgendaRows); a row opens the lead in Sales. */
 function cclSales(k) {
   if (typeof slAgendaRows !== 'function') return [];
-  return slAgendaRows(k, k)
+  return slAgendaRows(k, k, jnOn())
     .filter(r => r.k === 'call')
     .map(r => ({
       c: { id: '', name: r.n || 'A lead', kind: 'lead' },
@@ -124,7 +124,7 @@ function cclDay(k, f = cclNow()) {
   );
 }
 /* one line of a day, naming the client */
-const cclLine = x => cclName(x.c.name) + ': ' + x.it.label;
+const cclLine = x => (x.out ? x.c.name : cclName(x.c.name)) + ': ' + x.it.label;
 /* a day of the month in a few words, a line for each kind ("6 sessions", "1 check-in"), with more read aloud */
 function cclSum(list) {
   const n = (a, one, many) => a + ' ' + (a === 1 ? one : many),
@@ -186,10 +186,12 @@ function cclRow(x, k, compact) {
   const { c, it } = x,
     to = x.lead
       ? `data-act="slOpen" data-lead="${esc(x.lead)}"`
-      : x.out
-        ? `data-act="mqOpen" data-id="${esc(x.out)}"`
-        : `data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"`;
-  return `<button class="cal-it ccl-it ${jnOn() ? 'a-' + cclArea(x.g) : ''} ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" ${to}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact && !x.out ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc([it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
+      : x.camp
+        ? `data-act="cclMail" data-id="${esc(x.camp)}"`
+        : x.out
+          ? `data-act="mqOpen" data-id="${esc(x.out)}"`
+          : `data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"`;
+  return `<button class="cal-it ccl-it ${jnOn() ? 'a-' + cclArea(x.g) : ''} ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" ${to}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact && !x.out ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc(compact && jnOn() && it.tm ? it.tm + ' ' + it.label.replace(', ' + it.tm, '') : [it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
 }
 /* the chosen day in full, grouped as the filters are */
 function cclDayFull(k) {
@@ -251,12 +253,24 @@ function cclHead(title, away, navAct) {
 }
 /* the filters, and the calendar link (Google, Apple or Outlook) once that part of Ember is there */
 const cclTools = () =>
-  `<div class="between ccl-tools" style="gap:8px;flex-wrap:wrap"><div class="row wrap ccl-f">${segHtml('cclF', cclFilters(), cclNow())}${cclOnly()}</div>${cclKey()}<div class="row wrap ccl-act">${cclHoursBtn()}${typeof A.calFeed === 'function' ? `<button class="btn sm ghost" data-act="calFeed">${ic('cal')} Add to your calendar</button>` : ''}</div></div>`;
+  `<div class="between ccl-tools" style="gap:8px;flex-wrap:wrap"><div class="row wrap ccl-f">${segHtml('cclF', cclFilters(), cclNow())}${cclOnly()}</div>${jnOn() && !coDesk() ? '' : cclActs()}</div>${cclSamples()}`;
+const cclActs = () =>
+  `<div class="row wrap ccl-act">${cclHoursBtn()}${typeof A.calFeed === 'function' ? `<button class="btn sm ghost" data-act="calFeed">${ic('cal')} Add to your calendar</button>` : ''}</div>`;
 function cclAbout(prep) {
   const n = prep.length,
     samples = prep.some(p => p.c.kind === 'sample');
   if (jnOn())
-    return `${n} client${n === 1 ? '' : 's'}${slOn() ? ', your leads' : ''}${mnOn() ? ' and what you are putting out' : ''}. Press anything to go to that person or post, where it is changed. A client’s days show only what they share with you; habits, meals and anything about a cycle stay on their own calendar.${samples ? ' Clients marked Sample are invented.' : ''}`;
+    return [
+      n ? 'A client’s days show only what they share with you.' : '',
+      samples
+        ? `Sample clients, invented: ${prep
+            .filter(p => p.c.kind === 'sample')
+            .map(p => esc(cclName(p.c.name)))
+            .join(', ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   return `${n} client${n === 1 ? '' : 's'}. Drawn from what each client shares and your own record of them: their training days, sessions they logged, check-ins, calls and what you put on their days. Habits, meals and anything about a cycle stay on each client's own calendar. Paused and archived clients are left out.${samples ? ' Clients marked Sample are invented.' : ''} Open a row to go to that client's calendar on that day, where things are moved or added.`;
 }
 
@@ -286,7 +300,7 @@ function cclDesk(prep) {
     body = `<div class="cal-wk ccl-wk">${weekKeys(sel)
       .map(k => {
         const list = cclDay(k);
-        return `<div class="cal-wd ${k === tk ? 'now' : ''}"><button class="cal-wh" data-act="cclSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${list.map(x => cclRow(x, k, true)).join('') || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}${cclBook(k) ? `<small class="muted ccl-book">${esc(cclBook(k, true))}</small>` : ''}</div></div>`;
+        return `<div class="cal-wd ${k === tk ? 'now' : ''}"><button class="cal-wh" data-act="cclSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${cclBrief(list, k) || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}${cclBook(k) ? `<small class="muted ccl-book">${esc(cclBook(k, true))}</small>` : ''}</div></div>`;
       })
       .join('')}</div>`;
   } else {
@@ -308,12 +322,19 @@ function cclDesk(prep) {
       })
       .join('');
     body = `<div class="cal-m ccl-m" data-tour="ccal.view"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>
-      <div class="row tiny muted cal-lg"><span class="cal-ch train"><i></i>Sessions planned</span><span class="cal-ch train done"><i></i>All done</span><span class="cal-ch miss"><i></i>Training days with nothing logged</span><span class="cal-ch ck"><i></i>Check-ins</span><span class="cal-ch ${jnOn() ? 'a-c' : 'ev done'}"><i></i>Calls and events</span><span class="cal-ch co"><i></i>What you set</span>${jnOn() ? '<span class="cal-ch a-s"><i></i>Sales calls and follow-ups</span>' : ''}${mnOn() ? '<span class="cal-ch a-m"><i></i>Posts and emails</span>' : ''}</div></div>
+      ${jnOn() ? '' : `<div class="row tiny muted cal-lg"><span class="cal-ch train"><i></i>Sessions planned</span><span class="cal-ch train done"><i></i>All done</span><span class="cal-ch miss"><i></i>Training days with nothing logged</span><span class="cal-ch ck"><i></i>Check-ins</span><span class="cal-ch ev done"><i></i>Calls and events</span><span class="cal-ch co"><i></i>What you set</span></div>`}</div>
       <div class="stack cal-day ccl-day" id="cclDay" data-tour="ccal.day"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${cclDayFull(sel)}</div></div>`;
   }
   return `<div class="pg-ccal stack" id="cclPg">${cclHead(title, away, 'cclNav')}
-    <div class="stat4 cal-st wide" id="cclStats">${cclWeekFigures(sel)}</div>
-    <section class="card wide stack" id="cclCal" ${week ? 'data-tour="ccal.view"' : ''}>${cclTools()}${body}<p class="tiny muted">${cclAbout(prep)}</p></section></div>`;
+    ${jnOn() ? '' : `<div class="stat4 cal-st wide" id="cclStats">${cclWeekFigures(sel)}</div>`}
+    <section class="card wide stack" id="cclCal" ${week ? 'data-tour="ccal.view"' : ''}>${cclTools()}${body}${jnOn() ? cclStatsFold(sel) : ''}<p class="tiny muted">${cclAbout(prep)}</p></section></div>`;
+}
+/* the week in figures, folded to a line */
+function cclStatsFold(sel) {
+  const w = weekKeys(sel).flatMap(k => cclDay(k, 'all')),
+    s = w.filter(x => x.g === 'train' && x.it.kind !== 'miss' && x.it.kind !== 'rehab'),
+    calls = w.filter(x => x.g === 'call' || x.g === 'sales').length;
+  return `<details class="cs-stats"><summary>This week: ${s.filter(x => x.it.done).length} of ${s.length} sessions, ${calls} call${calls === 1 ? '' : 's'}</summary><div class="stat4 cal-st">${cclWeekFigures(sel)}</div></details>`;
 }
 /* a phone: the week strip (or the month, pulled open) with the chosen day under it, or the week a row a day */
 function cclPhone(prep) {
@@ -336,7 +357,15 @@ function cclPhone(prep) {
     },
     dir = CCL.dir;
   CCL.dir = 0;
-  const head = csHead({
+  const view = segHtml(
+      'cclV',
+      [
+        ['m', 'Day'],
+        ['w', 'Week'],
+      ],
+      CCL.v,
+    ),
+    head = csHead({
       title: week ? 'Week of ' + wkDate(weekStart(sel)) : monthTitle(mon),
       open,
       tog: 'cclTog',
@@ -353,20 +382,10 @@ function cclPhone(prep) {
           .join('')}</div>`
       : `${csDays({ sel, open, month: mon, mark, act: 'cclSel', can: null, swipe: 'cclStrip', dir, tog: 'cclTog' })}
         <div class="cs-day cal-day ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}" id="cclDay" data-swipe="cclDay" data-tour="ccal.day"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${cclDayFull(sel)}</div>`;
-  return `<div class="pg-ccal stack" id="cclPg"><div class="between"><h1 class="sec-h pg-t">Calendar</h1></div>
-    <section class="card stack cal-ph" id="cclCal" data-tour="ccal.view">${segHtml(
-      'cclV',
-      [
-        ['m', 'Day'],
-        ['w', 'Week'],
-      ],
-      CCL.v,
-    )}${head}${cclTools()}${body}
-    <details class="cs-stats"><summary>This week: ${(() => {
-      const w = weekKeys(sel).flatMap(k => cclDay(k, 'all')),
-        s = w.filter(x => x.g === 'train' && x.it.kind !== 'miss' && x.it.kind !== 'rehab');
-      return `${s.filter(x => x.it.done).length} of ${s.length} sessions, ${w.filter(x => x.g === 'call' || x.g === 'sales').length} calls`;
-    })()}</summary><div class="stat4 cal-st">${cclWeekFigures(sel)}</div></details>
+  return `<div class="pg-ccal stack" id="cclPg"><div class="between"><h1 class="sec-h pg-t">Calendar</h1>${jnOn() ? view : ''}</div>
+    <section class="card stack cal-ph" id="cclCal" data-tour="ccal.view">${jnOn() ? '' : view}${head}${cclTools()}${body}
+    ${cclStatsFold(sel)}
+    ${jnOn() ? cclActs() : ''}
     <p class="tiny muted">${cclAbout(prep)}</p>
     ${csKey({ done: 'Every session that day was done', miss: 'A training day went by with nothing logged, or something you set was not done', note: 'The ring counts everyone’s sessions on the day; the number counts everything on it.' })}</section></div>`;
 }

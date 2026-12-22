@@ -673,16 +673,28 @@ body.mew .mw > .cal-pg {
   border-radius: 2px;
   background: var(--area);
 }
-.ccl-key {
-  gap: var(--s3);
-  color: var(--muted);
+/* the filter is the key: each area's name carries its colour */
+.ccl-f [data-val='c']::before,
+.ccl-f [data-val='s']::before,
+.ccl-f [data-val='m']::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--primary);
 }
-.ccl-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.ccl-f [data-val='s']::before {
+  background: var(--ice);
 }
-.ccl-key i,
+.ccl-f [data-val='m']::before {
+  background: var(--gold);
+}
+.ccl-it.a-s .cal-ic,
+.ccl-it.a-m .cal-ic {
+  color: var(--ink);
+}
 .cal-ch.a-c i,
 .cal-ch.a-s i,
 .cal-ch.a-m i {

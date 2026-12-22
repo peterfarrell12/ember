@@ -1155,8 +1155,8 @@ function slQueueRows() {
   ];
 }
 /* the fortnight ahead (coAgenda) and the calendar feed: a follow-up on its day, a day to come back on. Only the
-   signed-in person's own, as the To do rows; a sample is never there. */
-function slAgendaRows(from, to) {
+   signed-in person's own, as the To do rows; a sample is never there. `past` keeps the calls that have been. */
+function slAgendaRows(from, to, past = false) {
   if (!slOn() || SLS.sample) return [];
   if (SLS.home === undefined) slLoad();
   const me = slMe(),
@@ -1182,7 +1182,7 @@ function slAgendaRows(from, to) {
   // sales calls still to come, on the day and at the time they fall here; the calendar address names the
   // first name and the kind of call, nothing else
   for (const c of SLS.calls || []) {
-    if (c.cancelledAt || c.outcome) continue;
+    if (c.cancelledAt || (c.outcome && !past)) continue;
     if (!slCallMine(c)) continue;
     const at = new Date(c.at),
       p2 = n => String(n).padStart(2, '0'),

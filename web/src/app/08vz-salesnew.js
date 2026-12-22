@@ -686,7 +686,7 @@ function snCalls() {
     !callTypes(SLS.settings).length || SLS.sample
       ? ''
       : live
-        ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small sn-url">${esc(url.replace(/^https?:\/\//, ''))}</p><div class="sn-write-a"><button class="btn sm ember" data-act="slcLinkCopy" data-u="${esc(url)}" id="snBookCopy">${ic('copy')} Copy link</button>${can ? `<button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button>` : ''}<button class="btn sm ghost" data-act="tab" data-tab="ccal">See my calendar</button></div></section>`
+        ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small sn-url">${esc(url.replace(/^https?:\/\//, ''))}</p><div class="sn-write-a"><button class="btn sm ember" data-act="slcLinkCopy" data-u="${esc(url)}" id="snBookCopy">${ic('copy')} Copy link</button>${can ? `<button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button>` : ''}${isCoach() ? '<button class="btn sm ghost" data-act="tab" data-tab="ccal">See my calendar</button>' : ''}</div></section>`
         : can && st
           ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small muted">Not on yet, so nobody can book a call by themselves.</p><div class="sn-write-a"><button class="btn sm" data-act="slCallsEd" data-tab="pages">Turn it on</button><button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button></div></section>`
           : '';

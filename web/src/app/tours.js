@@ -61,6 +61,13 @@ export const TOURS = {
           wide: 'phone',
           t: 'More',
           s: 'Every other page, in the side bar’s groups: Clients, Library, Community and Business, then adding clients and Settings. A heading folds its group away.',
+          nw: {
+            at: 'nav.more',
+            go: 'co.home',
+            wide: 'phone',
+            t: 'More',
+            s: 'Every other page, in the side bar’s groups: Clients, Business, Library and Community, then adding clients and Settings. A heading folds its group away.',
+          },
         },
         {
           at: 'nav.msgs',
@@ -127,6 +134,12 @@ export const TOURS = {
           go: 'co.home',
           t: 'Needs you, first on the page',
           s: 'Everything waiting about someone sits on their row, the most pressing first, with Sales and money beside your clients. The chips above keep one kind.',
+          nw: {
+            at: 'dash.todo',
+            go: 'co.home',
+            t: 'Needs you, first on the page',
+            s: 'Everything waiting on you, the most pressing first: clients, leads, money, and a post that did not go out or is yours to put up. The chips above keep one kind.',
+          },
         },
         {
           at: 'dash.brief',
@@ -496,6 +509,12 @@ export const TOURS = {
           go: 'co.ccalNav',
           t: 'Everyone’s calendar',
           s: 'Calendar puts every client’s days in one month or week: sessions planned and done, check-ins due, calls and what you set.',
+          nw: {
+            at: 'nav.ccal',
+            go: 'co.ccalNav',
+            t: 'One calendar for everything',
+            s: 'Your clients’ days, your calls and follow-ups, and what you are posting, in one month or week.',
+          },
         },
         {
           at: 'ccal.view',
