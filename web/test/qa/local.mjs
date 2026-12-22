@@ -130,7 +130,7 @@ export async function local({ port = 8799, build = true } = {}) {
     const pg = await ctx.newPage();
     pg.qaErrors = [];
     pg.qaWho = p.tag;
-    pg.on('pageerror', e => pg.qaErrors.push('page error: ' + String(e.message || e).slice(0, 300)));
+    pg.on('pageerror', e => pg.qaErrors.push('page error: ' + String(e.stack || e.message || e).slice(0, 700)));
     pg.on('console', m => {
       if (m.type() === 'warning' && /save failed|sign-in check/.test(m.text()))
         Promise.all(m.args().map(a => a.jsonValue().catch(() => '?'))).then(v =>

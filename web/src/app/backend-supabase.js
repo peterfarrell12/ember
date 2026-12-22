@@ -7,7 +7,8 @@
 
 /**
  * Supabase and network failures, reduced to the codes Store understands.
- * 'unavailable' means "try again later" (offline, timeout, server busy); anything else is final.
+ * 'unavailable' means "try again later" (offline, timeout, server busy) and 'auth' that the sign-in has to be renewed
+ * first; anything else is final.
  * @param {any} error what supabase-js returned or threw
  */
 export function storeError(error) {
@@ -21,7 +22,12 @@ export function storeError(error) {
     status === 429 ||
     status >= 500 ||
     /fetch|network|timeout|abort/i.test(text);
-  return { code: retry && status !== 401 && status !== 403 ? 'unavailable' : 'failed', status, message: text };
+  // 401: the sign-in ran out while the device was offline. The library renews it by itself, so it is worth waiting for
+  return {
+    code: status === 401 ? 'auth' : retry && status !== 403 ? 'unavailable' : 'failed',
+    status,
+    message: text,
+  };
 }
 
 /**
@@ -30,45 +36,47 @@ export function storeError(error) {
  */
 export function supabaseBackend(client, userId) {
   const docs = () => client.from('user_docs');
-  const done = ({ data, error }) => {
-    if (error) throw storeError(error);
+  const done = ({ data, error, status }) => {
+    // supabase-js gives the status beside the error, not on it
+    if (error) throw storeError({ status, ...error, message: error.message });
     return data;
   };
   const guard = async run => {
     try {
       return done(await run());
     } catch (e) {
-      throw e && e.code && 'status' in e ? e : storeError(e);
+      throw e && e.code && 'status' in e && 'message' in e && !(e instanceof Error) ? e : storeError(e);
     }
   };
+  const COLS = 'kind, id, data, updated_at';
+  /* a row as docsync.js has it: the content, when the database last wrote it, and the ids of its last writes */
+  const row = r => {
+    const { _w, ...data } = r.data || {};
+    return { id: r.id, data, at: r.updated_at, w: Array.isArray(_w) ? _w : [] };
+  };
+  const at = (q, kind, id) => q.eq('kind', kind).eq('id', id || '');
   return {
     /** Read one document, or null when there is none. */
-    async get(kind, id) {
-      const row = await guard(() =>
-        docs()
-          .select('data')
-          .eq('kind', kind)
-          .eq('id', id || '')
-          .maybeSingle(),
-      );
-      return row ? row.data : null;
+    async read(kind, id) {
+      const r = await guard(() => at(docs().select(COLS), kind, id).maybeSingle());
+      return r ? row(r) : null;
     },
-    /** Read every document of a kind (at most 500), each with its id. */
-    async list(kind) {
-      const rows = await guard(() => docs().select('id, data').eq('kind', kind).limit(500));
-      return (rows || []).map(r => ({ ...r.data, id: r.id }));
+    /** Read every document of a kind (at most 500). */
+    async readAll(kind) {
+      const rows = await guard(() => docs().select(COLS).eq('kind', kind).limit(500));
+      return (rows || []).map(row);
     },
     /**
      * Everything the app needs before its first screen, asked for together instead of one after another: the small
      * documents, the person's own foods, recipes and programmes, and a coach's client records. Returns a function
      * that gives the promise of one document (a kind and an id) or of a whole kind (no id), or null for anything
-     * that was not asked for. A kind too long to be sure it came whole is left to list().
+     * that was not asked for. A kind too long to be sure it came whole is left to readAll().
      * @param {string} day the day to read from the diary, 'YYYY-MM-DD'
      */
     opening(day) {
       const FULL = 1000; // the most rows one answer can hold: at that, some may be missing
       const ask = q => {
-        const rows = guard(() => q(docs().select('kind, id, data')).limit(FULL)).then(r => r || []);
+        const rows = guard(() => q(docs().select(COLS)).limit(FULL)).then(r => r || []);
         rows.catch(() => {}); // whoever reads a document hears about it
         return rows;
       };
@@ -81,15 +89,49 @@ export function supabaseBackend(client, userId) {
         if (!rows) return null;
         const list = id === undefined && kind !== 'profile';
         return rows.then(all => {
-          if (all.length >= FULL) return list ? this.list(kind) : this.get(kind, id);
+          if (all.length >= FULL) return list ? this.readAll(kind) : this.read(kind, id);
           const mine = all.filter(r => r.kind === kind);
-          if (list) return mine.slice(0, 500).map(r => ({ ...r.data, id: r.id }));
-          const row = mine.find(r => r.id === (id || ''));
-          return row ? row.data : null;
+          if (list) return mine.slice(0, 500).map(row);
+          const r = mine.find(r => r.id === (id || ''));
+          return r ? row(r) : null;
         });
       };
     },
-    /** Create or replace a document. */
+    /** Which documents were written after a moment, and when: not what is in them. */
+    async since(from) {
+      const rows = await guard(() =>
+        docs().select('kind, id, updated_at').gt('updated_at', from).order('updated_at').limit(1000),
+      );
+      return (rows || []).map(r => ({ kind: r.kind, id: r.id, at: r.updated_at }));
+    },
+    /**
+     * Save a document, if the account still holds the version it was made from. Answers when the database wrote it,
+     * or null when it holds another version by now and nothing was written.
+     * @param {string} kind
+     * @param {string} id
+     * @param {object} data
+     * @param {{ at: string | null, w: string[] }} o at: the version it was made from, null for a new document;
+     *   w: the ids of the last writes, this one first
+     */
+    async write(kind, id, data, { at: was, w }) {
+      const full = { ...data, _w: w };
+      try {
+        const rows = await guard(() =>
+          was
+            ? at(docs().update({ data: full }), kind, id)
+                .eq('updated_at', was)
+                .select('updated_at')
+            : docs()
+                .insert({ user_id: userId, kind, id: id || '', data: full })
+                .select('updated_at'),
+        );
+        return rows && rows[0] ? rows[0].updated_at : null;
+      } catch (e) {
+        if (!was && e.status === 409) return null; // there is one already
+        throw e;
+      }
+    },
+    /** Create or replace a document, whatever is there. For moving a diary kept on this device into a new account. */
     async set(kind, id, data) {
       await guard(() =>
         docs().upsert({ user_id: userId, kind, id: id || '', data }, { onConflict: 'user_id,kind,id' }),
@@ -97,12 +139,7 @@ export function supabaseBackend(client, userId) {
     },
     /** Delete a document. Deleting one that is not there is not an error. */
     async remove(kind, id) {
-      await guard(() =>
-        docs()
-          .delete()
-          .eq('kind', kind)
-          .eq('id', id || ''),
-      );
+      await guard(() => at(docs().delete(), kind, id));
     },
   };
 }

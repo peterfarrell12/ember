@@ -21,7 +21,7 @@ const GQ = {
   ref: null, // the coach's link with a title
   pin: false,
   later: '',
-  draft: {},
+  draft: draftBox('g'), // what was being written, by group: kept through a reload (08ea-saved.js)
   menu: '',
   timer: 0,
   tick: 0,
@@ -129,7 +129,8 @@ const gcData = g => (g && g.sample ? (GQ.d.sample = GQ.d.sample || gcSampleData(
 async function gcFetch(full) {
   const id = GQ.id;
   if (!id || id === 'sample') return;
-  const d = gcD(id);
+  const d = gcD(id),
+    sent = outSent(id);
   let v;
   try {
     v = await (await grApi()).chat(id, full ? 0 : d.last, Date.now() - GQ.typed < 3000);
@@ -141,6 +142,7 @@ async function gcFetch(full) {
     }
     return;
   }
+  const gone = sent(); // what had gone before this was asked is among the messages by now
   if (GQ.id !== id) return;
   const was = JSON.stringify([d.msgs.length, d.last, d.rx, d.typing, d.talk, d.closed, d.silenced]);
   if (full) d.msgs = v.msgs || [];
@@ -166,7 +168,7 @@ async function gcFetch(full) {
     at: Date.now(),
   });
   const changed = JSON.stringify([d.msgs.length, d.last, d.rx, d.typing, d.talk, d.closed, d.silenced]) !== was;
-  if (changed || full) {
+  if (changed || full || gone) {
     gcDraw();
     gcFootDraw();
   }
@@ -252,14 +254,27 @@ function gcBubble(m, prev, next, d) {
       ? `<b class="gc-rep">Reported${m.reports > 1 ? ' ' + m.reports + ' times' : ''}</b>`
       : '',
   ].filter(Boolean);
-  return `${who}<div class="bub gc-m ${mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${kinds.length ? ' has-rx' : ''}${later ? ' later' : ''}" data-id="${m.id}" title="${hm(new Date(m.at).getTime())}">${quote}${photo}${m.body ? `<p>${gcText(m.body)}</p>` : ''}${link}${flags.length ? `<small class="gc-flag">${flags.join(' · ')}</small>` : ''}${kinds.length ? `<i class="rx gc-rx">${kinds.map(k => `<span class="${my === k ? 'on' : ''}">${rxIcon(k)}${rx[k] > 1 ? `<b>${rx[k]}</b>` : ''}</span>`).join('')}</i>` : ''}</div>`;
+  return `${who}<div class="bub gc-m ${mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${kinds.length ? ' has-rx' : ''}${later ? ' later' : ''}" data-id="${m.id}" title="${hm(new Date(m.at).getTime())}">${quote}${photo}${m.body ? `<p>${gcText(m.body)}</p>` : ''}${link}${flags.length ? `<small class="gc-flag">${flags.join(' · ')}</small>` : ''}${m.out ? outSt(m.out) : ''}${kinds.length ? `<i class="rx gc-rx">${kinds.map(k => `<span class="${my === k ? 'on' : ''}">${rxIcon(k)}${rx[k] > 1 ? `<b>${rx[k]}</b>` : ''}</span>`).join('')}</i>` : ''}</div>`;
 }
 function gcDraw() {
   const b = $('#gcBody'),
     g = GQ.id === 'sample' ? grSample() : GQ.side === 'coach' ? grFind(GQ.id) : grcFind(GQ.id);
   if (!b || !g) return;
   const d = gcData(g),
-    ms = d.msgs || [],
+    ms = (d.msgs || []).concat(
+      // what was written here and has not arrived yet comes last, each saying so
+      outFor(g.id, d.msgs).map(x => ({
+        id: 'q' + x.cid,
+        mine: true,
+        coach: GQ.side === 'coach',
+        body: x.t,
+        ref: x.ref,
+        photo: x.path || '',
+        at: new Date(x.at).toISOString(),
+        pinned: !!(x.opt && x.opt.pinned),
+        out: x,
+      })),
+    ),
     near = !b.dataset.n || b.scrollHeight - b.scrollTop - b.clientHeight < 140;
   let day = '';
   const rows = ms.map((m, i) => {
@@ -320,7 +335,13 @@ async function gcPhotos() {
     .filter(p => p && !GQ.urls[p]);
   if (!want.length || GQ.id === 'sample') return;
   try {
-    Object.assign(GQ.urls, await (await grApi()).photoUrls([...new Set(want)]));
+    for (const x of outFor(GQ.id)) {
+      // one still waiting to go, after a reload: shown from the copy on this device
+      const blob = x.path && want.includes(x.path) && (await SENDING_FILES.get(x.cid));
+      if (blob) GQ.urls[x.path] = URL.createObjectURL(blob);
+    }
+    const ask = [...new Set(want)].filter(p => !GQ.urls[p]);
+    if (ask.length) Object.assign(GQ.urls, await (await grApi()).photoUrls(ask));
   } catch (e) {
     return;
   }
@@ -504,36 +525,42 @@ A.gcSend = async () => {
     coach = GQ.side === 'coach';
   if (!body && !GQ.photo && !GQ.ref) return;
   GQ.busy = true;
-  const send = $('[data-act="gcSend"]');
-  if (send) send.setAttribute('disabled', '');
-  let photo = null;
-  try {
-    const api = await grApi();
-    if (GQ.photo) photo = await api.photoUp(Store.uid, GQ.id, GQ.photo.blob);
-    await api.say(GQ.id, {
-      body,
-      photo,
+  const id = GQ.id,
+    was = { photo: GQ.photo, ref: GQ.ref, reply: GQ.reply, pin: GQ.pin, later: GQ.later },
+    api = await grApi(),
+    path = GQ.photo ? api.photoPath(Store.uid, id) : '',
+    x = {
+      k: 'g',
+      to: id,
+      t: body,
       ref: coach ? GQ.ref : null,
-      reply: GQ.reply ? GQ.reply.id : null,
-      pinned: coach && GQ.pin,
-      at: coach && GQ.later ? new Date(GQ.later).toISOString() : null,
-    });
-    t.value = '';
-    t.style.height = 'auto';
-    GQ.draft[GQ.id] = '';
-    if (GQ.photo) URL.revokeObjectURL(GQ.photo.url);
-    Object.assign(GQ, { photo: null, ref: null, reply: null, pin: false, later: '' });
+      ...(path ? { path } : {}),
+      opt: {
+        reply: GQ.reply ? GQ.reply.id : null,
+        pinned: coach && GQ.pin,
+        at: coach && GQ.later ? new Date(GQ.later).toISOString() : null,
+      },
+    };
+  if (path) GQ.urls[path] = GQ.photo.url; // its own picture stands in the chat until the server's link does
+  // the box empties at once and the message shows in the chat, saying how far it has got (08ea-saved.js)
+  t.value = '';
+  t.style.height = 'auto';
+  delete GQ.draft[id];
+  Object.assign(GQ, { photo: null, ref: null, reply: null, pin: false, later: '' });
+  gcFootDraw();
+  const going = outQ().add(x, was.photo ? was.photo.blob : null);
+  GQ.busy = false;
+  gcDraw();
+  const b = $('#gcBody');
+  if (b) b.scrollTop = b.scrollHeight;
+  const r = await going;
+  if (r.how === 'bad') {
+    toast(unsentSay(x, r.why));
+    if (!GQ.draft[id]) GQ.draft[id] = body;
+    // refused: everything goes back as it was, unless something new has been started
+    if (GQ.id === id && !GQ.photo && !GQ.ref) Object.assign(GQ, was);
     gcFootDraw();
-    await gcFetch(false);
-    const b = $('#gcBody');
-    if (b) b.scrollTop = b.scrollHeight;
-  } catch (e) {
-    if (photo) (await grApi()).photosDel([photo]).catch(() => {}); // no photo is left behind without its message
-    toast(GC_WHY[e && e.code] || 'That did not send. Check your connection and try again.');
-  } finally {
-    GQ.busy = false;
-    const s = $('[data-act="gcSend"]');
-    if (s) s.removeAttribute('disabled');
+    gcDraw();
   }
 };
 

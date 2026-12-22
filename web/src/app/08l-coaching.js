@@ -51,6 +51,18 @@ const cgAreas = share => SHARE_AREAS.filter(a => share && share[a]).map(a => SHA
 const cgList = words =>
   words.length > 1 ? words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1] : words[0] || '';
 
+/* The link with a coach is kept on the device too, and stands until the account answers. Without it a person who
+   opened Ember with no signal had no coach as far as the app knew: what they wrote stayed on the phone, and nothing
+   said so. Only the link itself is kept: who the coach is and what is shared. */
+const cgLinkKey = () => 'ember:coach:' + Store.uid;
+function cgLinkKnown() {
+  if (coachingOn() && !DEMO && !CG.coach && !CG.at) CG.coach = LS.get(cgLinkKey()) || null;
+}
+function cgLinkKeep(coach) {
+  if (coach && coach.status !== 'invited') LS.set(cgLinkKey(), coach);
+  else LS.del(cgLinkKey());
+}
+
 /* ---------- loading: my links, what my clients have sent, what my coach has set ---------- */
 async function cgLoad(force) {
   if (!coachingOn() || DEMO || (!force && (CG.busy || Date.now() - CG.at < 20000))) return;
@@ -129,6 +141,7 @@ async function cgRead(force) {
     const { clients, coach } = await get('links');
     CG.clients = clients;
     CG.coach = coach;
+    cgLinkKeep(coach);
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
     // the profile remembers that there is a coach, so that the coaching ending is noticed even when nothing was set
     if (coach && coach.status !== 'invited' && P.coHad !== coach.id) {

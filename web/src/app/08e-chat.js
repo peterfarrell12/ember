@@ -142,6 +142,7 @@ A.chat = ({ id } = {}) => {
     render();
     if ($('#ccBody')) renderClient();
   };
+  $('#chT').value = MX.draft[coach ? id : 'me'] || ''; // what was being written when it was last open
   chatSeen();
   renderChat();
   if (Store.mode === 'cloud' && (!coach || c.kind === 'live'))
@@ -218,8 +219,15 @@ function renderChat(stick) {
     rx = (link && (CG.rx || {})[link]) || {},
     // new messages keep the end in view, unless the person has scrolled back to read
     near = stick || !b.dataset.n || b.scrollHeight - b.scrollTop - b.clientHeight < 140,
-    last = th[th.length - 1];
-  const rows = msgRuns(th, {
+    // what was written here and has not arrived yet comes last, each saying so
+    out = link
+      ? outFor(link)
+          .filter(x => !cgOwn(CG.coach) || CG.coach.id !== link || (x.side === 'client') === (mine === 'u'))
+          .map(x => ({ id: 'q' + x.cid, f: mine, t: x.t, ts: x.at, ref: x.ref, md: x.md, out: x }))
+      : [],
+    all = th.concat(out),
+    last = all[all.length - 1];
+  const rows = msgRuns(all, {
     mine,
     rx,
     who: tmMsgWho,
@@ -232,7 +240,7 @@ function renderChat(stick) {
             : refChip(m.ref, CH.side === 'me')
         : '',
     foot: m =>
-      `${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && ckAuto(m.ref) ? ckBubble(m.ref) : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${(m.ref && m.ref.a) || m.a ? `<small class="bub-g">${CH.side === 'me' ? 'Scheduled' : 'Sent by your rule'}</small>` : ''}`,
+      `${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && ckAuto(m.ref) ? ckBubble(m.ref) : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${(m.ref && m.ref.a) || m.a ? `<small class="bub-g">${CH.side === 'me' ? 'Scheduled' : 'Sent by your rule'}</small>` : ''}${m.out ? outSt(m.out) : ''}`,
   });
   // under the last message, when it is yours and it went between two accounts: sent, then seen
   const status =
@@ -242,7 +250,7 @@ function renderChat(stick) {
         : `<div class="ch-st">Sent</div>`
       : '';
   const kept = mdKeep(b); // a video or voice note playing goes on playing through a redraw
-  b.innerHTML = th.length
+  b.innerHTML = all.length
     ? rows.join('') +
       status +
       (cl ? chatTail(cl, th) : '') +
@@ -254,7 +262,7 @@ function renderChat(stick) {
         : '')
     : `<p class="empty" style="text-align:center;padding:40px 12px">${CH.side === 'coach' ? 'No messages yet. A short note after a session goes a long way.' : 'No messages yet. Ask your coach anything about your plan.'}</p>`;
   mdRestore(b, kept);
-  b.dataset.n = String(th.length);
+  b.dataset.n = String(all.length);
   if (near) b.scrollTop = b.scrollHeight;
   if (CH.menu) {
     const el = b.querySelector('.bub[data-id="' + CH.menu + '"]');
@@ -290,6 +298,7 @@ async function chTick() {
 I.chT = el => {
   el.style.height = 'auto';
   el.style.height = Math.min(120, el.scrollHeight) + 'px';
+  if (CH) MX.draft[CH.side === 'coach' ? CH.cid : 'me'] = el.value; // kept until it is sent, through a reload too
   if (CH && el.value.trim()) CH.typed = Date.now();
 };
 /* on a computer Enter sends and Shift+Enter starts a new line; on a phone Enter is a new line */
@@ -498,16 +507,23 @@ A.chatQuick = (_, el) => {
 };
 /* send one message, from either side. coach: the client it goes to (null for the person writing to their coach).
    about: what it is about or replies to (a ref). as: 'u' to log a reply from a client who is not on Ember.
-   Returns false when it did not go; otherwise what to copy for a client who is not on Ember ('' when nothing). */
-async function msgSend(c, text, about, as, media) {
+   Returns false when it did not go; otherwise what to copy for a client who is not on Ember ('' when nothing).
+   With no signal it is kept and goes by itself, which counts as gone: msgSend.how is then 'wait', for what is said
+   to the person (sentSay in 08ea-saved.js). */
+async function msgSend(c, text, about, as, media, file) {
+  msgSend.how = '';
   if (!c && hasCoach()) {
     // two real accounts: the message goes on the conversation both of them read
     // a coach who is their own client says which side this was written from (08l-coaching.js)
-    if (!(await cgSendMsg(CG.coach.id, text, about, media, cgOwn(CG.coach) ? 'client' : ''))) return false;
+    const how = await cgSendMsg(CG.coach.id, text, about, media, cgOwn(CG.coach) ? 'client' : '', file);
+    if (!how) return false;
+    msgSend.how = how === 'wait' ? 'wait' : 'sent';
     P.seenC = Date.now();
     saveProfile();
     return '';
   }
+  // there is a coach, and this device does not know them yet: the words stay in the box rather than go nowhere
+  if (!c && coachingOn() && P.coHad && !DEMO) return false;
   const m = mkMsg(c && as === 'u' && c.kind !== 'me' && c.kind !== 'live' ? 'u' : c ? 'c' : 'u', text);
   if (about && about.k !== 'msg') m.ref = about;
   if (!c) {
@@ -520,7 +536,9 @@ async function msgSend(c, text, about, as, media) {
     return '';
   }
   if (c.kind === 'live' && c.link && coachingOn()) {
-    if (!(await cgSendMsg(c.link, text, about, media))) return false;
+    const how = await cgSendMsg(c.link, text, about, media, '', file);
+    if (!how) return false;
+    msgSend.how = how === 'wait' ? 'wait' : 'sent';
     recOf(c.id).seen = Date.now();
     saveCO();
     return '';
@@ -548,17 +566,29 @@ A.chatGo = async () => {
   const about = CH.about || (CH.reply && chLink() ? { k: 'msg', id: CH.reply.id, n: CH.reply.n } : null),
     c = CH.side === 'coach' ? getClient(CH.cid) : null;
   if (CH.side === 'coach' && !c) return;
-  const copy = await msgSend(c, text, about, CH.as);
-  if (copy === false) return;
+  // the box empties at once, so a second tap has nothing to send again; the message shows in the conversation and
+  // says how far it has got. Refused, everything goes back as it was
+  const was = { reply: CH.reply, about: CH.about },
+    dk = c ? c.id : 'me';
   box.value = '';
   box.style.height = '';
-  if (c) delete MX.draft[c.id];
-  if (CH) {
-    CH.reply = null;
-    CH.about = null;
-    CH.typed = 0;
-  }
+  delete MX.draft[dk];
+  Object.assign(CH, { reply: null, about: null, typed: 0 });
   chReplyDraw();
+  const going = msgSend(c, text, about, CH.as);
+  renderChat(true);
+  const copy = await going;
+  if (copy === false) {
+    if (!MX.draft[dk]) MX.draft[dk] = text;
+    const now = /** @type {HTMLTextAreaElement} */ ($('#chT'));
+    if (now && CH && (CH.side === 'coach' ? CH.cid : 'me') === dk) {
+      if (!now.value) now.value = text;
+      Object.assign(CH, was);
+      chReplyDraw();
+      renderChat();
+    }
+    return;
+  }
   renderChat(true);
   if (copy) copyText(copy, 'Saved and copied. Paste it into a message to them.');
 };

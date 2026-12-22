@@ -158,15 +158,20 @@ A.gcPollGo = async () => {
   if (!ref) return toast('Two to six different options');
   await gcPostAsk(q, ref);
 };
+/* the id a poll or a call was sent under is kept until it has gone, so trying again never posts it twice */
+const ASKED = { k: '', cid: '' };
 async function gcPostAsk(body, ref) {
   if (GQ.id === 'sample') {
     closeSheet();
     return toast('A sample group: nothing is sent.');
   }
+  const k = JSON.stringify([GQ.id, body, ref]);
+  if (ASKED.k !== k) Object.assign(ASKED, { k, cid: crypto.randomUUID() });
   try {
     await (
       await grApi()
-    ).say(GQ.id, { body, ref, pinned: GQ.pin, at: GQ.later ? new Date(GQ.later).toISOString() : null });
+    ).say(GQ.id, { body, ref, pinned: GQ.pin, at: GQ.later ? new Date(GQ.later).toISOString() : null, cid: ASKED.cid });
+    ASKED.k = '';
     Object.assign(GQ, { pin: false, later: '' });
     closeSheet();
     gcFootDraw();

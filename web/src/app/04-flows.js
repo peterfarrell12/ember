@@ -2472,6 +2472,7 @@ async function boot() {
     Store.opened();
   }
   document.body.classList.remove('gate'); // the tabs and the header come with the first page, never before it
+  cgLinkKnown(); // who their coach is, before the account has answered (08l-coaching.js)
   S.ready = true;
   lastSync = Date.now();
   lastDay = today();
@@ -2532,21 +2533,18 @@ async function refresh() {
     if (!sheets.length) render();
     flushCele();
   } else if (celeQ.length && !sheets.length) flushCele(); // one that waited for a session to be put away
-  if (
-    Store.mode === 'cloud' &&
-    !Store.busy &&
-    !sheets.length &&
-    Date.now() - lastSync > (Store.durable ? 6000 : 45000)
-  ) {
+  if (Store.durable) {
+    // another device's changes: only what has changed is read, and it is added to what is here (docsync.js)
+    if (Date.now() - lastSync < 6000) return;
+    lastSync = Date.now();
+    return Store.pull().catch(() => {});
+  }
+  if (Store.mode === 'cloud' && !Store.busy && !sheets.length && Date.now() - lastSync > 45000) {
     lastSync = Date.now();
     try {
       const [p, d] = await Promise.all([Store.get('profile'), Store.get('days', S.date)]);
       if (Store.busy || sheets.length) return;
-      // signed in, this runs every few seconds to pick up another device's changes: leave the screen alone when nothing changed
-      const np = p ? fixProfile(p) : null,
-        nd = { ...newDay(S.date), ...(d || {}) };
-      if (Store.durable && (!np || sameDoc(np, P)) && sameDoc(nd, S.days[S.date] || newDay(S.date))) return;
-      if (np) P = np;
+      if (p) P = fixProfile(p);
       S.days = {};
       S.days[S.date] = { ...newDay(S.date), ...(d || {}) };
       if (S.date !== today()) await loadDay(today());
@@ -2555,7 +2553,6 @@ async function refresh() {
   }
 }
 document.addEventListener('visibilitychange', refresh);
-const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);

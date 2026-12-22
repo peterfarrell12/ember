@@ -5,6 +5,7 @@
 
 import { cleanRace } from './race.js';
 import { cyLevel, cycleForCoach } from './cycle.js';
+import { withTimeout } from './util.js';
 
 export const SHARE_AREAS = /** @type {const} */ (['food', 'training', 'weight', 'recovery']);
 export const SHARE_LABEL = {
@@ -539,6 +540,27 @@ const REASONS = [
   'no_invite',
   'empty',
 ];
+/**
+ * Why a message or a file did not go, for the queue that keeps it (outgoing.js): 'unavailable' when the server was not
+ * reached or could not answer, 'auth' when the sign-in has to be renewed first, 'slow' for too many at once, else
+ * the refusal. 'there' means it had already arrived: an earlier try got through and only its answer was lost.
+ */
+export function unsentWhy(error, status = 0) {
+  const e = error || {},
+    text = String(e.message || e.error || ''),
+    st = Number(status || e.status || e.statusCode) || 0,
+    code = String(e.statusCode || e.code || '');
+  if (code === '23505' || code === '409' || /already exists|duplicate/i.test(text)) return 'there';
+  if (st === 401 || /jwt expired/i.test(text)) return 'auth';
+  if (/^slow$/.test(text)) return 'slow';
+  if (!st || st === 408 || st === 429 || st >= 500 || /fetch|network|timeout|abort/i.test(text)) return 'unavailable';
+  if (/maximum allowed size|too large|payload/i.test(text)) return 'large';
+  if (/quota|storage limit|exceeded/i.test(text)) return 'full';
+  return REASONS.find(r => text.includes(r)) || (/row-level|policy/i.test(text) ? 'closed_link' : 'failed');
+}
+/* a request that has had no answer for this long is given up and tried again: safe, because it goes once */
+const SEND_WAIT = 20000;
+
 const fail = error => {
   const text = String((error && error.message) || '');
   throw { code: REASONS.find(r => text.includes(r)) || 'failed', message: text };
@@ -691,8 +713,10 @@ export function coachingApi(client, userId) {
           .gt('id', afterId)
           .order('id')
           .limit(500);
-      // which side wrote it, on a coach's link to themselves: a column an older database does not have yet
-      let { data, error } = await ask(', side');
+      // which side wrote it, on a coach's link to themselves, and the id its writer's app gave it: columns an older
+      // database does not have yet
+      let { data, error } = await ask(', side, cid');
+      if (error) ({ data, error } = await ask(', side'));
       if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return data.map(m => ({ ...m, mine: m.sender === userId }));
@@ -711,11 +735,12 @@ export function coachingApi(client, userId) {
         if (before) q = q.lt('id', before);
         return q;
       };
-      let more = ', side',
+      let more = ', side, cid',
         rows = [],
         before = 0;
       for (;;) {
         let { data, error } = await page(more, before);
+        if (error && more) ({ data, error } = await page((more = ', side'), before));
         if (error && more) ({ data, error } = await page((more = ''), before));
         if (error) fail(error);
         rows = rows.concat(data);
@@ -727,28 +752,48 @@ export function coachingApi(client, userId) {
     /**
      * Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. `side` is
      * given only on a coach's link to themselves, where it says which of the two wrote it ('client' from their
-     * own diary; the coach's side needs none).
+     * own diary; the coach's side needs none). `cid` is the id the writer's app made for it: the same one again is
+     * the same message, so sending twice is safe. Throws { code } from unsentWhy().
      */
-    async send(linkId, body, ref = null, media = null, side = '') {
-      const { error } = await client.from('coach_messages').insert({
+    async send(linkId, body, ref = null, media = null, side = '', cid = '') {
+      const row = {
         link_id: linkId,
         body,
         ...(ref ? { ref: msgRef(ref) } : {}),
         ...(media ? { media: msgMedia(media) } : {}),
         ...(side === 'client' ? { side } : {}),
-      });
-      if (error) fail(error);
+      };
+      const put = async r => {
+        try {
+          return await withTimeout(
+            client
+              .from('coach_messages')
+              .insert(r)
+              .then(x => x),
+            SEND_WAIT,
+          );
+        } catch (e) {
+          return { error: e, status: 0 };
+        }
+      };
+      let { error, status } = await put(cid ? { ...row, cid } : row);
+      // a database from before a message could carry an id
+      if (cid && error && /'cid'|column "?cid/i.test(String(error.message))) ({ error, status } = await put(row));
+      const code = error && unsentWhy(error, status);
+      if (code && code !== 'there') throw { code, message: String(error.message || '') };
     },
     /**
      * Put a video, a voice note or a photo for a conversation in the sender's own folder for that link: videos in
      * chat-video (a coach's only), the rest in chat-media. Returns its path.
      */
-    async mediaUp(linkId, blob, ext, type, bucket = 'chat-media') {
-      const path = userId + '/' + linkId + '/' + crypto.randomUUID() + '.' + ext;
+    async mediaUp(linkId, blob, ext, type, bucket = 'chat-media', path = this.mediaPath(linkId, ext)) {
       const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
-      if (error) fail(error);
+      const code = error && unsentWhy(error);
+      if (code && code !== 'there') throw { code, message: String(error.message || '') };
       return path;
     },
+    /** Where a file for a conversation goes: chosen before it is sent, so a second try goes to the same place. */
+    mediaPath: (linkId, ext) => userId + '/' + linkId + '/' + crypto.randomUUID() + '.' + ext,
     /** Links to a conversation's files, as { path: link }, lasting six hours; one the caller may not open is left out. */
     async mediaUrls(paths, bucket = 'chat-media') {
       if (!paths.length) return {};

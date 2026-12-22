@@ -2,8 +2,10 @@
 'use strict';
 /* ---------- storage: cloud (db capability) with a device-only fallback ---------- */
 const MEM = {};
+const LOOSE = new Set(); // keys whose newest value the device had no room for: it is in MEM alone
 const LS = {
   get(k) {
+    if (LOOSE.has(k)) return clone(MEM[k]);
     try {
       const v = localStorage.getItem(k);
       return v ? JSON.parse(v) : null;
@@ -11,14 +13,21 @@ const LS = {
       return MEM[k] ?? null;
     }
   },
+  /** Keep a value under a key. Answers false when the device is full, and it is held only while the app is open. */
   set(k, v) {
     MEM[k] = v;
     try {
       localStorage.setItem(k, JSON.stringify(v));
-    } catch (e) {}
+      LOOSE.delete(k);
+      return true;
+    } catch (e) {
+      LOOSE.add(k);
+      return false;
+    }
   },
   /** Whether something is kept under a key, without reading it all. */
   has(k) {
+    if (LOOSE.has(k)) return true;
     try {
       return !!localStorage.getItem(k);
     } catch (e) {
@@ -27,6 +36,7 @@ const LS = {
   },
   del(k) {
     delete MEM[k];
+    LOOSE.delete(k);
     try {
       localStorage.removeItem(k);
     } catch (e) {}
@@ -89,9 +99,21 @@ const Store = {
   mode: 'boot',
   db: null,
   backend: null,
+  /** The signed-in person's documents (docsync.js): how they are saved, kept offline and put together. */
+  docs: null,
   q: {},
-  busy: 0,
-  failed: false,
+  going: 0, // saves under way, except a signed-in person's
+  bad: false,
+  /** How many documents are being saved now. */
+  get busy() {
+    return this.docs ? this.docs.state.busy : this.going;
+  },
+  get offline() {
+    return !!this.docs && this.docs.state.offline;
+  },
+  get failed() {
+    return this.docs ? this.docs.state.failed : this.bad;
+  },
   /** Works out where data lives: the signed-in account ('cloud') or this device only ('local'). */
   async init() {
     let db = null,
@@ -121,86 +143,56 @@ const Store = {
       this.backend = localBackend;
       try {
         const user = await signedInUser();
-        if (user) {
+        if (user && this.docs && this.uid === user.id)
+          this.open(); // "Try again" after an opening that failed: what was being sent still is
+        else if (user) {
           this.mode = 'cloud';
           this.uid = user.id;
           this.account = user.email || '';
           this.backend = supabaseBackend(await supabaseClient(), user.id);
+          this.docs = docSync({
+            server: this.backend,
+            disk: LS,
+            uid: user.id,
+            live: liveDoc,
+            came: cameIn,
+            state: setSync,
+            refused: (e, kind, id) => {
+              console.warn('save failed', kind, id, e);
+              toast('Ember could not save your last change. It is kept on this device and will be tried again.');
+            },
+            online: () => navigator.onLine !== false,
+          });
           this.durable = true;
           window.addEventListener('online', () => this.wake());
-          await this.sendOutbox();
+          document.addEventListener('visibilitychange', () => document.hidden || this.wake());
+          await this.docs.resume(); // what an earlier visit left unsent
           this.open();
         }
+        if (user) this.mode = 'cloud';
       } catch (e) {
         console.warn('sign-in check failed', e);
       }
     }
     setSync();
   },
-  /* ----- writes that have not reached the account yet (signed-in mode only) -----
-     Every queued write is also noted on this device, so closing the app or losing the connection does not
-     lose it. A write leaves the note when the server has it. One note per document: the newest write wins. */
-  outboxKey() {
-    return 'ember:outbox:' + this.uid;
-  },
-  note(k, kind, id, job) {
-    const box = LS.get(this.outboxKey()) || {};
-    if (job) box[k] = { kind, id, n: job.n, ...(job.del ? { del: true } : { data: job.data }) };
-    else delete box[k];
-    LS.set(this.outboxKey(), box);
-  },
-  /** At start-up: send what an earlier visit left behind, before anything is read, so reads see it. */
-  async sendOutbox() {
-    const box = LS.get(this.outboxKey()) || {};
-    for (const [k, w] of Object.entries(box)) {
-      try {
-        await (w.del ? this.backend.remove(w.kind, w.id) : this.backend.set(w.kind, w.id, w.data));
-        this.note(k);
-      } catch (e) {
-        if (e && e.code === 'unavailable') this.enqueue(w.kind, w.id, w.del ? { del: true } : { data: w.data });
-        else this.note(k); // refused for good: keeping it would block every later start
-      }
-    }
-  },
-  /* ----- the first reads, asked for together (signed-in mode only) -----
-     Opening the app reads a dozen documents. One after another that is a dozen trips to the server, which on a
-     phone was most of the wait, so they are asked for at once and get() and list() take their answer from here
-     until opened() is called. All of them share one wait: with no answer in time each falls back to its kept copy
-     as before, but the wait is not started again for every document. */
-  first: null,
+  /** Ask for everything the first screen needs, together; until opened(), get() and list() answer from it. */
   open() {
-    const from = this.backend.opening(today()),
-      begun = Date.now(),
-      lost = new Set(); // documents written since: the answer is older than what was written
-    this.first = {
-      lost,
-      left: ms => Math.max(0, begun + ms - Date.now()),
-      ask: (kind, id) =>
-        lost.has(id === undefined && kind !== 'profile' ? kind : kind + '/' + (id || '')) ? null : from(kind, id),
-    };
+    this.docs.open(today());
   },
-  /** The first screen is about to be drawn: from here every read asks the server again. */
   opened() {
-    this.first = null;
+    if (this.docs) this.docs.opened();
   },
-  /** Wait before trying a failed write again: longer each time, up to half a minute, or until the connection returns. */
-  pause(tries) {
-    return new Promise(
-      /** @param {(v?: any) => void} res */ res => {
-        const t = setTimeout(done, Math.min(30000, 1000 * 2 ** Math.min(tries, 5)));
-        const self = this;
-        function done() {
-          clearTimeout(t);
-          self.waiting = self.waiting.filter(f => f !== done);
-          res();
-        }
-        this.waiting.push(done);
-      },
-    );
-  },
-  waiting: [],
   wake() {
-    this.waiting.slice().forEach(f => f());
+    if (this.docs) this.docs.wake();
+  },
+  /** Bring in what another device has saved since last time. */
+  async pull() {
+    if (this.docs) await this.docs.pull();
+  },
+  /** How many documents wait on this device to be sent. */
+  get unsent() {
+    return this.docs ? this.docs.waiting() : 0;
   },
   /**
    * The localStorage key for a document in local mode.
@@ -218,70 +210,7 @@ const Store = {
    */
   async get(kind, id) {
     if (LENS) return null;
-    const w = this.durable && (LS.get(this.outboxKey()) || {})[kind + '/' + (id || '')];
-    if (w) return w.del ? null : clone(w.data); // a write still on its way is newer than what the server has
-    if (!this.durable) return this.backend.get(kind, id);
-    try {
-      const data = await this.reach(() => this.backend.get(kind, id), this.keptKey(kind, id), [kind, id]);
-      this.keep(kind, id, data);
-      this.reached();
-      return data;
-    } catch (e) {
-      return this.kept(e, this.keptKey(kind, id));
-    }
-  },
-  /* ----- a copy on this device of what was last read from the account (signed-in mode only) -----
-     So the app opens and shows the diary with no connection. It is only ever read when the server cannot be
-     reached; the account stays the truth. Cleared on sign-out. */
-  keptKey(kind, id) {
-    return 'ember:kept:' + this.uid + ':' + kind + (id ? ':' + id : '');
-  },
-  keep(kind, id, data) {
-    LS.set(this.keptKey(kind, id), { d: data });
-    if (kind !== 'days' || !id) return;
-    // days pile up as the person looks back through the diary: keep the most recent 45 looked at
-    const ix = (LS.get(this.keptKey('days-index')) || []).filter(x => x !== id);
-    ix.push(id);
-    while (ix.length > 45) LS.del(this.keptKey('days', ix.shift()));
-    LS.set(this.keptKey('days-index'), ix);
-  },
-  keepInList(kind, id, data) {
-    const k = this.keptKey('list:' + kind),
-      m = LS.get(k);
-    if (!m) return;
-    const rest = m.d.filter(x => x.id !== id);
-    LS.set(k, { d: data === undefined ? rest : rest.concat([{ ...data, id }]) });
-  },
-  /* Ask the server, but do not keep someone waiting when there is a kept copy to show: no attempt at all when the
-     device says it is offline, and a short wait otherwise. With nothing kept, wait the full time. */
-  async reach(ask, key, what) {
-    const have = LS.has(key);
-    if (have && navigator.onLine === false) throw { code: 'unavailable' };
-    const wait = have ? 5000 : 12000,
-      first = this.first && what && this.first.ask(...what);
-    if (first)
-      try {
-        return clone(await withTimeout(first, this.first.left(wait)));
-      } catch (e) {
-        if (have) throw e; // the kept copy is shown; with none, ask for this one by itself
-      }
-    return withTimeout(ask(), wait);
-  },
-  /** The copy kept on this device, when the failure was "cannot reach the server" and there is one. Otherwise rethrows. */
-  kept(e, key) {
-    const m = e && (e.code === 'unavailable' || e.code === 'timeout') ? LS.get(key) : null;
-    if (!m) throw e;
-    if (!this.offline) {
-      this.offline = true;
-      setSync();
-    }
-    return clone(m.d);
-  },
-  reached() {
-    if (this.offline && !this.busy) {
-      this.offline = false;
-      setSync();
-    }
+    return (this.docs || this.backend).get(kind, id);
   },
   /**
    * Read every document of a kind (at most 500).
@@ -290,21 +219,7 @@ const Store = {
    */
   async list(kind) {
     if (LENS) return [];
-    if (!this.durable) return this.backend.list(kind);
-    let docs;
-    try {
-      docs = await this.reach(() => this.backend.list(kind), this.keptKey('list:' + kind), [kind]);
-      LS.set(this.keptKey('list:' + kind), { d: docs });
-      this.reached();
-    } catch (e) {
-      docs = this.kept(e, this.keptKey('list:' + kind));
-    }
-    // writes still on their way are newer than what the server has
-    const waiting = Object.values(LS.get(this.outboxKey()) || {}).filter(w => w.kind === kind);
-    if (!waiting.length) return docs;
-    const byId = new Map(docs.map(d => [d.id, d]));
-    for (const w of waiting) w.del ? byId.delete(w.id) : byId.set(w.id, { ...clone(w.data), id: w.id });
-    return [...byId.values()];
+    return (this.docs || this.backend).list(kind);
   },
   /**
    * Save a document. Returns at once; the write is queued, and for one document the last write wins.
@@ -315,7 +230,8 @@ const Store = {
    */
   put(kind, id, data) {
     if (DEMO) return;
-    this.enqueue(kind, id, { data: clone(data) });
+    if (this.docs) this.docs.put(kind, id, data);
+    else this.enqueue(kind, id, { data: clone(data) });
   },
   /**
    * Delete a document. Queued like put().
@@ -324,12 +240,14 @@ const Store = {
    */
   del(kind, id) {
     if (DEMO) return;
-    this.enqueue(kind, id, { del: true });
+    if (this.docs) this.docs.del(kind, id);
+    else this.enqueue(kind, id, { del: true });
   },
   /**
+   * Saving on this device only, or to the document store of the Claude page.
    * @param {StoreKind} kind
    * @param {string | undefined} id
-   * @param {{ data?: object, del?: boolean, retried?: boolean, n?: number, tries?: number }} job
+   * @param {{ data?: object, del?: boolean, retried?: boolean }} job
    */
   enqueue(kind, id, job) {
     if (this.mode !== 'cloud') {
@@ -338,51 +256,26 @@ const Store = {
     }
     const k = kind + '/' + (id || '');
     const q = this.q[k] || (this.q[k] = { run: false, next: null });
-    if (this.first) this.first.lost.add(k).add(kind); // what was read as the app opened is older than this
-    if (this.durable) {
-      job.n = this.seq = (this.seq || 0) + 1;
-      this.note(k, kind, id, job);
-      this.keep(kind, id, job.del ? null : job.data);
-      this.keepInList(kind, id, job.del ? undefined : job.data);
-    }
     q.next = job;
     if (!q.run) this.pump(q, kind, id);
   },
   async pump(q, kind, id) {
     q.run = true;
-    this.busy++;
+    this.going++;
     setSync();
     while (q.next) {
       const job = q.next;
       q.next = null;
       try {
         await (job.del ? this.backend.remove(kind, id) : this.backend.set(kind, id, job.data));
-        this.failed = false;
-        if (this.durable) {
-          const k = kind + '/' + (id || ''),
-            noted = (LS.get(this.outboxKey()) || {})[k];
-          if (noted && noted.n === job.n) this.note(k); // unless a newer write is already waiting
-          if (this.offline) {
-            this.offline = false;
-            setSync();
-          }
-        }
+        this.bad = false;
       } catch (e) {
-        if (e && e.code === 'unavailable' && this.durable) {
-          // no connection, or the server is busy: keep the write and keep trying. A newer write for the same document replaces it.
-          if (!this.offline) {
-            this.offline = true;
-            setSync();
-          }
-          await this.pause((job.tries = (job.tries || 0) + 1));
-          if (!q.next) q.next = job;
-        } else if (e && e.code === 'unavailable' && !job.retried) {
+        if (e && e.code === 'unavailable' && !job.retried) {
           job.retried = true;
           await sleep(700 + Math.random() * 900);
           if (!q.next) q.next = job;
         } else {
-          this.failed = true;
-          if (this.durable) this.note(kind + '/' + (id || ''));
+          this.bad = true;
           console.warn('save failed', kind, id, e);
           toast(
             e && e.code === 'quota_exceeded'
@@ -393,7 +286,7 @@ const Store = {
       }
     }
     q.run = false;
-    this.busy--;
+    this.going--;
     setSync();
   },
 };
@@ -403,16 +296,93 @@ function setSync() {
   el.className =
     'sync ' +
     (Store.mode !== 'cloud' ? 'local' : Store.failed ? 'err' : Store.offline ? 'offline' : Store.busy ? 'saving' : '');
-  el.title =
+  const say =
     Store.mode !== 'cloud'
       ? 'Saved on this device only'
       : Store.offline
         ? 'Offline. Your changes are kept on this device and sent when you are back online.'
         : Store.failed
-          ? 'Last save failed'
+          ? Store.durable
+            ? 'Kept on this device and not yet saved to your account'
+            : 'Last save failed'
           : Store.busy
             ? 'Saving'
             : 'Saved to your account';
+  el.title = say;
+  if (!Store.durable) return;
+  // with an account the dot opens the list of what is waiting (08ea-saved.js)
+  el.dataset.act = 'savedOpen';
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('aria-label', say);
+  savedDraw();
+}
+/* ----- another device's changes (docsync.js) -----
+   The object the app is showing for a document, and how to put a newer version in its place: null when it is not
+   loaded, and then it is read when it is asked for. The object stays the same one where screens may be holding it. */
+function liveDoc(kind, id) {
+  if (!S.ready || DEMO || LENS) return null;
+  const into = (o, v) => {
+    for (const k of Object.keys(o)) if (!(k in v)) delete o[k];
+    return Object.assign(o, v);
+  };
+  const among = m => ({ get: () => m[id], set: v => (m[id] ? into(m[id], v) : (m[id] = v)) });
+  if (kind === 'profile') return { get: () => P, set: v => fixProfile(into(P, v)) };
+  if (kind === 'days') return S.days[id] ? among(S.days) : null;
+  if (kind === 'recipes') return among(S.recipes);
+  if (kind === 'foods') return among(S.foods);
+  if (kind === 'programs') return among(S.progs);
+  if (kind === 'cl') {
+    if (!clCache[id]) clCache[id] = ' '; // it is in the account: taking the client off here has to take that off too
+    return among(CO.clients);
+  }
+  if (kind === 'forms' && FORMS)
+    return {
+      get: () => FORMS.find(f => f.id === id),
+      set(v) {
+        const f = FORMS.find(f => f.id === id);
+        f ? into(f, v) : FORMS.push(v);
+      },
+    };
+  if (kind !== 'meta') return null;
+  if (id === 'train') return { get: () => TR, set: v => into(TR, v) };
+  if (id === 'coach')
+    return {
+      get() {
+        const { clients, ...meta } = CO;
+        return meta;
+      },
+      set(v) {
+        const { clients } = CO;
+        into(CO, v).clients = clients;
+      },
+    };
+  if (id === 'shop') return { get: () => ({ v: 1, list: SHOP.list }), set: v => (SHOP.list = v.list || []) };
+  if (id === 'cycle') return cyLive();
+  if (id === 'myck') return { get: () => MCK, set: v => (MCK = mckDoc(v)) };
+  return null;
+}
+/* some of it has come in: what is worked out from a day is worked out again, and the page drawn when nobody is typing */
+function cameIn(what) {
+  let again = false;
+  for (const { kind, id } of what)
+    if (kind === 'days' && S.days[id]) {
+      const was = JSON.stringify(P.hist[id]);
+      setHist(S.days[id]);
+      if (JSON.stringify(P.hist[id]) !== was) again = true;
+    }
+  if (again) saveProfile();
+  drawFree();
+}
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+let freeT = null;
+function drawFree() {
+  if (freeT) return;
+  if (!typing()) return drawSoon();
+  freeT = setTimeout(() => {
+    freeT = null;
+    drawFree();
+  }, 1200);
 }
 
 /* ---------- state ---------- */

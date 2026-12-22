@@ -1762,6 +1762,8 @@ function pkgFormOpen(r, x) {
     <div class="sheet-f"><button class="btn ember" data-act="cgCheckinSend" id="ckGo">Send to ${esc(CG.coach.coach_name)}</button></div>`,
     true,
   );
+  const kept = guided() && fmDraftGet(FILL); // answers given before it was closed or reloaded
+  if (kept) fmFill(form.qs, 'ckA', kept.v);
 }
 
 /* ---------- videos: uploaded by the coach, played in the app ---------- */

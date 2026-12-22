@@ -77,15 +77,19 @@ const msgKnown = () => {
 };
 /* what is new on every link since the last look */
 async function cgMsgsRead() {
-  if (!coachingOn() || DEMO) return { first: false, rows: [] };
+  if (!coachingOn() || DEMO) return { first: false, rows: [], gone: false };
   const api = await cgApi();
   // a message written for later is delivered by whichever of the two opens Ember after its time
   if (Date.now() - (CG.flushAt || 0) > 30000) {
     CG.flushAt = Date.now();
     await api.flush().catch(() => 0);
   }
-  const first = !CG.mid; // the first look loads the history, which is not news
-  return { first, rows: await (first ? api.messagesNew(msgKnown()) : api.messagesAll(CG.mid)) };
+  outQ(); // anything an earlier visit left unsent goes now
+  const first = !CG.mid, // the first look loads the history, which is not news
+    sent = outSent();
+  const rows = await (first ? api.messagesNew(msgKnown()) : api.messagesAll(CG.mid));
+  // what had gone before this was asked is in the conversation by now
+  return { first, rows, gone: sent() };
 }
 /* Lay them into the conversations. `read` is given by cgLoad, which asked for them alongside everything else and draws
    once itself: it is told whether anything came. */
@@ -100,8 +104,12 @@ async function cgMsgs(read) {
       CG.reads = await api.reads().catch(() => CG.reads || {});
       if (JSON.stringify(CG.reads) !== was) renderChat();
     }
-    const { first, rows } = await (read || cgMsgsRead());
-    if (!rows.length) return false;
+    const { first, rows, gone } = await (read || cgMsgsRead());
+    if (!rows.length) {
+      if (gone && $('#chBody')) renderChat();
+      return false;
+    }
+    outArrived(rows.filter(m => m.mine)); // a message sent from here is now in the conversation itself
     CG.mid = Math.max(CG.mid || 0, rows[rows.length - 1].id);
     // already there, or older than a conversation that is as long as it is kept
     const past = (th, id) => {
@@ -173,16 +181,16 @@ async function cgMsgs(read) {
   } catch (e) {}
   return false;
 }
-/* send on the link; returns false (with a message) if it did not go */
-async function cgSendMsg(linkId, text, ref, media, side) {
-  try {
-    await (await cgApi()).send(linkId, text, ref || null, media || null, side || '');
-    await cgMsgs();
-    return true;
-  } catch (e) {
-    toast('That message did not send. Check your connection and try again.');
-    return false;
-  }
+/* Send on the link. It is written down on the device first and goes by itself if it cannot go now (outgoing.js):
+   true when it has gone, 'wait' when it is kept and will, false (with a message) when the server refused it.
+   file: a video, a voice note or a photo, with where it goes ({ blob, path, bk }). */
+async function cgSendMsg(linkId, text, ref, media, side, file) {
+  const x = { k: 'm', to: linkId, t: text, ref: ref || null, md: media || null, side: side || '' },
+    // a file can take minutes on a slow line, and its button waits for it; words are waited for a few seconds
+    r = file ? await outQ().add({ ...x, path: file.path, bk: file.bk }, file.blob, 0) : await outQ().add(x);
+  if (r.how === 'bad') toast(unsentSay(x, r.why));
+  else if (r.how === 'sent') await cgMsgs();
+  return r.how === 'bad' ? false : r.how === 'sent' ? true : 'wait';
 }
 
 /* a date inside a sentence: "today" and "yesterday" in lower case, a plain date otherwise */

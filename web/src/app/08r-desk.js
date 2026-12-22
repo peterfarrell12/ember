@@ -757,7 +757,7 @@ const addedWords = r =>
     .join(', ') || 'Nothing was added.';
 
 /* ---------- one inbox: every conversation, on a computer ---------- */
-const MX = { cid: '', draft: {}, live: false, fast: 0 };
+const MX = { cid: '', draft: draftBox('m'), live: false, fast: 0 };
 function mxThreads() {
   return clientList()
     .filter(c => c.kind !== 'me' && !coArchived(c))

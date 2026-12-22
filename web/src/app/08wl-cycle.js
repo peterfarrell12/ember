@@ -38,6 +38,8 @@ const CY_WHY = {
 /* where cycle tracking is offered at all: a person's own app, with an account or the guided first run */
 const cyHere = () => mineOn() && !DEMO;
 const cyOn = () => cyHere() && !!(CY && CY.on);
+/** the record as saving keeps it in step with the person's other devices (liveDoc in 01-core.js) */
+const cyLive = () => ({ get: () => CY, set: v => (CY = cleanCycle(v)) });
 async function cyLoad() {
   try {
     const c = await Store.get('meta', 'cycle');
