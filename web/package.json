@@ -36,6 +36,7 @@
     "test:myck": "vite build --logLevel error && node test/browser/myck.e2e.mjs",
     "test:client": "vite build --logLevel error && node test/browser/client.e2e.mjs",
     "test:share": "vite build --logLevel error && node test/browser/share.e2e.mjs",
+    "test:firstweek": "vite build --logLevel error && node test/browser/firstweek.e2e.mjs",
     "test:add": "vite build --logLevel error && node test/browser/add.e2e.mjs",
     "test:photo": "vite build --logLevel error && node test/browser/photo.e2e.mjs",
     "test:switch": "vite build --logLevel error && node test/browser/switch.e2e.mjs",
