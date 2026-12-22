@@ -89,7 +89,10 @@ async function ptSay(h, text, redraw) {
     else {
       const before = clone(h.p),
         { p: next, left } = talkMerge(h.p, r, ptFind);
-      if (wo) next.days = next.days.slice(0, 1);
+      if (wo) {
+        next.days = next.days.slice(0, 1);
+        if (!before.rule) delete next.rule; // one session has no week to week
+      }
       if (!next.days.length) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
       const d = talkDiff(before, next, exn);
       h.p = next;
@@ -181,7 +184,13 @@ function ptHints(h) {
       : ['4 days, upper and lower, full gym', '3 days at home with dumbbells', 'A beginner full body, 3 days'];
   return h.kind === 'wo'
     ? ['Make it shorter', 'Bodyweight only', 'Pair into supersets']
-    : [`Make it ${n > 3 ? n - 1 : n + 1} days`, 'Shorter sessions', 'Pair into supersets', 'Easier for a beginner'];
+    : [
+        `Make it ${n > 3 ? n - 1 : n + 1} days`,
+        'Shorter sessions',
+        'Pair into supersets',
+        ...(h.p.rule && h.p.rule.deload ? [] : ['Add a lighter week']),
+        'Easier for a beginner',
+      ];
 }
 const ptBoxHtml = (T, ph, cls = '', id = 'ptIn') =>
   `<div class="pt-box ${cls}"><textarea class="inp" id="${id}" rows="1" placeholder="${ph}" data-on="ptIn" aria-label="${ph}" autocomplete="off" maxlength="${TALK_ASK_MAX}" ${T.busy ? 'disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#' + id)}<button class="icon-btn solid pt-go" data-act="ptSend" aria-label="Send to Ember AI" ${T.busy ? 'disabled' : ''}>${ic('send')}</button></div>`;
@@ -313,7 +322,10 @@ document.addEventListener('keydown', e => {
     A.ptSend();
   } else if (e.target.id === 'ptAskT') {
     e.preventDefault();
-    A.ptAsk({});
+    // the shelf the box is on says what kind of thing is asked for, as its button does
+    const box = $('#ptAsk'),
+      go = /** @type {HTMLElement} */ ($('.sheet-f [data-act="ptAsk"]'));
+    A.ptAsk(go ? { ...go.dataset } : { kind: (box && box.dataset.kind) || '' });
   }
 });
 
@@ -323,7 +335,7 @@ document.addEventListener('keydown', e => {
 const PT_BOX = {
   '': {
     h: 'Make something with Ember AI',
-    p: 'A programme, a workout, a meal plan, a recipe or a guide, in your own words. ',
+    p: 'A programme, a workout, a meal plan, a recipe, a guide, a phase or a form, in your own words. ',
     eg: ['4 days, upper and lower, full gym', 'A week of meals at 2,000 kcal, high protein', 'A guide on eating out'],
     ph: 'A 4-day upper and lower programme, a week of meals at 2,000 kcal, or a guide on eating out',
   },
@@ -357,6 +369,18 @@ const PT_BOX = {
     eg: ['A guide on eating out', 'How to track a takeaway'],
     ph: 'A guide on eating out without losing the week: what to order, drinks, and getting back on track',
   },
+  pkg: {
+    h: 'Describe a phase',
+    p: 'Lessons, habits, workouts, check-ins and messages, each on its day, from what you have and what you say. ',
+    eg: ['A four-week start for new clients', 'Six weeks back into training'],
+    ph: 'Four weeks for someone new: a short lesson every second day, one habit a week, a weigh-in every Monday',
+  },
+  form: {
+    h: 'Describe a form',
+    p: 'A consultation, a check-in or a daily one, in your own words. ',
+    eg: ['A weekly check-in under two minutes', 'A consultation for new clients'],
+    ph: 'A weekly check-in for fat-loss clients, under two minutes: hunger, stress and what got in the way',
+  },
 };
 /* the ways to start by hand under the box, for each shelf */
 function ptHand(kind) {
@@ -377,6 +401,8 @@ function ptHand(kind) {
       l('libNew', 'A checklist', 'data-kind="list"') +
       l('libNew', 'A link', 'data-kind="link"')
     );
+  if (kind === 'pkg') return l('pkgNew', 'Blank phase') + l('pkgExamples', 'From an example');
+  if (kind === 'form') return l('cfNew', 'Blank form', 'data-kind="blank"');
   return `${l('lbNewProg', 'Blank programme')}${l('pbOpen', 'Lay out by body part')}${l('lbKind', "Ember's starters", 'data-k="starters"')}${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB" data-tour="lib.new">Everything else</button>`}`;
 }
 function ptAskHtml(kind = '') {
@@ -388,7 +414,7 @@ function ptAskHtml(kind = '') {
         : kind === 'prog'
           ? `<button class="chip-b" data-act="mvProgs">${ic('upload')}From a PDF or photos</button>`
           : `<button class="chip-b" data-act="laUpload" id="laUpB">${ic('upload')}Upload a file</button>`;
-  return `<section class="card pt-ask" id="ptAsk" data-tour="lib.ask" data-kind="${kind}"><h2>${ic('spark')}${c.h}</h2><p class="small muted">${c.p}Ember AI drafts it, you change it, and nothing reaches a client until you assign it.</p>
+  return `<section class="card pt-ask" id="ptAsk" data-tour="${kind === 'form' ? 'forms.ask' : 'lib.ask'}" data-kind="${kind}"><h2>${ic('spark')}${c.h}</h2><p class="small muted">${c.p}Ember AI drafts it, you change it, and nothing reaches a client until you ${kind === 'form' ? 'set it for them' : 'assign it'}.</p>
     <div class="pt-box big"><textarea class="inp" id="ptAskT" rows="2" placeholder="${c.ph}" data-on="ptAskIn" aria-label="Describe what you want" autocomplete="off" maxlength="${TALK_ASK_MAX}">${esc(PTA.t)}</textarea>${ptMic('#ptAskT')}<button class="icon-btn solid pt-go" data-act="ptAsk" data-kind="${kind}" aria-label="Draft it with Ember AI">${ic('send')}</button></div>
     <div class="chips pt-hints">${c.eg.map(s => `<button class="chip-b" data-act="ptEg" data-t="${esc(s)}">${esc(s)}</button>`).join('')}${up}</div>
     <p class="small muted pt-hand">Or start by hand: ${ptHand(kind)}</p></section>`;

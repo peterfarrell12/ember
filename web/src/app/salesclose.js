@@ -323,6 +323,9 @@ export function slPayCheck(p, today) {
 
 /* ---------- the hand-over ---------- */
 export const SL_HAND_MAX = 1200;
+/** The same for a coach who works alone and is handing over to nobody. */
+export const SL_HAND_SOLO =
+  'Why they came, what they want and what you promised, for you to read before their first day. Keep health details for their consultation.';
 export const SL_HAND_HINT =
   'What whoever coaches them should know on day one: why they came, what they want, what was promised. Keep health details for their consultation.';
 /** What the person who coaches a client is shown from Sales: never an amount, never the sales notes.

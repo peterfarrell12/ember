@@ -103,6 +103,14 @@ function nextUp(d, t, z) {
       s: 'They no longer see anything of yours. A programme, a rehab plan or targets you accepted stay in your app. Their habits, forms, meal plan and what they sent you went with them.',
       b: [['coEndedOk', 'Got it']],
     };
+  // a session under way is what the person is doing now: it comes before a first food or anything else
+  const wkNow = WK && {
+    i: 'dumbbell',
+    t: 'Session in progress',
+    s: WK.name + ', started ' + Math.max(1, Math.round((Date.now() - WK.start) / 60000)) + ' min ago.',
+    b: [['wkResume', 'Resume']],
+  };
+  if (wkNow && navNew() && d.date === today()) return wkNow;
   const first = obNext(d);
   if (first) return first;
   if (P.exNote && d.date === today())
@@ -125,13 +133,7 @@ function nextUp(d, t, z) {
     m = mealNow(),
     y = S.days[addDays(d.date, -1)];
   const has = k => d.e.some(e => e.m === k);
-  if (WK)
-    return {
-      i: 'dumbbell',
-      t: 'Session in progress',
-      s: WK.name + ', started ' + Math.max(1, Math.round((Date.now() - WK.start) / 60000)) + ' min ago.',
-      b: [['wkResume', 'Resume']],
-    };
+  if (wkNow) return wkNow;
   if (!d.done) {
     const slot = !has(m) && (m !== 's' || !d.e.length) ? m : null;
     if (slot) {
@@ -486,7 +488,7 @@ function coBox() {
       planUpdRow(),
       // a Like from the coach, said once; without the five tabs it is a line of the coach's card (head)
       navNew() && typeof likeRows === 'function' ? likeRows() : '',
-      head || (!navNew() && S.date === today() && myUnread() ? msgStrip() : ''),
+      head || (S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),
       agreeCard(),

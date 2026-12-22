@@ -34,7 +34,7 @@ function chWhy(c) {
   if (s && s.k === 'wait') out.push('Check-in to answer');
   if (un) out.push(un + ' unread');
   if (s && s.k === 'late') out.push('Check-in late');
-  return out.concat(alertsFor(c.st));
+  return out.concat(alertsFor(c.st, c));
 }
 
 /* ---------- from one client to another ---------- */
@@ -218,38 +218,46 @@ A.chSetUp = (_, el) => {
   openMenu(
     el,
     [
-      it('nfOpen', 'fork', 'Targets and meal plan', { c: c.id }),
-      it('coTargets', 'target', 'Nutrition targets'),
-      it('pgmOpen', 'dumbbell', 'Programme'),
-      it('coHabits', 'check', 'Habits'),
+      { head: 'Food and training' },
+      it('coTargets', 'target', 'Calories and protein'),
+      it('nfOpen', 'fork', 'Calculator and meal plan', { c: c.id }),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
+      it('pgmOpen', 'dumbbell', 'Programme'),
       linked && it('pkgStartFor', 'flag', 'Phase', { c: c.id }),
-      trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
-      (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
-      calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
-      linked && it('coEv', 'clock', 'Call or event'),
-      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
+      raceCan(c) && it('raceEd', 'flag', 'Race day', { who: 'c' }),
+      { head: 'Day to day' },
+      it('coHabits', 'check', 'Habits'),
+      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets: steps, water', { who: 'c' }),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
+      calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
+      { head: 'Check-ins and calls' },
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       linked && it('cgCkForm', 'edit', 'Daily check-in', { kind: 'daily' }),
       ckExcCan(c) &&
         (ckExcused(c)
           ? it('ckExcuseUndo', 'edit', "Ask for this week's check-in after all", { id: c.id })
           : it('ckExcuse', 'edit', "Excuse this week's check-in", { id: c.id })),
-      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
-      fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
+      linked && it('coEv', 'clock', 'Call or event'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
       own && it('coCheckin', 'edit', 'Add a check-in'),
+      { head: 'Their coaching' },
+      trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
+      (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
+      fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       it('coTag', 'label', 'Tags'),
+      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
       linked && it('coEndAsk', 'lock', 'End coaching'),
-    ].filter(Boolean),
+    ]
+      .filter(Boolean)
+      // a heading with nothing under it is not drawn
+      .filter((x, i, l) => !x.head || (l[i + 1] && !l[i + 1].head)),
   );
 };
 /* a dot on a section where something waits */
 function chDots(c) {
   const s = ckStatus(c),
-    al = alertsFor(c.st).join(' | ');
+    al = alertsFor(c.st, c).join(' | ');
   return {
     over: guided() && hoUnread(c) ? 'Joined from sales: a note for you' : '',
     ck:
@@ -542,6 +550,7 @@ function chPlan(c, D) {
       st.progN || D.rec.progOn > today() ? '' : 'Choose',
     ),
   );
+  if (guided()) out.push(...racePlanRow(c, row)); // the race they are training for (08vw-racedesk.js)
   if (st.rehabN) out.push(row('Rehab', `<b>${esc(st.rehabN)}</b>`, 'data-act="ccTab" data-t="train"'));
   if (linked || sample)
     out.push(
@@ -829,7 +838,7 @@ function coachTodayCard() {
     face = photoOk(P.coachPhoto) ? P.coachPhoto : '',
     wk = l.accepted_at ? Math.floor((Date.now() - Date.parse(l.accepted_at)) / 6048e5) : null,
     call = (CG.slots || [])
-      .filter(x => x.mine && Date.parse(x.starts_at) > Date.now())
+      .filter(x => x.mine && Date.parse(x.starts_at) + (x.mins || 0) * 6e4 > Date.now())
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0],
     un = myUnread(),
     last = myThread().slice(-1)[0],
@@ -880,7 +889,7 @@ function myPlanCard() {
     f = P.ckForm,
     hb = ((co.habits || {}).list || []).length,
     call = (CG.slots || [])
-      .filter(x => x.mine && Date.parse(x.starts_at) > Date.now())
+      .filter(x => x.mine && Date.parse(x.starts_at) + (x.mins || 0) * 6e4 > Date.now())
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0],
     due = formsDue().find(d => d.kind === 'checkin'),
     row = (label, val, act) =>
@@ -912,7 +921,7 @@ function myPlanCard() {
     out.push(
       row(
         'Check-in',
-        due ? '<b>Ready to fill in</b>' : `<b>${esc(ckOftenWords(f))}</b>`,
+        due ? '<b>Ready to fill in</b>' : `<b>${esc(ckOftenWords(f).replace(/ at 00:00$/, ''))}</b>`,
         due ? 'data-act="cgCheckin" data-kind="checkin"' : '',
       ),
     );
@@ -935,7 +944,7 @@ function myPlanCard() {
     out.push(row('Replies', '<b>To your check-ins</b> · read them again', 'data-act="myReplies"'));
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
-  if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
+  if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, 'data-act="myPlanGo" data-to="call"'));
   return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a new programme arrives as an offer you accept, and a change to your calorie, protein or steps target applies straight away unless you ask to be asked first.</p>`;
 }
 A.myReplies = async () => {
@@ -963,5 +972,11 @@ const WD_LONG = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'S
 A.myPlanGo = ({ to }) => {
   while (sheets.length) closeSheet();
   if (to === 'targets') return A.openTargets();
+  if (to === 'call') {
+    A.tab({ tab: 'hub' });
+    const el = $('#cgSlots');
+    if (el) el.scrollIntoView({ block: 'center' });
+    return;
+  }
   A.tab({ tab: to });
 };

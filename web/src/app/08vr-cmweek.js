@@ -64,7 +64,7 @@ function cmSourcesRows() {
   // eslint-disable-next-line no-undef
   if (asked && typeof MH === 'object' && MH.live === undefined && !MH.loading && typeof mhLoad === 'function')
     // eslint-disable-next-line no-undef
-    setTimeout(() => mhLoad().then(() => S.tab === 'home' && !sheets.length && render()), 0);
+    setTimeout(() => mhLoad().then(() => S.tab === 'home' && drawSoon(() => S.tab === 'home')), 0);
   return cmSources({
     clients: real.length,
     samples: dhClients().filter(c => c.kind === 'sample').length,
@@ -103,6 +103,8 @@ function cmSourcesCard() {
 /* ---------- Today at a glance ---------- */
 /* the Sample clients are on the board: a count that includes them says so */
 const cmHasSample = () => dhClients().some(c => c.kind === 'sample' && !c.paused);
+/* a call on the day, with a client (their booked time) or with a lead (Sales) */
+const cmIsCall = x => x.icon === 'clock' || x.k === 'call';
 function cmGlanceItems() {
   const tk = today(),
     on = coachingOn() || ckInbox().length,
@@ -111,7 +113,7 @@ function cmGlanceItems() {
   if (coachingOn()) out.push({ k: 'msg', n: cdUnread(), l: 'Unread messages', icon: 'chat' });
   if (typeof slOn === 'function' && slOn())
     out.push({ k: 'lead', n: salesWaiting(), l: 'Leads waiting', icon: 'card' });
-  const calls = coAgenda(0).filter(x => x.d === tk && x.icon === 'clock').length;
+  const calls = coAgenda(0).filter(x => x.d === tk && cmIsCall(x)).length;
   if (coachingOn()) out.push({ k: 'call', n: calls, l: 'Calls today', icon: 'clock' });
   const pay = cmPayDue();
   if (pay != null)
@@ -126,7 +128,8 @@ function cmGlanceItems() {
 function cmGlance(phone) {
   const items = cmGlanceItems();
   if (!items.length) return '';
-  const off = notCountedLine(cmSourcesRows());
+  // while Get set up is on the page it already says what is next: a second list of what is missing is noise
+  const off = !CO.setupHide && csSetupLeft() ? '' : notCountedLine(cmSourcesRows());
   return `<div class="cmw-gl${phone ? ' ph' : ''}" id="cmGlance" aria-label="Today at a glance">${items
     .map(
       x =>
@@ -202,7 +205,7 @@ function cmWeekView(phone) {
     drop = cmDropCard(infos);
   const ahead = coAgenda(13).filter(x => x.d > addDays(wk, 6) && x.d <= addDays(wk, 13)),
     aheadCk = ahead.filter(x => x.icon === 'edit').length,
-    aheadCalls = ahead.filter(x => x.icon === 'clock').length,
+    aheadCalls = ahead.filter(cmIsCall).length,
     coming = `<section class="card cmw-up" id="cmComing"><h3>Coming up next week</h3>${
       aheadCk || aheadCalls
         ? `${aheadCk ? `<div class="cmw-kv"><span>Check-ins due</span><b class="tn">${aheadCk}</b></div>` : ''}${aheadCalls ? `<div class="cmw-kv"><span>Calls</span><b class="tn">${aheadCalls}</b></div>` : ''}<button class="link" data-act="tab" data-tab="ccal">Open the calendar</button>`

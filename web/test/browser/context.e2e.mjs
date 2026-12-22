@@ -319,7 +319,7 @@ try {
     assert.match(t, /Your own words wherever you gave them, and Ember AI’s draft for the rest/);
     assert.match(t, /Consultation form \| From your material \| Getting started with Dara · 2 questions/);
     assert.doesNotMatch(t, /A drafted consultation|A drafted check-in/);
-    assert.match(t, /First package \| Drafted by Ember AI \| First four weeks/);
+    assert.match(t, /First phase \| Drafted by Ember AI \| First four weeks/);
     assert.equal(await pg.inputValue('#csAbout'), 'I coach shift workers online.');
     assert.equal(await pg.inputValue('#csHow'), 'Drafted: we check in every Sunday.', 'a gap in their own is filled');
     assert.match(await text(pg, '#csP-page'), /Your page \| Yours, with gaps drafted by Ember AI/);

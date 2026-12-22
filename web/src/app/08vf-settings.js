@@ -273,7 +273,8 @@ function coSetSecs() {
         t: 'Clients and data',
         i: 'users',
         g: 'Business',
-        line: clientList().some(c => c.kind === 'sample') ? 'Sample clients shown' : 'Sample clients hidden',
+        line:
+          smpOn() && clientList().some(c => c.kind === 'sample') ? 'Sample clients shown' : 'Sample clients put away',
         find: [
           'Sample clients',
           'Who needs you',
@@ -694,9 +695,12 @@ function coSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
+    feedbackOn() &&
+      stLink('feedback', 'Report a problem', 'Something not right, or an idea. It goes to the people who build Ember'),
     ecAdminRow(),
     mtAdminRow(),
     aiAdminRow(),
+    rpAdminRow(),
     wpAdminRow(),
     slnAdminRow(),
     mhAdminRow(),

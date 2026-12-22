@@ -15,7 +15,8 @@
      up        counts up to its cap (for time)
      lead      seconds of "get ready" before it starts; `end` is that much later
    On the finisher's first exercise the session keeps: rd (rounds finished), ft (seconds, for time), left (seconds
-   left when paused), ran (the clock ran out) and cap (the cap was reached before the work was done). */
+   left when paused), ran (the clock ran out), cap (the cap was reached before the work was done) and lg (with
+   splits: the clock, in seconds, at the end of each leg so far). */
 
 /** The set types done against a clock. */
 export const CLOCKS = ['amrap', 'emom', 'fortime'];
@@ -75,16 +76,17 @@ export function repsWords(reps) {
 export const repsHead = u => ({ s: 'seconds', min: 'minutes', m: 'metres', km: 'km', cal: 'calories' })[u] || 'reps';
 
 /* ---------- finishers: rows done together against one clock ---------- */
-/** Minutes on a clock, 1 to 90, and 10 when nothing was said. */
+/** Minutes on a clock, 1 to 180, and 10 when nothing was said. */
 const mins = v => {
   const n = Math.round(Number(v));
-  return n >= 1 && n <= 90 ? n : 10;
+  return n >= 1 && n <= 180 ? n : 10;
 };
 /**
  * The groups of a day's rows that are done against a clock: a row whose set type is an AMRAP, an EMOM or for
  * time, with every row paired after it (`ss`). For a piece done for time the first row's sets are its rounds.
  * @param {any[]} items
- * @returns {{ from: number, to: number, k: 'amrap' | 'emom' | 'fortime', min: number, rounds: number }[]}
+ * @returns {{ from: number, to: number, k: 'amrap' | 'emom' | 'fortime', min: number, rounds: number, sp?: 1 }[]}
+ *   sp is set where a split is recorded at each station
  */
 export function clockGroups(items) {
   const out = [],
@@ -101,6 +103,7 @@ export function clockGroups(items) {
         k,
         min: mins(list[j].min),
         rounds: k === 'fortime' ? Math.max(1, Math.min(20, Math.round(Number(list[j].sets) || 1))) : 0,
+        ...(k === 'fortime' && list[j].sp ? { sp: 1 } : {}),
       });
     j = to;
   }
@@ -199,11 +202,22 @@ export function emomAt(total, left, stations) {
 }
 
 /* ---------- what a finisher came to ---------- */
-/** A time for a piece done for time: whole seconds, 1 second to 90 minutes, else 0. */
+/** A time for a piece done for time: whole seconds, 1 second to 3 hours, else 0. */
 export const cleanFt = v => {
   const n = Math.round(Number(v));
-  return n >= 1 && n <= 5400 ? n : 0;
+  return n >= 1 && n <= 10800 ? n : 0;
 };
+/**
+ * Where a piece with splits has got to: which leg is next, whose station it is, and the round.
+ * @param {number} done legs finished @param {number} stations @param {number} rounds
+ * @returns {{ of: number, at: number, round: number, last: boolean, over: boolean }} at is the station's place
+ */
+export function legAt(done, stations, rounds) {
+  const n = Math.max(1, stations),
+    of = n * Math.max(1, rounds),
+    k = Math.min(done, of - 1);
+  return { of, at: k % n, round: Math.floor(k / n) + 1, last: done === of - 1, over: done >= of };
+}
 /** Rounds finished: a whole number 1 to 200, else 0. */
 export const cleanRd = v => {
   const n = Math.round(Number(v));
@@ -260,6 +274,36 @@ export function sessionAt(items) {
     else if (cur < 0 && it.sets.length) cur = i;
   });
   return { sets, done, exN: list.length, exDone, cur, pct: sets ? Math.round((done / sets) * 100) : 0 };
+}
+
+/**
+ * The exercise to do next, given the one last touched: a superset or a circuit goes on to whichever of its
+ * exercises has the fewest sets done; a single exercise carries on until its sets are done; then the next one
+ * down the list with a set left, and only then anything skipped above it. -1 with nothing left.
+ * @param {{ sets: any[], t?: any }[]} items @param {number} [at] the exercise last touched
+ * @returns {number}
+ */
+export function nextAt(items, at) {
+  const list = Array.isArray(items) ? items : [],
+    left = (/** @type {any} */ it) => !!it && Array.isArray(it.sets) && it.sets.some(s => !s.done),
+    first = list.findIndex(left);
+  if (first < 0 || at === undefined || !Number.isInteger(at) || !list[at]) return first;
+  let a = at,
+    b = at;
+  while (a > 0 && list[a - 1].t && list[a - 1].t.ss) a--;
+  while (list[b].t && list[b].t.ss && list[b + 1]) b++;
+  let best = -1,
+    least = Infinity;
+  for (let i = a; i <= b; i++) {
+    const n = left(list[i]) ? list[i].sets.filter(s => s.done).length : Infinity;
+    if (n < least) {
+      least = n;
+      best = i;
+    }
+  }
+  if (best >= 0) return best;
+  const after = list.findIndex((it, i) => i > b && left(it));
+  return after >= 0 ? after : first;
 }
 
 /* ---------- the days of the week a programme is trained on ---------- */

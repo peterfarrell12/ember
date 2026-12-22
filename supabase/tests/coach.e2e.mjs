@@ -331,9 +331,9 @@ try {
       code = (await a.innerText("#ciOut .sq-code")).trim();
       assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
       await closeSheets(a);
-      // the dashboard counts the invitations that wait; the row opens them, each with its code
-      assert.match(await text(a, "#dhBiz"), /Invitations waiting \| Sent, not accepted yet \| 1/);
-      await a.click('#dhBiz [data-act="dhInvites"]');
+      // with nobody accepted yet, the first page has one line for the invitations that wait; it opens them, each with its code
+      assert.match(await text(a, "#fdCard"), /1 invitation waiting \| Sent, not accepted yet/);
+      await a.click('#fdCard [data-act="dhInvites"]');
       assert.match(await text(a, ".sheet >> nth=-1"), /Invitations waiting[\s\S]*Bee[\s\S]*Code /);
       await closeSheets(a);
       await toClients(a);
@@ -597,11 +597,13 @@ try {
       await b.waitForSelector('[data-act="cgCheckin"]', { timeout: 20000 });
       await b.click('[data-act="cgCheckin"]');
       const form = await text(b, ".sheet >> nth=-1");
+      // nothing logged in the seven days before today, so no card of figures is drawn
+      assert.equal(await b.locator("#ck3Pull").count(), 0);
       assert.match(
         form,
-        /Ann's Friday check-in[\s\S]*Your week[\s\S]*Photos[\s\S]*Measurements[\s\S]*Pulled in for you[\s\S]*kcal a day[\s\S]*How was your week\?[\s\S]*What got in the way\?/i,
+        /Ann's Friday check-in[\s\S]*Your week[\s\S]*Photos[\s\S]*Measurements[\s\S]*How was your week\?[\s\S]*What got in the way\?/i,
       );
-      assert.match(form, /Coach Ann is sent the figures only from what you share with them/);
+      assert.match(form, /Only figures from what you share with Coach Ann are sent with your answers/);
       assert.doesNotMatch(
         form,
         /Weight \||Recovery today/,
@@ -662,7 +664,9 @@ try {
       assert.match(got, /Bee does not share weight with you\./, "weight is not shared, and the page says so");
       // the week beside it is the seven days before the check-in came in, and says what is not shared
       assert.match(got, /Week at a glance[\s\S]*Steps \| Not shared \| Sleep \| Not shared/);
-      assert.match(got, /Food logged on 1 of the last 7 days\./);
+      // Bee joined today: the days before that are not held against them
+      assert.doesNotMatch(got, /Food logged on \d of the last 7 days|No food logged this week/);
+      assert.match(got, /What stands out \| Nothing to count yet for these seven days\./);
       assert.match(got, /Your reply/);
       await a.fill("#ckReply", "Strong week. Same again.");
       await a.fill("#ckRec", "not a link");
@@ -834,11 +838,11 @@ try {
       await a.click('#ktList [data-act="ktMine"]');
       await a.click('.sheet [data-rid="rc1"]');
       await a.click('[data-act="ktMineGo"]');
-      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      await a.waitForSelector('#ktList [data-act="lbGo"]:has-text("Chicken and rice")');
       assert.match(await text(a, "#ktList"), /Chicken and rice[\s\S]*508[\s\S]*52 g[\s\S]*Nobody yet/);
       // then given a method, a tag and a note of their own about allergens, and sent to everyone
       // a recipe opens as a page of its own; Change opens the editor
-      await a.click('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      await a.click('#ktList [data-act="lbGo"]:has-text("Chicken and rice")');
       await a.click('#main [data-act="ktEdit"] >> nth=0');
       await a.fill("#ktSteps", "Cook the rice.\n2. Fry the chicken.");
       await a.click('#ktTags [data-t="High protein"]');
@@ -989,7 +993,7 @@ try {
       assert.equal(await a.locator("#pdfList .chk").count(), 1, "a recipe with nothing in it is left out");
       await a.click("#pdfSave");
       await item("recipe", (r) => r.title === "Red lentil soup" && !r.to_all && r.body.sv === 4 && r.body.mins === 30 && r.body.items.length === 3 && r.body.items[0].n === "200 g red lentils" && r.body.items[0].k === undefined && r.body.steps.length === 2);
-      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Red lentil soup")');
+      await a.waitForSelector('#ktList [data-act="lbGo"]:has-text("Red lentil soup")');
       assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Nobody yet/);
       await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="clients"]');
@@ -3065,7 +3069,9 @@ try {
       await clear(f);
       await closeSheets(f);
       await clear(f);
-      await until("Today pointing at the Coach space", async () => /See what Coach Eve has set for you/.test(await text(f, "#main")));
+      // Getting started lists what the coach sent; with nothing sent yet, a strip points at the Coach space
+      await until("Today pointing at what the coach set", async () =>
+        /See what Coach Eve has set for you|first fortnight with Coach Eve[\s\S]*Getting started/.test(await text(f, "#main")));
     },
   );
   await step(

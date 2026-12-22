@@ -1,5 +1,5 @@
 // @ts-check
-// How Ember is used, counted without anything a person logged, and the feedback box.
+// How Ember is used, counted without anything a person logged, and the kinds of feedback.
 //
 // Only for people who switch on "Share how you use Ember" (off until they do; the database checks it too).
 // What is counted is how many times a day each kind of action happened, under the role the person was in
@@ -193,10 +193,9 @@ export const FEEDBACK_KINDS = /** @type {const} */ ([
   ['other', 'Other'],
 ]);
 
-const REASONS = ['too_much_feedback', 'not_signed_in'];
 const fail = error => {
   const text = String((error && error.message) || '');
-  throw { code: REASONS.find(r => text.includes(r)) || 'failed', message: text };
+  throw { code: text.includes('not_signed_in') ? 'not_signed_in' : 'failed', message: text };
 };
 
 /** @param {any} client a signed-in Supabase client */
@@ -215,22 +214,6 @@ export function usageApi(client) {
     /** Wipe what has been counted for this person. */
     async forget() {
       const { error } = await client.rpc('usage_forget');
-      if (error) fail(error);
-    },
-    /**
-     * Send feedback (3 to 1000 characters, five a day).
-     * @param {{ kind: string, body: string, role: Role, screen: string, platform: string, version: string, contact: boolean }} f
-     */
-    async feedback(f) {
-      const { error } = await client.rpc('feedback_send', {
-        p_kind: f.kind,
-        p_body: f.body,
-        p_role: f.role,
-        p_screen: f.screen,
-        p_platform: f.platform,
-        p_version: f.version,
-        p_contact: f.contact,
-      });
       if (error) fail(error);
     },
   };

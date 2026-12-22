@@ -26,9 +26,14 @@ function toast(msg, kind = '', action = null) {
     kind === 'xp' ? 1500 : action ? 4500 : 2600,
   );
 }
-let celeOpen = false;
+let celeOpen = false,
+  celeHeld = false; // one is waiting for the Add sheet to close
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
+  if (WK && $('#wkBody')) return; // and for a session: midnight must not put a card over the next set or a running clock
+  // someone logging a few foods in a row is not stopped at the first: the card comes once they are done adding
+  celeHeld = guided() && !celeQ.some(q => q.now) && sheets.some(w => w.querySelector('#q'));
+  if (celeHeld) return;
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
   // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
   const fi = celeQ.findIndex(q => q.fin);
@@ -46,7 +51,7 @@ function flushCele() {
     <h3>${esc(c.title)}</h3>${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
     ${c.list ? `<ul>${c.list.map(l => `<li class="${l[2] ? '' : 'no'}"><span>${esc(l[0])}</span><b class="tn">${esc(l[1])}</b></li>`).join('')}</ul>` : ''}
     ${c.rewards && c.rewards.length ? `<div class="rw">${c.rewards.map(r => `<span class="pill gold">${esc(r)}</span>`).join('')}</div>` : ''}
-    ${c.fin ? finBlock(c) : ''}
+    ${c.more || ''}${c.fin ? finBlock(c) : ''}
     ${c.fin ? `<div class="fin-btns"><button class="btn ghost" data-act="finShare">Share</button><button class="btn" data-act="celeNext">Continue</button></div>` : `<button class="btn" data-act="celeNext">Continue</button>`}</div></div>`;
   if (c.confetti) confetti();
   const b = $('#cele [data-act="celeNext"]');
@@ -148,7 +153,11 @@ function closeSheet(n = 1) {
       w._from.focus({ preventScroll: true });
   }
   closeMenu();
-  if (!sheets.length) setTimeout(obIdle, 0); // a reminder time is asked for once the first log's sheets are gone
+  if (!sheets.length)
+    setTimeout(() => {
+      if (celeHeld) flushCele();
+      obIdle(); // a reminder time is asked for once the first log's sheets are gone
+    }, 0);
 }
 const closeAll = () => closeSheet(sheets.length);
 const topSheet = () => (sheets.length ? sheets[sheets.length - 1].firstElementChild : null);
@@ -169,18 +178,21 @@ function openMenu(anchor, items) {
   closeMenu();
   const m = document.createElement('div');
   m.className = 'menu';
+  // a long menu is in named groups (head, a line of its own);
   // an item can also be a choice (on: ticked or not), carry a count (n) or a state's dot (dot), or be a line of
   // words with nothing to press (note)
   m.setAttribute('role', 'menu');
   m.innerHTML = items
     .map(i =>
-      i.note
-        ? `<p class="menu-n tiny muted">${esc(i.note)}</p>`
-        : `<button data-act="${i.act}" ${Object.entries(i.data || {})
-            .map(([k, v]) => `data-${k}="${esc(v)}"`)
-            .join(
-              ' ',
-            )} ${i.on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${!!i.on}"`}>${i.on != null ? `<span class="menu-c">${i.on ? ic('check') : ''}</span>` : ''}${i.dot ? `<i class="dh-k ${i.dot}"></i>` : i.icon ? ic(i.icon) : ''}<span class="menu-l">${esc(i.label)}</span>${i.n != null ? `<span class="menu-k tn">${i.n}</span>` : ''}</button>`,
+      i.head
+        ? `<p class="menu-h">${esc(i.head)}</p>`
+        : i.note
+          ? `<p class="menu-n tiny muted">${esc(i.note)}</p>`
+          : `<button data-act="${i.act}" ${Object.entries(i.data || {})
+              .map(([k, v]) => `data-${k}="${esc(v)}"`)
+              .join(
+                ' ',
+              )} ${i.on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${!!i.on}"`}>${i.on != null ? `<span class="menu-c">${i.on ? ic('check') : ''}</span>` : ''}${i.dot ? `<i class="dh-k ${i.dot}"></i>` : i.icon ? ic(i.icon) : ''}<span class="menu-l">${esc(i.label)}</span>${i.n != null ? `<span class="menu-k tn">${i.n}</span>` : ''}</button>`,
     )
     .join('');
   const app = $('#app').getBoundingClientRect(),
@@ -199,8 +211,24 @@ function openMenu(anchor, items) {
 }
 
 /* ---------- main render ---------- */
+/* For something that has just been read and shows somewhere on the page. As the app opens, half a dozen such answers
+   come in within the same second, and each used to draw the whole page again: on a phone that was seconds in which
+   nothing answered a tap. The first waits a moment for the others, and any draw in between has them all.
+   A sheet opened meanwhile is not disturbed: the page under it is drawn once it has closed. `still` is asked when
+   the moment comes, since the person may have moved on. */
+let soon = null;
+function drawSoon(still = () => true, wait = 150) {
+  if (soon) return;
+  soon = setTimeout(() => {
+    soon = null;
+    if (sheets.length) return drawSoon(still, 400);
+    if (still()) render();
+  }, wait);
+}
 function render() {
   if (!S.ready) return;
+  clearTimeout(soon);
+  soon = null;
   slSeatSync(); // a setter or closer who does not coach opens in Sales (08vz-salesseat.js)
   renderChrome();
   asFab();
@@ -250,7 +278,7 @@ function render() {
     (isGym()
       ? viewGym()
       : isCoach()
-        ? viewCoach()
+        ? smpBanner() + viewCoach()
         : slSeatMode() && ['biz', 'slmore'].includes(S.tab)
           ? viewSeat()
           : S.tab === 'today'
@@ -285,6 +313,7 @@ function render() {
                                     : S.tab === 'settings' && guided()
                                       ? viewMySettings()
                                       : viewMore()) +
+    rpFoot() +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

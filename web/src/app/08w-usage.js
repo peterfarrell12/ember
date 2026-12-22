@@ -1,13 +1,12 @@
-/* ================= how Ember is used, and feedback =================
+/* ================= how Ember is used =================
    For the coach pilot's measures (activation, weekly use, support issues, retention) and for deciding what to
    build. The rules and the list of what can be counted are in usage.js; the tables and the owner's views are in
    supabase/migrations/…_usage_and_feedback.sql.
 
    Counting is off until the person switches on "Share how you use Ember": asked once, on the first visit after the
    first run, with "No thanks" beside it, and changeable under You, Your data. Switching it off deletes what was
-   counted. Only counts are sent, never what was logged. Feedback is something a person writes and sends
-   themselves, from You (anyone) or the coach's Library, so it does not wait on that switch. Both need an account:
-   the browser tests' device-only mode shows neither. */
+   counted. Only counts are sent, never what was logged. It needs an account: the browser tests' device-only mode
+   does not show it. Reporting a problem is a thing of its own, in 08wr-report.js. */
 const usageOn = () => Store.durable && authConfigured() && !DEMO && !!CONSENT && CONSENT.use === true && guided();
 const usageRole = () => (isCoach() ? 'coach' : FEATURES.coach && hasCoach() ? 'client' : 'self');
 const usageCalls = async () => usageApi(await supabaseClient());
@@ -122,63 +121,4 @@ A.useYes = () => {
 A.useNo = () => {
   saveConsent({ use: false, useAt: nowIso() });
   useClose();
-};
-
-/* ---------- feedback ---------- */
-const feedbackOn = () => Store.durable && authConfigured() && !DEMO;
-const FB = { kind: 'problem', contact: false, busy: false };
-A.feedback = () => {
-  if (!feedbackOn()) return toast('Sign in to send feedback.');
-  FB.kind = 'problem';
-  FB.contact = false;
-  const who = isCoach()
-    ? 'Not shown to your clients.'
-    : hasCoach()
-      ? 'Not shown to your coach.'
-      : 'Not shown to anyone else.';
-  openSheet(
-    `${sh('Send feedback')}<div class="sheet-b stack">
-    <p class="small muted">Read by the people who build Ember. ${who}</p>
-    <div class="f">What is it about?${segHtml('fbKind', FEEDBACK_KINDS, FB.kind)}</div>
-    <label class="f">Tell us<textarea class="inp" id="fbBody" rows="5" maxlength="1000" autocapitalize="sentences" placeholder="What happened, or what would make Ember better for you?"></textarea></label>
-    <button class="chk" data-act="fbContact" aria-pressed="false"><span class="tb"></span><span>You can email me about this</span></button>
-    <p class="tiny muted">Please leave out health details. We also see which screen you sent it from, which app and which version.</p></div>
-    <div class="sheet-f"><button class="btn ember" data-act="feedbackGo" id="fbGo">${ic('send')} Send</button></div>`,
-    true,
-  );
-};
-SEG.fbKind = v => (FB.kind = v);
-A.fbContact = (_, el) => {
-  FB.contact = !FB.contact;
-  el.setAttribute('aria-pressed', String(FB.contact));
-};
-A.feedbackGo = async () => {
-  const el = $('#fbBody'),
-    body = el ? el.value.trim() : '';
-  if (body.length < 3) return toast('Write a few words first.');
-  if (FB.busy) return;
-  FB.busy = true;
-  try {
-    await (
-      await usageCalls()
-    ).feedback({
-      kind: FB.kind,
-      body,
-      role: usageRole(),
-      screen: String(S.tab || ''),
-      platform: nativePlatform(),
-      version: __APP_VERSION__,
-      contact: FB.contact,
-    });
-    usageCount('feedback_sent');
-    closeSheet();
-    toast('Sent. Thank you.', 'good');
-  } catch (e) {
-    toast(
-      e && e.code === 'too_much_feedback'
-        ? 'Five notes a day is the limit. Send more tomorrow.'
-        : 'That did not send. Check your connection and try again.',
-    );
-  }
-  FB.busy = false;
 };

@@ -21,9 +21,12 @@
      opened by them and by nobody else. A lesson is hidden from a client's library until its day comes.
    - A form in a package is answered as a form of its own kind ('pkg'), so it never replaces a check-in.
    - A message step is the coach's own words and waits in the coach's To do on its day: the coach sends it.
-   - Nothing here is written to a client's diary, and nothing here goes to Ember AI.
+   - Nothing here is written to a client's diary. A phase can be drafted and changed by talking to Ember AI
+     (08vu-phasetalk.js), which is told the coach's words, the phase and the titles of what the coach has, and
+     nothing about any client or anything a client did.
    - Videos a coach uploads live in the private coach-videos bucket, opened by links that last six hours; a
      cover picture is one of the coach's files (body.photo), opened the same way. */
+const PKG_BODY_MAX = 29000; // a little under what the database takes for one item
 const PKG = { ed: null, startFor: null, open: {}, view: '', urls: {}, at: null };
 const isPkg = it => it.kind === 'package';
 const pkgList = () => (LIB.items || []).filter(isPkg);
@@ -173,6 +176,12 @@ function pkgPeople(id) {
 }
 
 /* ---------- the coach: the Packages page, a gallery ---------- */
+/* what a phase's row says besides its name: who is behind on it, and what follows it */
+function pkgRowMore(it, people) {
+  const behind = people.filter(x => x.p.behind && !x.p.paused).length,
+    next = pkgClean(it.body).next;
+  return `${behind ? `<span class="pill gold">${behind} behind</span>` : ''}${next ? `<span class="pill">Then ${esc((pkgList().find(x => x.id === next) || {}).title || 'another')}</span>` : ''}`;
+}
 function pkgPage() {
   if (!libOn())
     return `${libHead('Phases', '', '')}<p class="empty">Phases work between real accounts: sign in, and invite a client.</p>`;
@@ -182,14 +191,7 @@ function pkgPage() {
   }
   if (PKG.view && pkgList().some(x => x.id === PKG.view)) return pkgViewPage(PKG.view);
   PKG.view = '';
-  const list = pkgList(),
-    auto = (CO.starter || {}).pkg;
-  pkgPhotosSoon();
-  const card = it => {
-    const people = pkgPeople(it.id),
-      behind = people.filter(x => x.p.behind && !x.p.paused).length;
-    return `<button class="pk-card" data-act="pkgView" data-id="${it.id}">${pkgCoverHtml(it.body, it.title)}<span class="pk-card-b"><small class="muted">${esc(pkgSummary(it.body))}</small>${pkgClean(it.body).about ? `<span class="small pk-card-a">${esc(pkgClean(it.body).about)}</span>` : ''}<span class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ${people.length ? 'good' : ''}">${people.length ? people.length + ' on it' : 'Nobody on it yet'}</span>${behind ? `<span class="pill gold">${behind} behind</span>` : ''}${auto === it.id ? '<span class="pill">Each new client</span>' : ''}${pkgClean(it.body).next ? `<span class="pill">Then ${esc((pkgList().find(x => x.id === pkgClean(it.body).next) || {}).title || 'another')}</span>` : ''}</span></span></button>`;
-  };
+  const list = pkgList();
   const courses = [...new Set((LIB.items || []).filter(it => COURSE_RE.test(it.folder || '')).map(it => it.folder))];
   return `${libHead(
     'Phases',
@@ -198,9 +200,17 @@ function pkgPage() {
       : 'Coaching laid out by day, built once and started for anyone',
     `<button class="btn sm ghost" data-act="pkgExamples">${ic('copy')} From an example</button><button class="btn sm ember" data-act="pkgNew">${ic('plus')} New phase</button>`,
   )}
+    ${ptOn() ? ptAskHtml('pkg') : ''}
     <div id="pkgList">${
       list.length
-        ? `<div class="pk-gal">${list.map(card).join('')}</div>`
+        ? lbRowsHtml(
+            list
+              .map(lbRowItem)
+              .map((r, i) => [r, i])
+              .sort((x, y) => y[0].ed - x[0].ed || x[1] - y[1])
+              .map(x => x[0]),
+            { kind: false },
+          )
         : `<section class="card stack pk-empty">${pkgCoverHtml({ cover: 'forest' }, 'Ignite phase', { cls: 'sm' })}<h2>Build a phase once, give it to anyone</h2><p class="small muted">Lay out lessons, workouts, habits, check-ins and messages week by week. Start it for a client from a date of your choosing and each step lands on their Today and in their calendar on its day. You see who is keeping up, and where people drop off.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pkgNew" style="width:auto">${ic('plus')} New phase</button><button class="btn sm ghost" data-act="pkgExamples" style="width:auto">From an example</button></div></section>`
     }</div>
     ${
@@ -208,7 +218,7 @@ function pkgPage() {
         ? `<div class="grp">Courses in your vault</div><section class="card stack">${courses.map(f => `<div class="between small"><span>${esc(courseName(f))}</span><button class="link" data-act="pkgFromCourse" data-f="${esc(f)}">Turn into a phase</button></div>`).join('')}<p class="tiny muted">A phase keeps the lessons' order and pace, and adds a start date, the calendar and Today. The course keeps working as it is until you remove it.</p></section>`
         : ''
     }
-    <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm ghost" data-act="vidUpload" style="width:auto">${ic('upload')} Upload a lesson video</button></div>
+    <div class="row" style="gap:8px"><button class="btn sm ghost" data-act="vidUpload" style="width:auto">${ic('upload')} Upload a lesson video</button></div>
     <p class="tiny muted">A client sees a step on its day, not before. You see which steps they marked done, and a reflection only when they choose to send it.</p>`;
 }
 A.pkgView = ({ id }) => {
@@ -369,17 +379,23 @@ function pkgEditor(it) {
   formsLoad().catch(() => {});
   const box = openSheet(
     `${sh(it.id ? 'Change the phase' : 'New phase')}<div class="sheet-b" id="pkB"></div>
-    <div class="sheet-f row" style="gap:8px">${
-      asFor('pkg')
-        ? `${asStatusHtml('pkg')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
-        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the phase'}</button>`
-    }</div>`,
+    <div class="sheet-f row" style="gap:8px" id="pkFoot">${pkgFootHtml()}</div>`,
     true,
   );
   box.parentElement.classList.add('lib-dlg', 'pk-dlg');
   /** @type {any} */ (box.parentElement)._onClose = asBeforeClose;
   pkgDrag(box);
   pkgDraw();
+}
+/* the foot of the editor: Done where it saves as the coach works, Save for a draft of Ember AI's until it is kept */
+function pkgFootHtml() {
+  const id = PKG.ed && PKG.ed.id;
+  return asFor('pkg')
+    ? `${asStatusHtml('pkg')}${id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
+    : `${PKG.ed && PKG.ed.ai ? '<span class="pill pt-pill" id="ptPill">Drafted by Ember AI · not saved</span>' : ''}${id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${id ? 'Save' : 'Save the phase'}</button>`;
+}
+function pkgFoot() {
+  if ($('#pkFoot')) $('#pkFoot').innerHTML = pkgFootHtml();
 }
 /* keep what was typed before the editor is drawn again */
 function pkgKeep() {
@@ -413,13 +429,13 @@ function pkgDraw() {
         return `<div class="pk-cell ${hab ? 'hab' : ''} ${d >= len ? 'out' : ''} ${PKG.at === d ? 'sel' : ''}" data-d="${d}"><button class="pk-dn tn" data-act="pkgAt" data-d="${d}" aria-label="Add to ${pkgDayWord(d)}">${d + 1}</button>${on
           .map(
             s =>
-              `<button class="pk-chip k-${s.k}" draggable="true" data-id="${s.id}" data-act="pkgStepEd" title="${esc(PK_NAME[s.k] + ': ' + pkgEdTitle(s))}">${ic(PK_ICON[s.k])}<span>${esc(pkgEdTitle(s))}</span></button>`,
+              `<button class="pk-chip k-${s.k} ${phMarked(s.id) ? 'pt-chg' : ''}" draggable="true" data-id="${s.id}" data-act="pkgStepEd" title="${esc(PK_NAME[s.k] + ': ' + pkgEdTitle(s) + (phMarked(s.id) ? ' (changed)' : ''))}">${ic(PK_ICON[s.k])}<span>${esc(pkgEdTitle(s))}</span></button>`,
           )
           .join('')}</div>`;
       }).join('');
     return `<div class="pk-wk"><div class="pk-wh"><span class="tiny"><b>Week ${w + 1}</b>${st ? ' · <span class="pk-stage">' + esc(st.n) + '</span>' : ''}</span><span class="row" style="gap:10px"><button class="link tiny" data-act="pkgStage" data-w="${w}">${st ? 'Rename stage' : 'Name a stage'}</button>${steps.some(s => s.d >= w * 7 && s.d < w * 7 + 7) ? `<button class="link tiny" data-act="pkgCopyWk" data-w="${w}">Copy to week ${w + 2}</button>` : ''}</span></div><div class="pk-row">${cells}</div></div>`;
   };
-  b.innerHTML = `<div class="pk-ed">
+  b.innerHTML = `<div class="pk-ed">${phTalkHtml()}
     <div class="pk-ed-side stack">
       <label class="f">Name<input class="inp" id="pkT" maxlength="80" value="${esc(ed.title)}" autocomplete="off" placeholder="Ignite phase"></label>
       <label class="f">The promise, for your clients<textarea class="inp" id="pkA" rows="2" maxlength="300" placeholder="Four weeks to build the habits that make the rest easy.">${esc(ed.about)}</textarea></label>
@@ -869,7 +885,7 @@ A.pkgSave = async () => {
   if (!ed.title) return toast('Give the phase a name.');
   if (!ed.steps.length) return toast('Add at least one step.');
   const body = pkgBodyOf(ed);
-  if (JSON.stringify(body).length > 29000)
+  if (JSON.stringify(body).length > PKG_BODY_MAX)
     return toast('That is too much for one phase. Split it in two, and set the second to follow the first.');
   const go = $('#pkGo');
   go.disabled = true;

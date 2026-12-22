@@ -191,7 +191,7 @@ function mnEmptyHtml() {
   </div><button class="link" data-act="mnSample" id="mnSampleOn" style="align-self:flex-start">See it with sample figures</button></section></div>`;
 }
 function mnHeadPhone() {
-  return `<div class="row" style="gap:var(--s2)"><button class="icon-btn" data-act="mnMore" id="mnMoreB" aria-label="More">${ic('more', 'fill')}</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
+  return `<div class="row" style="gap:var(--s2)"><button class="icon-btn" data-act="mnMore" id="mnMoreB" aria-label="More">${ic('more', 'fill')}</button><button class="btn sm" data-act="trmPayAny" aria-label="Log a payment">${ic('plus')} Log<span class="ah-w"> a payment</span></button></div>`;
 }
 A.mnMore = () => {
   openSheet(

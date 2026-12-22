@@ -601,6 +601,8 @@ try {
 
     await step(`${w} ${scheme}: finished, the set keeps its reps in reserve and the rounds are kept`, async () => {
       await pg.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await pg.locator('#wkSure').count()) await pg.click('[data-act="wkFinishGo"]');
       await pg.waitForSelector('#wkBody', { state: 'detached' });
       assert.ok(await stored(pg, /"sets":\[\[26,10,2\]\]/), 'kg, reps, and reps in reserve');
       assert.ok(await stored(pg, /"sets":\[\[0,10\]\],"rd":6/), 'rounds, and no reps in reserve where none were asked');

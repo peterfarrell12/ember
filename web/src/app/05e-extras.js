@@ -549,21 +549,22 @@ function remInput() {
   };
 }
 /* the next day a coach's check-in falls due in the coming week, if it has not been sent for that week */
-function ckNextDue() {
+/* looks over the next seven days, or as many as asked */
+function ckNextDue(days = 7) {
   const f = P.ckForm;
   if (!coached() || !f || !f.qs || !f.qs.length) return null;
   if (f.mo) {
     // a monthly one: its date in the coming week, or one gone by that is still not sent
     const due = ckMonthDue(f) ? today() : nextDue(schedOf(f), today());
-    if (!due || due > addDays(today(), 6) || (f.exc || []).includes(weekStart(due))) return null;
+    if (!due || due > addDays(today(), days - 1) || (f.exc || []).includes(weekStart(due))) return null;
     return { date: due, coach: CG.coach.coach_name || '', ...(f.late ? { late: addDays(due, f.late) } : {}) };
   }
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < days; i++) {
     const k = addDays(today(), i),
       wk = weekStart(k),
       gap = P.ckSent ? Math.round((pdate(wk) - pdate(P.ckSent)) / 6048e5) : 999;
     if ((f.exc || []).includes(wk)) continue; // a week the coach excused asks nothing
-    if (gap >= (f.every || 1) && wdOf(k) >= (f.wd || 0))
+    if (gap >= (f.every || 1) && wdOf(k) >= (f.wd || 0) && !ckBeforeJoin(f, addDays(wk, f.wd || 0)))
       // with a reminder from the coach, the phone reminds once more on that day too
       return {
         date: k,

@@ -28,8 +28,10 @@ const SIZES = ["none", "few", "some", "many"],
     "other",
     "none",
   ];
+// the most questions in a form drafted at set-up: short enough to read through on the day
+const SETUP_FORM_MAX = 20;
 // words that would make a promise or a medical claim on the coach's behalf: a lesson or caption holding one is dropped
-const CLAIMS =
+export const CLAIMS =
   /\b(guarantee[ds]?|cure[sd]?|diagnos\w*|prescri\w*|lose \d+ ?(kg|lbs?|pounds|stone) in|detox|miracle|clinically proven)\b/i;
 
 /**
@@ -66,8 +68,8 @@ export function coachSetupCheck(raw) {
       ck = { wd, tm };
   }
   // the forms pass the same check as any form Ember AI drafts; a screening is never among them
-  const consult = raw.consult ? formDraftCheck(raw.consult) : null,
-    checkin = raw.checkin ? formDraftCheck(raw.checkin) : null;
+  const consult = raw.consult ? formDraftCheck(raw.consult, SETUP_FORM_MAX) : null,
+    checkin = raw.checkin ? formDraftCheck(raw.checkin, SETUP_FORM_MAX) : null;
   let pkg = null;
   if (raw.pkg && typeof raw.pkg === "object") {
     const lessons = (Array.isArray(raw.pkg.lessons) ? raw.pkg.lessons : [])
@@ -118,7 +120,8 @@ export function coachSetupCheck(raw) {
 export const COACH_HELP = `Inviting a client: Clients, Invite a client. Ember makes a link and a code; send the ready message by WhatsApp, a text or an email, or show the QR code. With their email added, the invitation also waits for them when they sign in with that address, and the screen says whether Ember emailed it to them or whether to send it yourself. The client signs up free and chooses what you can see; you see nothing until they accept.
 What a new client gets: your welcome message, your consultation form, your check-in and your starting package arrive the moment they accept, even when Ember is closed on your side. Change them under Settings, New clients.
 Your own material: Settings, New clients, Set up from what you already use (also in the command bar; in the first run you add it in the same box where you describe your coaching). Add files (PDF, Word, Excel, CSV, text, photos of pages), pasted text or links to a Google Sheet, Doc or Form shared as Anyone with the link. Ember AI reads them into your own forms, welcome, guides, checklists, links and habits; you check each beside your original before anything is saved. A health screening is never brought in this way, a programme or recipes go to their own readers, and a list of clients goes to Moving to Ember. Ember never signs in to another site.
-Sample clients: the clients marked Sample are invented so you can see every screen working. They never count towards your plan and nothing is sent to them. Remove them on the Dashboard or under Settings, Sample clients.
+Sample clients: invented people, each marked Sample, so you can see every screen working. They are not there until you ask: press See it with Sample clients on Coach Command or Clients, or turn them on and off under Settings, Clients and data. The tour shows them while it runs. They never count towards your plan and nothing is sent to them.
+A new client's first week: someone who has just joined is new, never late or behind. Their first check-in falls due on its day after they join, not for a day already gone.
 Your plan: Starter is for up to 5 clients, Pro up to 50, Unlimited has no limit. The first 14 days are free; your card is taken at the start and nothing is charged before the trial ends. Invitations not yet accepted count as clients; Sample clients never do. Choosing a plan is done on the Ember website, not in the phone apps. Stop any time from Settings.
 Taking payment from clients: not in Ember yet. Bill your clients the way you do now.
 Check-ins: set under Forms. Choose the form, the day and time, "Send it for me" and "Remind them if it is not in". The server sends it at that time in the client's own time zone, even when Ember is closed. A client who never opens the app is not reached until push notifications exist.
@@ -137,8 +140,9 @@ What stood in the way: the Sales report counts the objections you ticked on call
 Referred by a client: on a lead whose source is A client, Details lets you say which client. Only you see it; that client's Notes tab says how many people they sent.
 Setters and closers: add them from Team with the Setter or Closer role. They see only the leads that are theirs and no amounts unless you switch that on under Stages and settings. They never see your clients.
 Ember AI in Sales: on a lead's page, "Draft a reply with Ember AI" drafts up to three replies and "Sum it up" reads a long timeline. Nothing is sent: you copy what you want. Phone numbers, emails and last names are taken out before anything goes to Ember AI. On a call's screen, "Notes from a transcript" drafts notes from the words of a call you recorded elsewhere and paste in: tick that the person agreed to the recording first. The transcript is read once and not kept, and Ember records nothing itself.
-Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before.
-Habits: set from the habit library or your own words. Clients tick them on Today; you see how many days in a row and how many this week, not which days.
+Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before. Describe one in the box at the top of Phases and Ember AI drafts it from your own lessons, workouts and forms; ask it for changes, or change it by hand.
+Assigning several things at once: in the Library press Choose several, tick what you want on any shelf, press Assign and choose who and the first day.
+Habits: set from the habit library or your own words. Clients tick them on Today; you see which days they did the habits you set, and how many in a row. Their own habits and notes stay with them.
 Programmes: Library, Training. Describe one in the box at the top and Ember AI drafts it in the builder, where you can keep asking it for changes (each is marked Changed and can be undone) or change it by hand; or build one in a minute by choosing days and body parts, or read one from a PDF or photos of another app's printout.
 Moving from another app: Clients, Moving to Ember. Export your client list and programmes from the other app as files and drop them in; Ember lists everything for you to tick before anyone is added. Ember never asks for your password to another app. A client's own history comes through the client.
 Calls: put up open times under Settings, Times for calls. Clients book them in their Coach space; nobody sees who else booked.

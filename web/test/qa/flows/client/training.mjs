@@ -205,6 +205,8 @@ export default [
         await b.fill('#wkCn', 'Felt strong today');
       }
       await b.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await b.locator('#wkSure').count()) await b.click('[data-act="wkFinishGo"]');
       await settle(b, 800);
       await ctx.snap(b, 'tr.finished', { name: 'Client: the session finished' });
       // the finish: a high five, how it felt in five words with nothing picked, and Share
@@ -340,6 +342,8 @@ export default [
       await settle(b, 300);
       await ctx.snap(b, 'tr.show-session', { all: true, name: 'Client: a session with reps in reserve' });
       await b.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await b.locator('#wkSure').count()) await b.click('[data-act="wkFinishGo"]');
       await settle(b, 800);
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
@@ -778,7 +782,8 @@ export default [
       ctx.rehabTrain = tr;
       assert.match(tr, /General guidance, not a diagnosis/, 'the general guidance line is with the plan on Train');
       assert.match(tr, /From your coach/);
-      await b.locator('.btn[data-act="rehabGo"]').scrollIntoViewIfNeeded();
+      // at once, without waiting for the row to be still: the page can be drawn again under it as the plan settles
+      await b.locator('.btn[data-act="rehabGo"]').evaluate(el => el.scrollIntoView({ block: 'center' }));
       await ctx.snap(b, 'tr.rehab-train', { all: true, name: 'Client: the rehab plan on Train' });
       // today's rehab: one set, a pain score, finished
       // the whole plan, as the person can open it
@@ -796,6 +801,8 @@ export default [
       await ctx.snap(b, 'tr.rehab-session', { all: true, name: 'Client: a rehab session' });
       await b.click('#wkBody [data-act="wkTick"] >> nth=0');
       await b.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await b.locator('#wkSure').count()) await b.click('[data-act="wkFinishGo"]');
       await settle(b, 800);
       await ctx.celebrations(b);
       await ctx.closeSheets(b);

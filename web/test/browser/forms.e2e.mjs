@@ -97,7 +97,7 @@ const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, 
 
 /* ask Ember AI; the first time, it asks to be allowed, as it does for anyone */
 const go = async pg => {
-  await pg.click('#fdGo');
+  await pg.click('[data-act="feTalkSend"], [data-act="ptAsk"]');
   await pg.waitForTimeout(300);
   if (await pg.locator('[data-act="aiYes"]').count()) await pg.click('[data-act="aiYes"]');
 };
@@ -137,12 +137,10 @@ try {
     });
 
     await step(tag + ': Ember AI drafts a new form, which opens unsaved on the page, marked and checked', async () => {
-      await pg.click('#fdNew');
-      await pg.waitForSelector('#fdAsk');
-      assert.match(await pg.innerText('.sheet >> nth=-1'), /No client.s details are sent/);
+      assert.equal(await pg.locator('#fdNew').count(), 0, 'one way to ask, the box on the page');
+      assert.match(await pg.innerText('#ptAsk'), /nothing reaches a client until you set it for them/);
       await shot(pg, 'forms-ask-' + tag);
-      await pg.fill('#fdAsk', 'A weekly check-in for fat-loss clients. Ask about hunger and stress.');
-      await pg.selectOption('#fdLen', 'quick');
+      await pg.fill('#ptAskT', 'A quick weekly check-in for fat-loss clients. Ask about hunger and stress.');
       await go(pg);
       await pg.waitForSelector('#fdStrip');
       assert.equal(await pg.locator('.sheet').count(), 0, 'the draft opens on the page');
@@ -278,13 +276,19 @@ try {
 
     await step(tag + ': Ember AI changes a form, marking only what is new', async () => {
       await pg.click('#fmStart [data-act="cfNew"][data-kind="checkin"]');
-      await pg.waitForSelector('#fdEdit');
-      assert.match(await pg.innerText('#fdEdit'), /Change with Ember AI/);
-      await pg.click('#fdEdit');
-      await pg.fill('#fdAsk', 'Make it shorter and ask about digestion');
-      assert.equal(await pg.locator('#fdLen').count(), 0);
+      await pg.waitForSelector('#feTalkIn');
+      await pg.fill('#feTalkIn', 'Make it shorter and ask about digestion');
       await go(pg);
-      await pg.waitForSelector('#fdStrip');
+      await pg.waitForSelector('#feTalkLast:has-text("Undo")');
+      // what changed is worked out by comparing, and Undo puts the form back as it was
+      assert.match(await pg.innerText('#feTalkLast'), /Added “|Took out “/);
+      await shot(pg, 'forms-changed-' + tag);
+      await pg.click('[data-act="feTalkUndo"]');
+      await pg.waitForFunction(() => document.querySelectorAll('[id^="feQ"]').length === 6);
+      assert.equal(await pg.locator('[data-changed]').count(), 0);
+      await pg.fill('#feTalkIn', 'Make it shorter and ask about digestion');
+      await go(pg);
+      await pg.waitForFunction(() => document.querySelectorAll('[id^="feQ"]').length === 2);
       const prompt = await pg.evaluate(() => window.__formPrompts.at(-1));
       assert.match(prompt, /It has 6 questions now/);
       assert.match(prompt, /How did the week go overall\?/);
@@ -300,12 +304,9 @@ try {
 
     await step(tag + ': nothing usable back says so and keeps the form as it was', async () => {
       await pg.click('#fmStart [data-act="cfNew"][data-kind="self"]');
-      await pg.click('#fdEdit');
-      await pg.fill('#fdAsk', 'garbage please');
+      await pg.fill('#feTalkIn', 'garbage please');
       await go(pg);
-      await pg.waitForSelector('.toast');
-      assert.equal(await pg.locator('#fdAsk').count(), 1, 'the ask stays open to try again');
-      await pg.keyboard.press('Escape');
+      await pg.waitForSelector('[data-act="feTalkAgain"]');
       assert.equal(await pg.locator('[id^="feQ"]').count(), 4);
       await back(pg);
     });
@@ -313,7 +314,7 @@ try {
     await step(tag + ': a health screening offers no Ember AI', async () => {
       await pg.click('#fmStart [data-act="cfNew"][data-kind="screen"]');
       await pg.waitForSelector('#feTitle');
-      assert.equal(await pg.locator('#fdEdit').count(), 0);
+      assert.equal(await pg.locator('#feTalkIn').count(), 0);
       await back(pg);
     });
 

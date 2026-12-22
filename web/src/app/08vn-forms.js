@@ -12,7 +12,7 @@
    A form belongs to the coach (Store 'forms'). A client is sent a copy of the questions as they are; when the
    coach changes a form some clients have, Ember asks before sending them the new questions, and what they have
    already answered stays as it was. Which form a client has is kept in the coach's record (fid), never sent.
-   Nothing here goes to Ember AI except a draft the coach asks for in the builder (08m-forms.js). */
+   Nothing here goes to Ember AI except a form the coach asks it to draft or change (08vu-formtalk.js). */
 const FMV = { id: '', t: 'q', sel: new Set() };
 const FM_ORDER = ['checkin', 'daily', 'consult', 'self', 'screen'];
 const FM_GROUP = {
@@ -75,8 +75,8 @@ function fmList() {
     live.length
       ? fmPlural(live.length, 'form') + ': your consultation, check-ins and anything else you ask clients'
       : 'Your consultation, check-ins and anything else you ask clients',
-    `${AI.sample ? `<button class="btn sm ghost" data-act="formAiOpen" id="fdNew">${ic('spark')} Draft with Ember AI</button>` : ''}<button class="btn sm ember" data-act="cfNew" data-kind="checkin">${ic('plus')} New check-in</button>`,
-  )}
+    `<button class="btn sm ember" data-act="cfNew" data-kind="checkin">${ic('plus')} New check-in</button>`,
+  )}${ptOn() ? ptAskHtml('form') : ''}
     ${
       groups.length
         ? groups

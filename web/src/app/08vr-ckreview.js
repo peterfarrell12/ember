@@ -54,15 +54,19 @@ function ckqMarks(clients, st) {
     // a check-in every two or four weeks falls this week only when its period has come round
     if (!here && every > 1 && last && weeksSince(last) < every) return [];
     const d = addDays(ws, f.wd || 0),
-      mark = here
-        ? here.feedback
-          ? 'done'
-          : 'in'
-        : s.k === 'late' || d < now
-          ? 'late'
-          : s.k === 'sent'
-            ? 'out'
-            : 'ahead';
+      since = c.kind === 'sample' ? '' : attnSince(c),
+      first = !here && firstCkAhead(f, since, now, last);
+    // a new client is not asked for a day before they joined, or the day itself
+    if (first && !f.mo && d <= since && s.k !== 'sent') return [];
+    const mark = here
+      ? here.feedback
+        ? 'done'
+        : 'in'
+      : s.k === 'late' || (d < now && !first)
+        ? 'late'
+        : s.k === 'sent'
+          ? 'out'
+          : 'ahead';
     return [{ c, d, st: mark, tm: f.tm || '' }];
   });
 }
@@ -423,6 +427,10 @@ function coInboxQueue() {
         ? `<button class="btn sm ghost" data-act="ckqRemindAll">${ic('bell')} Remind all ${rows.length}</button>`
         : '',
     empty = `<p class="empty">${CKQ.f === 'wait' ? 'Nothing waiting for an answer.' : CKQ.f === 'late' ? 'Nobody is late.' : CKQ.f === 'due' ? 'Nothing more due this week.' : CKQ.f === 'daily' ? 'Nobody has a daily check-in. Set one from a client’s page, Set up, Daily check-in.' : 'No replies in the last four weeks.'}${CKQ.tag || CKQ.form || CKQ.light || CKQ.day ? ' <button class="link" data-act="ckqClear">Show everyone</button>' : ''}</p>`;
+  // nobody to check in yet: what will be here and the way to start, not a row of noughts and filters
+  if (guided() && !CKQ_TABS.some(([k]) => all[k].length) && !clientList().some(c => c.kind !== 'me'))
+    return `${cdHead('Check-ins', 'Answers waiting for you, and who is late')}
+  <section class="card stack ckq" id="ckqNone" data-tour="ck.page"><p class="empty">Your clients' check-ins come in here once you have a client: the oldest first, with what changed since last time beside each answer.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="coAdd" style="width:auto">${ic('plus')} Add a client</button><button class="btn sm ghost" data-act="cfForms" style="width:auto">Your forms</button>${smpOffer()}</div></section>`;
   return `${cdHead(
     'Check-ins',
     esc(sub),

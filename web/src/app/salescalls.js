@@ -106,9 +106,10 @@ export const WEEK_STARTER = () => Object.fromEntries([1, 2, 3, 4, 5].map(d => [d
 export const hasHours = settings => Object.keys(callsOf(settings).week).length > 0;
 
 /* ---------- time zones ---------- */
+const PARTS_FMT = /** @type {Record<string, Intl.DateTimeFormat>} */ ({}); // one kept for each time zone: making one is slow
 const partsOf = (ms, tz) => {
   const p = {};
-  for (const x of new Intl.DateTimeFormat('en-GB', {
+  PARTS_FMT[tz] ||= new Intl.DateTimeFormat('en-GB', {
     timeZone: tz,
     hourCycle: 'h23',
     year: 'numeric',
@@ -117,8 +118,8 @@ const partsOf = (ms, tz) => {
     hour: '2-digit',
     minute: '2-digit',
     weekday: 'short',
-  }).formatToParts(new Date(ms)))
-    p[x.type] = x.value;
+  });
+  for (const x of PARTS_FMT[tz].formatToParts(new Date(ms))) p[x.type] = x.value;
   return p;
 };
 /**

@@ -860,7 +860,7 @@ async function asDo(a) {
       const dt = asDate(a.date) || tk,
         e = {
           id: newId(),
-          k: PLAN_KINDS[a.kind] ? a.kind : 'other',
+          k: PLAN_KINDS[a.kind] && a.kind !== 'raceday' ? a.kind : 'other',
           t: String(a.title || '').slice(0, 60) || 'Event',
           tm: /^\d\d:\d\d$/.test(a.time || '') ? a.time : '',
           min: clamp(r0(num(a.minutes)), 0, 600),
@@ -995,7 +995,7 @@ function asPrompt() {
         WD[wdOf(k)] +
         ': ' +
         (planFor(k)
-          .filter(x => !x.skipped && x.type !== 'pkg') // a coach's package is not sent to Ember AI
+          .filter(x => !x.skipped && x.type !== 'pkg' && x.id !== 'race') // a coach's package and a race are not sent to Ember AI
           .map(x => (x.tm ? x.tm + ' ' : '') + x.t + (x.done ? ' (done)' : ''))
           .join('; ') || 'nothing planned'),
     )

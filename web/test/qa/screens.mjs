@@ -448,7 +448,7 @@ export const COACH_SCREENS = [
     area: 'Check-ins and Forms',
     name: 'Forms',
     go: async pg => act(pg, 'cfForms'),
-    files: ['08vn-forms.js', '08m-forms.js'],
+    files: ['08vn-forms.js', '08m-forms.js', '08vu-formtalk.js'],
   },
   // Habits
   {
@@ -506,8 +506,21 @@ export const COACH_SCREENS = [
     files: ['08vn-mealplans.js', 'mealplan.js'],
   },
   { id: 'lib.book', area: 'Library', name: 'Recipe books', go: shelf('book'), files: ['08vd-recipes.js'] },
-  { id: 'lib.pkgs', area: 'Library', name: 'Phases', go: shelf('pkgs'), files: ['08vl-packages.js', 'packages.js'] },
+  {
+    id: 'lib.pkgs',
+    area: 'Library',
+    name: 'Phases',
+    go: shelf('pkgs'),
+    files: ['08vl-packages.js', 'packages.js', '08vu-phasetalk.js'],
+  },
   { id: 'lib.vault', area: 'Library', name: 'Guides and files', go: shelf('vault'), files: ['08vb-library.js'] },
+  {
+    id: 'lib.several',
+    area: 'Library',
+    name: 'Choosing several things to assign together',
+    go: async pg => (await shelf('rehab')(pg), act(pg, 'lbmStart')),
+    files: ['08vs-several.js', 'several.js'],
+  },
   {
     id: 'lib.build',
     area: 'Library',

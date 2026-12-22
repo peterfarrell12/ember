@@ -286,7 +286,10 @@ try {
       assert.match(await text(pg, `${c} .ft-now`), /Get ready/);
       assert.match(await text(pg, '#wkRestT'), /Get ready [123]/);
       await pg.waitForFunction(() => /^11:5\d$/.test(document.querySelector('#ftClock4 .ft-time').textContent));
-      assert.match(await text(pg, '#wkRestT'), /AMRAP 11:5\d/, 'the footer shows the same clock');
+      // the footer shows the same clock; it is drawn just before the tile, so it can be a tick behind as a second turns
+      await pg.waitForFunction(() => /AMRAP\s*11:5\d/.test(document.querySelector('#wkRestT').textContent), null, {
+        timeout: 2000,
+      });
       await pg.click(`${c} [data-act="wkRound"][data-by="1"]`);
       await pg.click(`${c} [data-act="wkRound"][data-by="1"]`);
       assert.equal(await pg.inputValue(`${c} [data-on="wkRd"]`), '2');
@@ -326,6 +329,8 @@ try {
 
     await step(tag + 'finished: the card and the record say what each finisher came to', async () => {
       await pg.click('[data-act="wkFinish"]');
+      // sets still to tick: Ember asks first
+      if (await pg.locator('#wkSure').count()) await pg.click('[data-act="wkFinishGo"]');
       await pg.waitForSelector('#wkBody', { state: 'detached' });
       await pg.waitForSelector('.cele');
       const t = await text(pg, '.cele');

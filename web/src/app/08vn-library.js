@@ -430,7 +430,7 @@ function lbWoList() {
       .filter(w => !q || (w.n + ' ' + w.items.map(it => exn(it)).join(' ')).toLowerCase().includes(q))
       .sort((a, b) => (b.ed || 0) - (a.ed || 0));
   if (!all.length)
-    return `<section class="card stack lb-empty"><h2>Workouts you use again and again</h2><p class="small muted">A warm-up, a finisher, a hotel-room session, a Hyrox simulation. Put one on a client's day from their Calendar, or drop it into any programme.</p><button class="btn sm ember" data-act="lbNewWo" style="align-self:flex-start;width:auto">${ic('plus')} Write a workout</button></section>`;
+    return `<section class="card stack lb-empty"><h2>Workouts you use again and again</h2><p class="small muted">A warm-up, a finisher, a hotel-room session, a race simulation. Put one on a client's day from their Calendar, or drop it into any programme.</p><button class="btn sm ember" data-act="lbNewWo" style="align-self:flex-start;width:auto">${ic('plus')} Write a workout</button></section>`;
   return lbRowsHtml(list.map(lbRowWo), { kind: false, who: false });
 }
 A.lbDelWo = ({ id }, el) => {
@@ -689,7 +689,7 @@ function lbBuilder() {
               .join('')) ||
         `<p class="lb-drop small muted">${lbDesk() ? 'Drag exercises here, or add one.' : 'Nothing here yet. Add an exercise to start.'}</p>`
       }</div>
-      <div class="lb-adds"><button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${tb && !rh ? `<button class="addline pb-fin" data-act="pbFin" data-i="${i}">${ic('timer')} Add a finisher</button>` : ''}</div>${rh ? '' : peBlockLinks(d, i)}</section>`;
+      <div class="lb-adds"><button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${tb && !rh ? `<button class="addline pb-fin" data-act="pbFin" data-i="${i}">${ic('timer')} Add a finisher</button><button class="addline pb-fin" data-act="pbSim" data-i="${i}">${ic('flag')} Add a race simulation</button>` : ''}</div>${rh ? '' : peBlockLinks(d, i)}</section>`;
     })
     .join('');
   // with an account Ember AI sits beside the days (08vt-progtalk.js): a panel on a computer, a bar at the foot on a phone

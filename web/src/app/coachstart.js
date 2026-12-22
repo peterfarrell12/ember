@@ -74,7 +74,7 @@ export function aboutClean(a) {
  * and the check-in day and time, each only when the words say it plainly. Used as they type, and to fill the
  * fields when Ember AI is not used. Never a guess: what is not said stays empty.
  * @param {string} text
- * @returns {{ size?: string, from?: string, wd?: number, tm?: string }}
+ * @returns {{ size?: string, from?: string, wd?: number, tm?: string, hours?: string }}
  */
 /** True when a coach's own description is about food and says nothing of training: "I am a nutrition coach". */
 export function nutritionOnly(text) {
@@ -88,7 +88,7 @@ export function nutritionOnly(text) {
 }
 export function readAbout(text) {
   const t = ' ' + String(text || '').toLowerCase() + ' ',
-    out = /** @type {{ size?: string, from?: string, wd?: number, tm?: string }} */ ({});
+    out = /** @type {{ size?: string, from?: string, wd?: number, tm?: string, hours?: string }} */ ({});
   const apps = [
     ['trainerize', /trainerize/],
     ['kahunas', /kahunas/],
@@ -127,6 +127,9 @@ export function readAbout(text) {
     else if (/\bevening|\bnight/.test(near)) out.tm = '18:00';
     else if (/\bafternoon/.test(near)) out.tm = '14:00';
   }
+  // when they reply, in their own words: "I reply within a day on weekdays"
+  const rep = /\bi (?:always |usually )?(?:reply|respond|answer|get back)\b[^.,;!?\n]{4,80}/i.exec(String(text || ''));
+  if (rep) out.hours = 'I' + rep[0].trim().slice(1) + '.';
   return out;
 }
 
@@ -146,8 +149,8 @@ export function inviteMessage(name, coach, link) {
 /**
  * "Get set up": the things a new coach does, each done by itself when the work is done.
  * @param {{ samples?: boolean, sampleSeen?: boolean, plan?: string, clients?: number, invited?: number,
- *   from?: string, page?: { about?: string, photo?: string } | null, progs?: number, app?: boolean,
- *   plansOn?: boolean, trialDays?: number, nutOnly?: boolean, recipes?: number, tour?: { done: number, n: number, all: boolean } }} s
+ *   from?: string, page?: { about?: string, photo?: string, state?: string } | null, progs?: number, app?: boolean,
+ *   sales?: { calls: boolean, leads: number } | null, terms?: number | null, plansOn?: boolean, trialDays?: number, nutOnly?: boolean, recipes?: number, tour?: { done: number, n: number, all: boolean } }} s
  * @returns {{ k: string, t: string, s: string, done: boolean, act: string }[]}
  */
 export function setupItems(s) {
@@ -196,10 +199,27 @@ export function setupItems(s) {
   items.push({
     k: 'page',
     t: 'Finish your page',
-    s: 'About you, what you offer and your photo.',
-    done: !!(s.page && s.page.about && s.page.photo),
-    act: 'cgPage',
+    s: 'About you, what you offer and your photo, then Publish.',
+    done: !!(s.page && s.page.about && s.page.photo && (!s.page.state || s.page.state === 'published')),
+    act: 'csPage',
   });
+  // the way from a stranger to a yes, only where Sales is there to hold it
+  if (s.sales) {
+    items.push({
+      k: 'calls',
+      t: 'Set the times you take first calls',
+      s: 'One kind of call and your hours. Ember works out the free times.',
+      done: !!s.sales.calls,
+      act: 'csCalls',
+    });
+    items.push({
+      k: 'lead',
+      t: 'Add your first lead',
+      s: 'Someone who asked about coaching: one line is enough.',
+      done: !!s.sales.leads,
+      act: 'csLead',
+    });
+  }
   // someone who coaches food and not training is asked for a recipe or a meal plan, not a programme
   items.push(
     s.nutOnly
@@ -225,6 +245,15 @@ export function setupItems(s) {
     done: !!s.app,
     act: 'csApp',
   });
+  // once there is somebody to have one
+  if (s.terms != null && (s.clients || 0) > 0)
+    items.push({
+      k: 'term',
+      t: 'Set your first client’s term',
+      s: 'When they started, for how long and what was agreed, so Ember can tell you when it is due.',
+      done: s.terms > 0,
+      act: 'csTerm',
+    });
   return items;
 }
 
@@ -247,10 +276,9 @@ export function firstFortnight(c) {
   if (c.autoStart) out.push({ d: 3, t: 'Asked for a first set of photos', k: 'photo' });
   if (c.ck) {
     const wd = Number.isInteger(c.ckWd) ? /** @type {number} */ (c.ckWd) : 4;
-    // the first check-in comes on its day in the first full week, never on the day they join
-    let d = (wd - join + 7) % 7;
-    if (d < 3) d += 7;
-    for (; d < 14; d += 7) out.push({ d, t: 'Weekly check-in' + (c.ckTm ? ', ' + c.ckTm : ''), k: 'ck' });
+    // the first check-in comes on its day after the one they join on, as it does (firstCkDue in cksched.js)
+    for (let d = (wd - join + 7) % 7 || 7; d < 14; d += 7)
+      out.push({ d, t: 'Weekly check-in' + (c.ckTm ? ', ' + c.ckTm : ''), k: 'ck' });
   }
   return out.sort((a, b) => a.d - b.d);
 }

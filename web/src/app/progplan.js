@@ -20,7 +20,9 @@
                        showApply); a coach can switch either for one client (kept in the coach's own record)
      it.reps           may be calories on a machine, written "15 cal" (repsUnit)
      For time          st 'fortime' on the first row of a block: min is the cap, and that row's sets are the
-                       rounds to get through"
+                       rounds to get through; sp 1 beside it asks for a split at each station
+     it.rw             1 when the weight is the person's own race weight for the station (race.js), whatever the
+                       division: it is worked out as the session starts, so one programme fits everyone on it"
    A set logged in a session is [kg, reps] as before, with the reps left in reserve third when it was asked for. */
 
 /** @typedef {{ k: string, n: string, short?: string, timed?: boolean, how: string, why: string, pic: [number, string][] }} SetType */
@@ -214,10 +216,10 @@ export function repsUnit(s) {
     u = w === 's' || w === 'sec' ? 's' : /cal/.test(w) ? 'cal' : w || 'reps';
   return { lo: +m[1], hi: +(m[2] || m[1]), u: /** @type {any} */ (u) };
 }
-/** Minutes on the clock for an AMRAP or an EMOM, or the cap of a For time block: 1 to 90, and 10 when nothing was said. */
+/** Minutes on the clock for an AMRAP or an EMOM, or the cap of a For time block: 1 to 180 (a race simulation is long), and 10 when nothing was said. */
 export const cleanMin = v => {
   const n = Math.round(Number(v));
-  return n >= 1 && n <= 90 ? n : 10;
+  return n >= 1 && n <= 180 ? n : 10;
 };
 
 /**
@@ -373,9 +375,11 @@ export function takeRow(items, fi) {
         min: cleanMin(it.min),
         sets: it.st === 'fortime' ? cleanRounds(it.sets) : 1,
         rest: 0,
+        ...(it.sp ? { sp: 1 } : {}),
       };
       delete out.st;
       delete out.min;
+      delete out.sp;
     }
     if (isTimed(items[g.from]) && !isTimed(out)) {
       // out from under a clock it has sets and a rest of its own again
@@ -406,6 +410,7 @@ export function placeRow(items, at, it, join) {
     // against a group's clock a row has no type, minutes, sets or rest of its own
     delete row.st;
     delete row.min;
+    delete row.sp;
     row.sets = 1;
     row.rest = 0;
   }
@@ -445,7 +450,9 @@ export function groupSet(items, from, kind, min, rounds) {
     head.min = cleanMin(min || head.min);
     head.sets = kind === 'fortime' ? cleanRounds(rounds || (was === 'fortime' ? head.sets : 1)) : 1;
     head.rest = 0;
+    if (kind !== 'fortime') delete head.sp; // a split at each station belongs to a piece done for time
   } else {
+    delete head.sp;
     if (isTimed(head)) {
       delete head.st;
       if (was === 'fortime' || !(head.sets > 1)) head.sets = 3; // back to sets of its own
@@ -458,6 +465,7 @@ export function groupSet(items, from, kind, min, rounds) {
       items[k] = { ...items[k] };
       delete items[k].st;
       delete items[k].min;
+      delete items[k].sp;
     }
 }
 /**
@@ -477,11 +485,12 @@ export function tidyRows(items) {
     let clock = null;
     for (let k = g.from; k <= g.to; k++)
       if (isTimed(items[k])) {
-        if (!clock) clock = { st: items[k].st, min: cleanMin(items[k].min), sets: items[k].sets };
+        if (!clock) clock = { st: items[k].st, min: cleanMin(items[k].min), sets: items[k].sets, sp: items[k].sp };
         if (k > g.from) {
           items[k] = { ...items[k] };
           delete items[k].st;
           delete items[k].min;
+          delete items[k].sp;
         }
       }
     if (clock && !isTimed(items[g.from]))
@@ -491,6 +500,7 @@ export function tidyRows(items) {
         min: clock.min,
         sets: clock.st === 'fortime' ? cleanRounds(clock.sets) : 1,
         rest: 0,
+        ...(clock.sp && clock.st === 'fortime' ? { sp: 1 } : {}),
       };
   }
   return items;
@@ -563,7 +573,7 @@ export function finisherRows(f) {
     ...(timed && k === 0 ? { st: f.kind, min: cleanMin(f.min) } : {}),
   }));
 }
-/* Hyrox-style stations a coach can tick into a finisher: every id is an exercise of Ember's library, and the
+/* Race-style stations a coach can tick into a finisher: every id is an exercise of Ember's library, and the
    reps are a starting point for the coach to change. */
 export const FINISHER_PICKS = [
   { id: 'skierg', reps: '250 m', cal: '15 cal' },
@@ -779,6 +789,8 @@ export function rowExtras(it) {
   return {
     ...(st ? { st } : {}),
     ...(isClock(st) ? { min: cleanMin(it.min) } : {}),
+    ...(st === 'fortime' && it.sp ? { sp: 1 } : {}),
+    ...(it && it.rw ? { rw: 1 } : {}),
     ...(rir ? { rir } : {}),
   };
 }
@@ -800,3 +812,23 @@ export function setOut(s) {
     rir = cleanRirSet(s.rir);
   return rir === '' ? [w, r] : [w, r, rir];
 }
+
+/* ---------- how a programme moves on from week to week ---------- */
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/**
+ * A programme's progression in words, or '' where it has none.
+ * @param {{ up?: string, kg?: number, every?: number, deload?: number } | null | undefined} r
+ */
+export const ruleWords = r =>
+  !r
+    ? ''
+    : [
+        r.up === 'load'
+          ? `add ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'} once every set was done`
+          : r.up === 'none'
+            ? 'the weight stays where they left it'
+            : 'go up in weight once every set reaches the top of its reps',
+        r.deload ? `every ${nth(r.deload)} week is a lighter one, at about 60%` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');

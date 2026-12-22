@@ -97,8 +97,8 @@ A.gsGo = ({ k }) => {
   };
   if (k === 'welcome') return at('#fromCoach');
   if (k === 'consult') return A.cgCheckin({ kind: 'consult' });
-  if (k === 'targets' || k === 'prog')
-    return at('#coBox [data-act="cgOfferYes"][data-k="' + (k === 'prog' ? 'prog' : 't') + '"]');
+  if (k === 'prog') return A.cgOfferSee();
+  if (k === 'targets') return at('#coBox [data-act="cgOfferYes"][data-k="t"]');
   if (k === 'days') return A.calSet();
   if (k === 'devices') return A.openConnections();
 };

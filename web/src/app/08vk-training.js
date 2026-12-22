@@ -754,19 +754,6 @@ const RULE_UP = [
   ['load', 'Add load'],
   ['none', 'Leave it to them'],
 ];
-const ruleWords = r =>
-  !r
-    ? ''
-    : [
-        r.up === 'load'
-          ? `add ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'} once every set was done`
-          : r.up === 'none'
-            ? 'the weight stays where they left it'
-            : 'go up in weight once every set reaches the top of its reps',
-        r.deload ? `every ${ordinal(r.deload)} week is a lighter one, at about 60%` : '',
-      ]
-        .filter(Boolean)
-        .join('; ');
 function ruleLine(p) {
   const w = ruleWords(p && p.rule);
   return w
@@ -940,6 +927,7 @@ function progForClient(prog, over) {
     days: blocks ? blocks[0].days : prog.days,
     ...(prog.rule ? { rule: prog.rule } : {}),
     ...(blocks ? { blocks, bi: 0 } : {}),
+    ...(blocks && prog.race ? { race: prog.race } : {}), // its weeks count back from the race (raceplan.js)
   });
   if (blocks) out.blocks[0].days = out.days;
   const all = blocks ? out.blocks.flatMap(b => b.days) : out.days;

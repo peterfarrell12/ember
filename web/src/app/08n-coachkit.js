@@ -67,15 +67,32 @@ const myWeek = week => {
 };
 
 /* ---------- messages between real accounts: one conversation per link, delivered in seconds ---------- */
-async function cgMsgs() {
-  if (!coachingOn() || DEMO) return;
+/* the newest message this account already holds, so the first look only goes back as far as that */
+const msgKnown = () => {
+  const ths = Object.values(CO.clients || {}).map(r => (r && r.thread) || []);
+  let top = 0;
+  for (const m of ths.concat([P.thread || []]).flat())
+    if (m && /^m\d+$/.test(m.id)) top = Math.max(top, +m.id.slice(1));
+  return top;
+};
+/* what is new on every link since the last look */
+async function cgMsgsRead() {
+  if (!coachingOn() || DEMO) return { first: false, rows: [] };
+  const api = await cgApi();
+  // a message written for later is delivered by whichever of the two opens Ember after its time
+  if (Date.now() - (CG.flushAt || 0) > 30000) {
+    CG.flushAt = Date.now();
+    await api.flush().catch(() => 0);
+  }
+  const first = !CG.mid; // the first look loads the history, which is not news
+  return { first, rows: await (first ? api.messagesNew(msgKnown()) : api.messagesAll(CG.mid)) };
+}
+/* Lay them into the conversations. `read` is given by cgLoad, which asked for them alongside everything else and draws
+   once itself: it is told whether anything came. */
+async function cgMsgs(read) {
+  if (!coachingOn() || DEMO) return false;
   try {
     const api = await cgApi();
-    // a message written for later is delivered by whichever of the two opens Ember after its time
-    if (Date.now() - (CG.flushAt || 0) > 30000) {
-      CG.flushAt = Date.now();
-      await api.flush().catch(() => 0);
-    }
     // when the other person last read: looked up while a conversation is open
     if ($('#chBody') && Date.now() - (CG.readsAt || 0) > 8000) {
       CG.readsAt = Date.now();
@@ -83,10 +100,14 @@ async function cgMsgs() {
       CG.reads = await api.reads().catch(() => CG.reads || {});
       if (JSON.stringify(CG.reads) !== was) renderChat();
     }
-    const first = !CG.mid, // the first look loads the history, which is not news
-      rows = await api.messagesAll(CG.mid || 0);
-    if (!rows.length) return;
-    CG.mid = rows[rows.length - 1].id;
+    const { first, rows } = await (read || cgMsgsRead());
+    if (!rows.length) return false;
+    CG.mid = Math.max(CG.mid || 0, rows[rows.length - 1].id);
+    // already there, or older than a conversation that is as long as it is kept
+    const past = (th, id) => {
+      const top = th.length >= CHAT_MAX && th.find(x => /^m\d+$/.test(x.id));
+      return (top && +id.slice(1) < +top.id.slice(1)) || th.some(x => x.id === id);
+    };
     const fresh = [];
     let mine = false,
       theirs = false;
@@ -104,7 +125,7 @@ async function cgMsgs() {
         ownF = m.side === 'client' ? 'u' : 'c';
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
-        if (th.some(x => x.id === msg.id)) {
+        if (past(th, msg.id)) {
           if (!own) continue;
         } else {
           // a message from the owner of the coach's team (team.js) is neither of the two: it is named as theirs
@@ -127,7 +148,7 @@ async function cgMsgs() {
         if (!l || !l.client_id) continue;
         const r = recOf('u:' + l.client_id),
           th = r.thread || [];
-        if (th.some(x => x.id === msg.id)) continue;
+        if (past(th, msg.id)) continue;
         // what the owner of this coach's team wrote to their client sits with the coach's side, under the owner's name
         const tm = !m.mine && msgBy(m, l) === 'team';
         r.thread = th
@@ -146,9 +167,11 @@ async function cgMsgs() {
     if (mine) saveProfile();
     if (theirs) saveCO();
     if ($('#chBody')) renderChat();
-    else if ((mine || theirs) && !sheets.length && S.ready) render();
+    else if (!read && (mine || theirs) && !sheets.length && S.ready) render();
     msgNotice(fresh);
+    return mine || theirs;
   } catch (e) {}
+  return false;
 }
 /* send on the link; returns false (with a message) if it did not go */
 async function cgSendMsg(linkId, text, ref, media, side) {
@@ -327,7 +350,7 @@ function cgInboxCard() {
           .map(k => k.week)
           .sort()
           .pop(),
-        late = weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1;
+        late = ckLateNow(c, f, last);
       return late ? { c, last } : null;
     })
     .filter(Boolean);
@@ -906,6 +929,7 @@ A.coRecipeKeep = ({ id }) => {
 A.coachSpace = () => {
   if (!hasCoach()) return A.cgJoin();
   while (sheets.length) closeSheet();
+  CG.slotsAt = 0; // a time the coach has just put up shows now, not when Overview's copy is a minute old
   openSheet(
     `${sh('Your coach: ' + CG.coach.coach_name)}<div class="sheet-b" id="csBody">${coachSpaceHtml()}</div>`,
     true,

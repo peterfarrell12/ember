@@ -210,7 +210,7 @@ function pbRowHtml(d, i, it, j, letters, rh) {
       : '';
   return `<div class="lb-row pb-row ${grouped ? 'ss' : ''} ${timed ? 'pb-clk' : ''} ${marked ? 'pt-chg' : ''} ${k ? 'pb-typed' : ''}" draggable="true" data-lbd="${i}:${j}">
     <button class="lb-grip pb-grip" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="Move or copy ${n}" title="Drag to move, or tap for more"></button>
-    <span class="pb-ex">${lbMe() ? '' : `<button class="pb-vid ${hasVid ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${hasVid ? 'Video of ' + n : 'Add a video of ' + n}" title="${hasVid ? 'Your video' : 'Add a video'}">${ic(hasVid ? 'play' : 'video', hasVid ? 'fill' : '')}</button>`}<button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
+    <span class="pb-ex">${lbMe() ? '' : `<button class="pb-vid ${hasVid ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${hasVid ? 'Video of ' + n : 'Add a video of ' + n}" title="${hasVid ? 'Your video' : 'Add a video'}">${ic(hasVid ? 'play' : 'video', hasVid ? 'fill' : '')}</button>`}<button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button>${pbRaceTag(it)}</span>
     ${rh || timed ? '' : `<label class="lb-in pb-c-st"><i class="pb-lab">Set type</i><select class="inp pb-st ${own ? 'set' : ''}" data-on="pbSt" data-i="${i}" data-j="${j}" aria-label="Set type of ${n}">${opts}</select></label>`}
     ${timed ? '' : f('pb-c-sets', 'sets', it.sets, 'Sets', '', 'inputmode="numeric"')}
     ${f('pb-c-reps', 'reps', it.reps, timed ? 'Reps, metres or calories' : 'Reps', '', 'maxlength="16"')}
@@ -240,8 +240,8 @@ function pbGroupHtml(d, i, g) {
     plain = n >= 3 ? 'Circuit' : n === 2 ? 'Superset' : 'Straight sets',
     o = (v, l) => `<option value="${v}" ${k === v ? 'selected' : ''}>${l}</option>`,
     numIn = (on, v, lab, unit) =>
-      `<label class="pb-gm"><input class="inp" inputmode="numeric" maxlength="2" value="${v}" data-on="${on}" data-i="${i}" data-j="${g.from}" aria-label="${lab} of block ${L}"><i>${unit}</i></label>`;
-  return `<div class="pb-gh" data-pbg="${i}:${g.from}"><span class="pb-gn"><b>${k ? esc(setType(k).n) : plain} ${L}</b><small>${pbGroupWords(g)}</small></span><span class="pb-gc"><label class="pb-gk"><select class="inp" data-on="pbGrp" data-i="${i}" data-j="${g.from}" aria-label="How block ${L} is done">${o('', plain)}${o('amrap', 'AMRAP')}${o('emom', 'EMOM')}${o('fortime', 'For time')}</select></label>${k === 'fortime' ? numIn('pbGrpRounds', g.rounds, 'Rounds', g.rounds === 1 ? 'round' : 'rounds') : ''}${k ? numIn('pbGrpMin', g.min, k === 'fortime' ? 'Time cap in minutes' : 'Minutes on the clock', k === 'fortime' ? 'min cap' : 'min') : ''}${n > 1 ? `<button class="link small pb-gu" data-act="pbUngroup" data-i="${i}" data-j="${g.from}">Ungroup</button>` : ''}<button class="icon-btn" data-act="pbGrpMenu" data-i="${i}" data-j="${g.from}" aria-label="More for block ${L}" title="More">${ic('more', 'fill')}</button></span></div>`;
+      `<label class="pb-gm"><input class="inp" inputmode="numeric" maxlength="${on === 'pbGrpMin' ? 3 : 2}" value="${v}" data-on="${on}" data-i="${i}" data-j="${g.from}" aria-label="${lab} of block ${L}"><i>${unit}</i></label>`;
+  return `<div class="pb-gh" data-pbg="${i}:${g.from}"><span class="pb-gn"><b>${k ? esc(setType(k).n) : plain} ${L}</b><small>${pbGroupWords(g)}</small></span><span class="pb-gc"><label class="pb-gk"><select class="inp" data-on="pbGrp" data-i="${i}" data-j="${g.from}" aria-label="How block ${L} is done">${o('', plain)}${o('amrap', 'AMRAP')}${o('emom', 'EMOM')}${o('fortime', 'For time')}</select></label>${k === 'fortime' ? numIn('pbGrpRounds', g.rounds, 'Rounds', g.rounds === 1 ? 'round' : 'rounds') : ''}${k ? numIn('pbGrpMin', g.min, k === 'fortime' ? 'Time cap in minutes' : 'Minutes on the clock', k === 'fortime' ? 'min cap' : 'min') : ''}${k === 'fortime' && n > 1 ? pbSplitsHtml(d, i, g) : ''}${n > 1 ? `<button class="link small pb-gu" data-act="pbUngroup" data-i="${i}" data-j="${g.from}">Ungroup</button>` : ''}<button class="icon-btn" data-act="pbGrpMenu" data-i="${i}" data-j="${g.from}" aria-label="More for block ${L}" title="More">${ic('more', 'fill')}</button></span></div>`;
 }
 /* a day's rows: each block in a box of its own, every other row on its own line */
 function pbRowsHtml(d, i, rh) {
@@ -404,6 +404,7 @@ A.pbRowMenu = ({ i, j }, el, e) => {
         label: it.note || (it.alt && it.alt.length) ? 'Change the cue or swaps' : 'Add a cue or swaps',
         data: { i, j },
       },
+      rh ? null : pbRaceItem(it, i, j), // 08vw-racedesk.js
       { act: 'pbVid', icon: 'video', label: pbHasVid(it) ? 'Change the video' : 'Add a video', data: { i, j } },
       { act: 'peItem', icon: 'sliders', label: 'Everything about this exercise', data: { i, j } },
       ...ds
@@ -470,6 +471,7 @@ A.pbRowCopy = ({ i, j }) => {
   if (g && isTimed(d.items[g.from])) {
     delete copy.st;
     delete copy.min;
+    delete copy.sp;
     copy.sets = 3;
     copy.rest = copy.rest || 60;
   }
@@ -631,6 +633,8 @@ function pbCleanDays(days) {
       delete it.st;
       delete it.min;
       delete it.rir;
+      delete it.sp;
+      delete it.rw;
       Object.assign(it, x);
     }
   return days;

@@ -199,6 +199,17 @@ const MONTH = [
 ];
 const short = (/** @type {string} */ k) => +k.slice(8) + ' ' + MON[+k.slice(5, 7) - 1];
 
+/* Making a formatter is far slower than using one, and a coach's page works out hundreds of days each time it is
+   drawn, so one is kept for each time zone. */
+const DAY_FMT = /** @type {Record<string, Intl.DateTimeFormat>} */ ({});
+const dayFmt = (/** @type {string} */ tz) =>
+  (DAY_FMT[tz] ||= new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }));
+
 /**
  * The day an instant fell on in the business's own time zone (Europe/Dublin until the owner sets one).
  * @param {string | null | undefined} iso
@@ -210,12 +221,7 @@ export function bzDayIn(iso, tz = 'Europe/Dublin') {
   const t = Date.parse(iso);
   if (!isFinite(t)) return '';
   try {
-    const p = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date(t));
+    const p = dayFmt(tz).format(new Date(t));
     if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
   } catch (e) {}
   return new Date(t).toISOString().slice(0, 10);

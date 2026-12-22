@@ -299,3 +299,32 @@ test('Ember AI can set a set type, a clock, reps in reserve and a tempo; what it
     diff.lines.join(' | '),
   );
 });
+
+test('a lighter week and how the weight goes up can be set by talking, and only as the Progression card can show', () => {
+  const day = [{ name: 'Upper', items: [{ ex: 'dbp', sets: 4, reps: '6-8', rest: 120 }] }];
+  const rule = r => (programmeTalkCheck({ days: day, rule: r }) || {}).rule;
+  assert.deepEqual(rule({ deload: 4 }), { deload: 4 });
+  assert.deepEqual(rule({ deload: '5', up: 'load', kg: 2.6, every: 2 }), { deload: 5, up: 'load', kg: 2.5, every: 2 });
+  assert.deepEqual(rule({ deload: 0 }), { deload: 0 }, 'taken off');
+  assert.equal(rule({ deload: 2, up: 'double' }), undefined, 'what the card cannot show is left as it was');
+  assert.equal(rule({ deload: null, kg: '' }), undefined, 'an empty value is not a nought');
+  for (const r of [undefined, null, 'x', [], {}]) assert.equal(rule(r), undefined);
+
+  const before = { ...prog(), rule: { up: 'load', kg: 5, every: 2 } };
+  assert.deepEqual(JSON.parse(talkDraft(before)).rule, before.rule, 'Ember AI is told the rule there is');
+  assert.equal('rule' in JSON.parse(talkDraft(prog())), false);
+  const { p } = talkMerge(before, { ...reply(before), rule: { deload: 4 } }, find);
+  assert.deepEqual(p.rule, { up: 'load', kg: 5, every: 2, deload: 4 }, 'how the weight goes up is kept');
+  assert.deepEqual(talkDiff(before, p, name).lines, ['A lighter week every 4 weeks, at about 60%']);
+  assert.deepEqual(talkDiff(p, { ...p, rule: { ...p.rule, deload: 0 } }, name).lines, ['No lighter week now']);
+  assert.deepEqual(talkDiff(before, { ...before, rule: { up: 'none' } }, name).lines, [
+    'Week to week: the weight stays where they left it',
+  ]);
+  assert.deepEqual(talkMerge(before, reply(before), find).p.rule, before.rule, 'not named, so not touched');
+  assert.deepEqual(talkDiff(prog(), { ...prog(), rule: { up: 'reps', deload: 0 } }, name).lines, []);
+
+  const build = kind =>
+    TASKS.programme_talk.build({ kind, who: 'coach', ask: 'x', talk: '', draft: 'none', catalog: 'x' });
+  assert.match(build('programme'), /A lighter week is always this rule/);
+  assert.doesNotMatch(build('workout'), /"rule"|lighter week/);
+});

@@ -275,6 +275,14 @@ button.pk-s:hover {
 .ci-else {
   margin-top: var(--s4, 16px);
 }
+/* once the invitation is made it is the one thing on the sheet */
+.ci-done a.btn {
+  text-decoration: none;
+}
+.ci-made .ci-one,
+.ci-made .ci-else {
+  display: none;
+}
 @media (max-width: 400px) {
   .ci-steps li {
     grid-template-columns: 1fr;

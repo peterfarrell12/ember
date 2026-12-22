@@ -46,7 +46,8 @@ async function openNamed(ctx, pg, uid, tab) {
 }
 const setUp = async (ctx, pg, act) => {
   await pg.click('[data-act="chSetUp"] >> nth=0');
-  await pg.click(`.menu [data-act="${act}"], [role="menu"] [data-act="${act}"], [data-act="${act}"]:visible >> nth=0`);
+  // the menu's own row, never the same button on the page the open menu lies over
+  await pg.click(`.menu [data-act="${act}"] >> nth=0`);
 };
 
 /** A second client of the same coach: Dee, sharing every area. */

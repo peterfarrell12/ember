@@ -36,7 +36,7 @@ function dhStateOf(c, al) {
   const e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null;
   return clientState({
     paused: !!c.paused,
-    alerts: al || alertsFor(c.st),
+    alerts: al || alertsFor(c.st, c),
     slipping: !!(e && (e.state === 'Slipping' || e.state === 'Behind')),
     since: attnSince(c),
     today: today(),
@@ -51,8 +51,9 @@ function dhHead(rows, phone) {
     line = dayLine({
       rows: rows.length,
       n: kindCounts(rows),
-      calls: ag.filter(x => x.icon === 'clock').length,
+      calls: ag.filter(cmIsCall).length,
       due: ag.filter(x => x.icon === 'edit').length,
+      none: guided() && coachingOn() && !dhClients().length,
     }),
     name = String(P.coachName || '').split(' ')[0];
   // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
@@ -65,7 +66,7 @@ A.dhState = ({ k }) => {
     return A.tab({ tab: 'clients' });
   }
   const list = dhClients()
-    .map(c => ({ c, al: alertsFor(c.st) }))
+    .map(c => ({ c, al: alertsFor(c.st, c) }))
     .filter(x => dhStateOf(x.c, x.al) === k);
   openSheet(
     `${sh(dhStateName(k))}<div class="sheet-b">${list
@@ -665,8 +666,19 @@ function dhCards(rows, cs, phone) {
    The tour's offer, the sample note and Get set up sit under Needs you, so the first thing is always who needs you. */
 /* the tour's offer on a first visit, else Command's welcome card (never both: they say the same thing) */
 function dhWelcome() {
+  // Get set up already opens with the tour: one way in is enough
+  if (!CO.setupHide && csSetupLeft()) return '';
   const offer = tuOfferCard();
   return offer || ahWelcome('command');
+}
+/* A coach with nobody of their own yet: what waits on them if anything does, then the next steps, then one way to see
+   the page working. The board, the brief and the rest come with the first client, so nothing on it is a row of noughts. */
+const dhFresh = cs => coachingOn() && guided() && !cs.length;
+function dhStart(rows, card, phone) {
+  const inv = card.newc(),
+    today0 = coAgenda().length ? card.today() : '',
+    biz = slOn() && SLS.leads.length && !SLS.sample ? card.biz() : '';
+  return `${rows.length ? cmGlance(phone) + card.todo() : ''}${csSetupCard()}${dhWelcome()}${dhWork()}${inv}<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. Once someone accepts your invitation, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="coAdd" style="width:auto">${ic('plus')} Add a client</button>${smpOffer()}</div></section>${today0 || biz ? `<div class="dash dh"><div class="stack">${biz}</div><div class="stack">${today0}</div></div>` : ''}`;
 }
 function dhDesk() {
   const cs = dhClients(),
@@ -684,7 +696,8 @@ function dhDesk() {
   const v = bkOn() ? cmHalf() : 'c';
   if (v === 'b') return `${dhHead(rows, false)}${planNoteHtml()}${bkHalf(false)}${cmSourcesCard()}`;
   if (v === 'w') return `${dhHead(rows, false)}${planNoteHtml()}${cmWeekView(false)}`;
-  return `${dhHead(rows, false)}${planNoteHtml()}${cmGlance(false)}${lay.off.includes('todo') ? '' : card.todo()}${dhWelcome()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+  if (dhFresh(cs)) return `${dhHead(rows, false)}${planNoteHtml()}${dhStart(rows, card, false)}`;
+  return `${dhHead(rows, false)}${planNoteHtml()}${cmGlance(false)}${lay.off.includes('todo') ? '' : card.todo()}${dhWelcome()}${coachingOn() ? '' : cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
     cs.length
       ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
@@ -710,6 +723,7 @@ function dhPhone() {
   const v = bkOn() ? cmHalf() : 'c';
   if (v === 'b') return `${dhHead(rows, true)}${planNoteHtml()}${bkHalf(true)}${cmSourcesCard()}`;
   if (v === 'w') return `${dhHead(rows, true)}${planNoteHtml()}${cmWeekView(true)}`;
+  if (dhFresh(mine)) return `${dhHead(rows, true)}${planNoteHtml()}${dhStart(rows, card, true)}`;
   return `${dhHead(rows, true)}${planNoteHtml()}${cmGlance(true)}${put(['todo'])}${dhWelcome()}${csSetupCard()}${dhWork()}${
     mine.length
       ? cmNumsPhone(infos, day)

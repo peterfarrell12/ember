@@ -22,7 +22,7 @@ const postsOf = async (ctx, gid) =>
 /** A second client of the same coach, made once: Cy, sharing every area, joined by an invitation. */
 async function cy(ctx) {
   if (ctx.c) return ctx.c;
-  const { a, admin, L, who, APP } = ctx;
+  const { a, admin, L, who, APP, assert } = ctx;
   const p = (who.cy = { tag: 'cy', email: `qa-cy-${Date.now()}@example.test`, name: 'Cy' });
   const { data, error } = await admin.auth.admin.createUser({ email: p.email, email_confirm: true });
   if (error) throw error;
@@ -44,11 +44,29 @@ async function cy(ctx) {
   await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
   const code = (await a.innerText('#ciOut .sq-code')).trim();
   await ctx.closeSheets(a);
+  // on a slow connection the invitation is read while they type their name: the box they are in keeps every letter
+  await c.route('**/rpc/coach_invite_info', async r => {
+    await new Promise(done => setTimeout(done, 1200));
+    await r.continue();
+  });
   await c.goto(APP + '#coach=' + code.toLowerCase());
   await c.waitForSelector('#cjBody', { timeout: 30000 });
-  await c.fill('#cjName', p.name);
+  await c.fill('#cjName', '');
+  await c.locator('#cjName').pressSequentially(p.name, { delay: 1500 });
+  assert.match(await c.innerText('#cjBody'), new RegExp(who.coach.name), 'the invitation was read while they typed');
+  assert.equal(await c.inputValue('#cjName'), p.name, 'the name typed as the invitation was read');
   await c.click('#cjGo');
-  await c.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+  await c.click('[data-act="cgJoinNone"]');
+  // Cy is not one of the two people a failed step photographs, so what their screen says is put in the error
+  await c
+    .waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 })
+    .catch(async () => {
+      const said = await c.evaluate(() =>
+        [...document.querySelectorAll('#cjBody .banner, .toast, #cjGo')].map(x => x.outerHTML.slice(0, 200)).join(' '),
+      );
+      const { data } = await admin.from('coach_links').select('status, client_id').eq('code', code);
+      throw new Error(`Cy could not join: ${said} | link ${JSON.stringify(data)} | ${c.qaErrors.join('; ')}`);
+    });
   await ctx.settle(c, 800);
   if (await c.locator('#tgBody').count()) await L.targets(c, 'Male');
   await L.saved(c);

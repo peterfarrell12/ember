@@ -160,7 +160,9 @@ function ahRing(/** @type {{ done: boolean }[]} */ items, cls = '') {
 function ahButtons(a) {
   if (!AREA_HELP[a]) return '';
   const how = `<button class="btn sm ghost ah-how" data-act="ahHow" data-a="${a}" id="ahHow" data-tour="area.how" aria-label="How ${esc(AREA_HELP[a].n)} works">${ic('book')}<span class="ah-w">How this works</span></button>`;
-  if (!ahCanSet(a)) return how;
+  // while Get set up is on Command it holds these steps and more: one list of what is next, not two
+  if (!ahCanSet(a) || (a === 'command' && !CO.setupHide && typeof csSetupLeft === 'function' && csSetupLeft()))
+    return how;
   const rows = ahRows(a),
     c = setupCount(rows);
   return `${how}<button class="btn sm ghost ah-set" data-act="ahSetup" data-a="${a}" id="ahSetBtn" data-tour="area.setup" aria-label="Set up ${esc(AREA_HELP[a].n)}${c.all ? '' : ', ' + c.done + ' of ' + c.n + ' done'}">${

@@ -67,7 +67,7 @@ function ciPkgHtml() {
 }
 function ciHtml() {
   const st = CO.starter || {};
-  return `${sh('Add a client')}<div class="sheet-b"><div class="ci-one">
+  return `${sh('Add a client')}<div class="sheet-b" id="ciB"><div class="ci-one">
     <div class="ci-l stack" data-tour="add.form">
       <p class="small muted">Fill this in on the call. Everything under What happens next is done for you once they accept.</p>
       ${
@@ -93,7 +93,7 @@ function ciHtml() {
   <p class="tiny muted ci-else" data-tour="add.pick">Several at once? <button class="link" data-act="coAddVia" data-to="mvOpen">Bring them over</button> from a spreadsheet or another coaching app. Someone who will not use the app? <button class="link" data-act="coAddVia" data-to="coAdd">Keep a record by hand</button>.</p>
   ${cgSelfLine()}
   </div>
-  <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Add and send the invitation</button></div>`;
+  <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Make the invitation</button></div>`;
 }
 /* "What happens next, automatically", from what is really set */
 function ciNextHtml() {
@@ -288,16 +288,25 @@ A.cgInviteGo = async () => {
     render(); // the invitation shows on the Clients screen behind this sheet
     const msg = inviteMessage(name, me, cgInviteLink(inv.code));
     // with an email, Ember sends the invitation itself once the owner has set up an email sender
-    const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
+    const sent = mail ? await emailInvite(inviteAccess, inv.id) : { sent: false },
+      mailed = mail ? inviteEmailWords(sent, mail) : '';
     const first = CI.first.trim();
     CI.made = 1;
+    const known = !!ciWaTo(),
+      // with their number known, WhatsApp opens at them with the words ready, so it leads
+      wa = kind =>
+        `<a class="btn ${kind}" href="https://wa.me/${esc(ciWaTo())}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer" id="ciWa">${known ? 'Open WhatsApp' : 'WhatsApp'}</a>`,
+      main = known ? 'ghost' : 'ember';
     $('#ciOut').innerHTML =
-      `<div class="card stack ci-done" style="margin-top:10px"><h3>${esc(first)} is added</h3>${kept ? '' : `<p class="small" id="ciNotKept">The invitation is made, but what you chose for ${esc(first)} could not be saved. Set it from their page once they accept.</p>`}${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${esc(first)}'s code</div><div class="sq-code">${esc(inv.code)}</div>
+      `<div class="card stack ci-done"><h3>${esc(first)} is added${sent.sent ? '' : '. Now send the invitation'}</h3>${mailed ? '' : `<p class="small">Nothing has gone to ${esc(first)} yet. Send this from your own phone or computer, and they are a client once they accept.</p>`}${kept ? '' : `<p class="small" id="ciNotKept">The invitation is made, but what you chose for ${esc(first)} could not be saved. Set it from their page once they accept.</p>`}${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${esc(first)}'s code</div><div class="sq-code">${esc(inv.code)}</div>
       <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${known ? wa('ember') : ''}${navigator.share ? `<button class="btn ${main}" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ${main}" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}${known ? '' : wa('ghost')}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
       <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;
-    $('#ciOut').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // the form is put away, so the one thing left to do is the one thing on the screen
+    $('#ciB').classList.add('ci-made');
+    $('#ciB').scrollTop = 0;
     go.textContent = 'Add another client';
+    go.classList.add('ghost');
     go.dataset.act = 'ciAgain';
     go.disabled = false;
   } catch (e) {
@@ -305,6 +314,8 @@ A.cgInviteGo = async () => {
     toast(cgWhy(e));
   }
 };
+/* the lead's own number where the invitation came from one, so WhatsApp opens at them; else WhatsApp asks who */
+const ciWaTo = () => phoneKey(((CI.lead && slLead(CI.lead)) || {}).phone);
 /* a clean sheet for the next person, keeping the coach's own choices of day, package and photos */
 A.ciAgain = () => {
   for (const id of ['ciFirst', 'ciLast', 'ciMail']) $('#' + id).value = '';
@@ -312,7 +323,9 @@ A.ciAgain = () => {
   Object.assign(CI, { first: '', last: '', mail: '', pid: '', made: 0, lead: '' });
   $('#ciOut').innerHTML = '';
   const go = $('#ciGo');
-  go.textContent = 'Add and send the invitation';
+  go.textContent = 'Make the invitation';
+  go.classList.remove('ghost');
+  $('#ciB').classList.remove('ci-made');
   go.dataset.act = 'cgInviteGo';
   ciDraw();
   $('#ciFirst').focus();

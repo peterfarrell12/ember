@@ -5,6 +5,7 @@ const PLAN_KINDS = {
   cardio: ['Run, ride or swim', 'bolt'],
   appt: ['Appointment', 'clock'],
   rest: ['Rest day', 'moon'],
+  raceday: ['Race day', 'flag'], // the person's race (07g-race.js), never an event they add here
   other: ['Something else', 'flag'],
 };
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -126,7 +127,11 @@ function planFor(k) {
     p = activeProg(),
     tr = ss.find(s => s.kind === 'train');
   const sdesc = s =>
-    s.dur + ' min, ' + s.sets + ' sets' + (s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : '');
+    s.dur +
+    ' min, ' +
+    s.sets +
+    (s.sets === 1 ? ' set' : ' sets') +
+    (s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : '');
   if (p && trainPlanned(k)) {
     if (tr) {
       used.add(tr.id);
@@ -196,6 +201,7 @@ function planFor(k) {
         sub: [x.min ? x.min + ' min' : '', x.k ? 'about ' + fmt(x.k) + ' kcal' : ''].filter(Boolean).join(', '),
       }),
     );
+  racePlan(k).forEach(x => out.push(x)); // race day (07g-race.js)
   gymMine(k).forEach(x => out.push(x));
   pkgPlanFor(k).forEach(x => out.push(x)); // what a coach's package holds for the day
   calMineOn(k).forEach(x => out.push(x)); // what a coach put on the day (08vl-calitems.js)
@@ -355,7 +361,7 @@ function calRow(it, sel, tk) {
   const tm = `<span class="tm tn">${it.tm || ''}</span>`;
   if (it.type === 'ev') {
     const K = PLAN_KINDS[it.k] || PLAN_KINDS.other;
-    return `<div class="ag ${it.done ? 'done' : ''}">${tm}<button class="ag-i ev" data-act="calEv" data-id="${it.id}" data-date="${sel}" aria-label="Edit ${esc(it.t)}">${ic(K[1])}</button><button class="grow ag-t" data-act="calEv" data-id="${it.id}" data-date="${sel}"><b>${esc(it.t)}</b><small>${esc(it.sub || K[0])}</small></button>${it.k === 'rest' ? '' : `<button class="tick sm" data-act="calTick" data-id="${it.id}" data-date="${sel}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>`}</div>`;
+    return `<div class="ag ${it.done ? 'done' : ''}">${tm}<button class="ag-i ev" data-act="calEv" data-id="${it.id}" data-date="${sel}" aria-label="Edit ${esc(it.t)}">${ic(K[1])}</button><button class="grow ag-t" data-act="calEv" data-id="${it.id}" data-date="${sel}"><b>${esc(it.t)}</b><small>${esc(it.sub || K[0])}</small></button>${it.k === 'rest' || it.k === 'raceday' ? '' : `<button class="tick sm" data-act="calTick" data-id="${it.id}" data-date="${sel}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>`}</div>`;
   }
   if (it.type === 'coach')
     return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i coach ${it.missed ? 'miss' : ''}">${ic(it.done ? 'check' : CAL_KINDS[it.ck].ic)}</span><button class="grow ag-t" data-act="calGo" data-id="${esc(it.cid)}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
@@ -540,12 +546,14 @@ A.calMoveTo = ({ from, to }) => {
 let EV = null;
 A.calEv = ({ id, date }) => {
   if (String(id || '').startsWith('g:')) return A.gym({ tab: 'mine' });
+  if (id === 'race') return A.raceOpen();
   const e = id ? plan().ev.find(x => x.id === id) : null;
   EV = e
     ? { ...e, d: e.d || date }
     : { id: '', t: '', k: 'match', d: date || (CAL ? CAL.sel : today()), wd: null, tm: '', min: 60 };
   openSheet(`${sh(e ? 'Edit event' : 'Add to your calendar')}<div class="sheet-b">
     <div class="f">What is it<div class="opts" id="evKinds">${Object.entries(PLAN_KINDS)
+      .filter(([k]) => k !== 'raceday')
       .map(([k, v]) => `<button data-act="evKind" data-v="${k}" aria-pressed="${EV.k === k}">${v[0]}</button>`)
       .join('')}</div></div>
     <label class="f">Name<input class="inp" id="evT" value="${esc(EV.t)}" placeholder="Padel doubles" autocomplete="off"></label>
@@ -628,8 +636,11 @@ A.calLog = async () => {
 };
 
 /* what is on the plan for a day, in one line for Today */
-function planStrip(k) {
-  const items = planFor(k).filter(it => !it.skipped && it.type !== 'act' && it.type !== 'coach'); // the coach's have their own card
+/* noTrain: the session is on a tile of its own on the same screen, so the strip is for anything else on the day */
+function planStrip(k, noTrain) {
+  const items = planFor(k).filter(
+    it => !it.skipped && it.type !== 'act' && it.type !== 'coach' && !(noTrain && it.type === 'train'),
+  ); // the coach's have their own card
   if (!items.length) return '';
   const left = items.filter(it => !it.done && !it.missed);
   return `<button class="pstrip" data-act="cal" data-date="${k}">${ic('cal')}<span class="grow"><b>${left.length ? 'On your plan' : 'Plan done for the day'}</b><small>${esc(

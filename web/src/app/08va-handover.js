@@ -64,7 +64,7 @@ function hoFirst(c, D) {
     ${h.note ? `<p class="small slx-note"><span class="tiny muted">Left for you when they said yes</span>${esc(h.note)}</p>` : ''}
     ${rows.length ? `<div class="fc-rows">${rows.map(r => `<div class="fc-row"><span class="tiny muted">${esc(r.q)}</span><b class="small">${esc(r.a)}</b></div>`).join('')}</div>` : ''}
     ${hoCopyRow(c, h)}${more}
-    <p class="tiny muted">What ${esc(D.first)} said before joining. It leads this page for their first fortnight and stays on Roadmap. Nothing of it is sent to ${esc(D.first)}.</p></section>`;
+    <p class="tiny muted">${h.note || rows.length ? `What ${esc(D.first)} said before joining. It` : `${esc(D.first)} came through Sales. Nothing was noted for you before they joined. This`} leads this page for their first fortnight and stays on Roadmap. Nothing of it is sent to ${esc(D.first)}.</p></section>`;
 }
 /* on Roadmap, under the card that was always there: the answers still to copy */
 function hoRoadCopy(c, D) {

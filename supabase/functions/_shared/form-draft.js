@@ -7,10 +7,10 @@
 /** The kinds of answer a form can ask for: the same eleven as the builder (Q_KINDS in 08m-forms.js). */
 export const FORM_Q_KINDS = ['long', 'text', 'num', 'scale', 'scale5', 'one', 'many', 'yn', 'date', 'meas', 'photo'];
 /** The kinds of form Ember AI may draft. A health screening is not one: its wording is the coach's to check with their insurer. */
-export const FORM_DRAFT_KINDS = ['checkin', 'consult', 'self'];
+export const FORM_DRAFT_KINDS = ['checkin', 'daily', 'consult', 'self'];
 /** How many questions each length asks for. */
 export const FORM_DRAFT_LENGTHS = { quick: 5, standard: 8, thorough: 12 };
-export const FORM_DRAFT_MAX = 20;
+export const FORM_DRAFT_MAX = 30; // the builder's own limit, so a long form changed by talking keeps every question
 
 const clean = (s, n) =>
   String(s == null ? '' : s)
@@ -71,8 +71,8 @@ function formQ(q) {
 
 /**
  * @param {any} raw what Ember AI sent back: { title, qs: [{ t, k, o?, u?, r? }] }
- * @param {number} [max] the most questions kept: twenty for a draft, thirty (the builder's limit) for a form read from the coach's own
- * @returns {{ title: string, qs: { t: string, k: string, o?: string[], u?: string, r?: number }[] } | null}
+ * @param {number} [max] the most questions kept: thirty, the builder's limit, unless a caller says fewer
+ * @returns {{ title: string, qs: { t: string, k: string, o?: string[], u?: string, r?: number }[], say?: string } | null}
  */
 export function formDraftCheck(raw, max = FORM_DRAFT_MAX) {
   if (!raw || typeof raw !== 'object') return null;
@@ -107,5 +107,7 @@ export function formDraftCheck(raw, max = FORM_DRAFT_MAX) {
     qs.push(out);
   }
   if (!qs.length) return null;
-  return { title: clean(raw.title, 60) || 'Check-in', qs };
+  // what Ember AI says it did, shown in the conversation beside what Ember works out itself
+  const say = clean(raw.say, 300);
+  return { title: clean(raw.title, 60) || 'Check-in', qs, ...(say ? { say } : {}) };
 }

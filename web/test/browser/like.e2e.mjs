@@ -168,6 +168,8 @@ for (const [w, scheme] of [
     await pg.click('#wkBody [data-act="wkTick"][data-i="0"][data-j="0"]');
     await pg.waitForTimeout(300);
     await pg.click('[data-act="wkFinish"]');
+    // sets still to tick: Ember asks first
+    if (await pg.locator('#wkSure').count()) await pg.click('[data-act="wkFinishGo"]');
     await pg.waitForSelector('.cele');
     assert.equal(await pg.locator('.cele .em.high5 use[href="#i-hand"]').count(), 1, 'the hand');
     assert.equal(await pg.locator('.cele .fin-chips .chip').count(), 5);

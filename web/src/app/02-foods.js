@@ -1737,6 +1737,7 @@ function matchItem(it) {
 async function matchAll(raw) {
   const list = asItems(raw);
   if (!list.length) return [];
+  await loadDB('gen'); // the everyday foods, where they are still on their way
   if (list.some(it => it && it.brand)) await loadDB('more');
   const items = list.map(matchItem).filter(x => x && x.g > 0);
   const open = items.filter(x => x.unsure && x.alts && x.alts.length);

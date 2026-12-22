@@ -111,6 +111,7 @@ const standIn = () => {
       if (/3 days|three days/i.test(ask)) p.days.pop();
       if (/shorter/i.test(ask)) p.days.forEach(d => d.items.length > 1 && d.items.pop());
       if (/supersets/i.test(ask)) p.days.forEach(d => d.items.length > 1 && (d.items[0].ss = 1));
+      if (/lighter week/i.test(ask)) p.rule = { deload: 4 };
       return { say, ...p };
     };
     return cap;
@@ -351,6 +352,14 @@ try {
     await say(pg, 'pair into supersets');
     assert.match(await text(pg, '.pt-ai >> nth=-1'), /1 exercise on Upper A now runs into the next/);
     assert.ok((await pg.locator('.lb-row.ss').count()) >= 2);
+    await say(pg, 'Every fourth week should be a lighter week');
+    assert.match(await text(pg, '.pt-ai >> nth=-1'), /A lighter week every 4 weeks, at about 60%/);
+    assert.equal(
+      await pg.locator('#ruleCard [aria-pressed="true"], #ruleCard [aria-selected="true"]').last().innerText(),
+      'Every 4th',
+      'and the Progression card shows it',
+    );
+    await shot(pg, '1440-lighter-week');
     // with an account the change saved as it came; the way out is Done (the back link)
     await pg.click('[data-act="lbEdDone"] >> nth=0');
     await pg.waitForSelector('#lbBuild', { state: 'detached' });

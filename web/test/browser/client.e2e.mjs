@@ -75,13 +75,16 @@ try {
   await pg.waitForSelector('#chHd');
 
   await step('the header is one line of where they stand, Message and one menu', async () => {
-    assert.match(await text(pg, '#chHd .ch-line'), /Active today · \d+ weeks with you · Hyrox build/);
+    assert.match(await text(pg, '#chHd .ch-line'), /Active today · \d+ weeks with you · Hybrid race build/);
     // Record a video (the coach's video feedback), Message, Brief me and Set up
     assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 4);
     assert.equal(await pg.locator('#chHd .ch-acts [data-act="mdRec"]').count(), 1);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Targets and meal plan \| Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
+    assert.match(
+      menu,
+      /Food and training \| Calories and protein \| Calculator and meal plan \| Programme \| Race day \| Day to day \| Habits[\s\S]*Tags/i,
+    );
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
     await pg.waitForSelector('.sheet >> nth=1');
@@ -207,7 +210,10 @@ try {
   await step('everything set for them is one card, and a row goes to the place to change it', async () => {
     await pg.keyboard.press('3'); // Roadmap
     const t = await text(pg, '#chPlan');
-    assert.match(t, /Aoife's plan \| Sample \| Targets \| 2,200 kcal · 130 g protein \| Programme \| Hyrox build/);
+    assert.match(
+      t,
+      /Aoife's plan \| Sample \| Targets \| 2,200 kcal · 130 g protein \| Programme \| Hybrid race build[\s\S]*Race \| 1\d weeks/,
+    );
     assert.match(t, /Check-in \| To answer[\s\S]*Habits \| 4 · /);
     await pg.click('#chPlan .pl-r:has-text("Check-in")');
     assert.equal(await pg.getAttribute('[data-act="ccSub"][data-t="ck"]', 'aria-selected'), 'true');

@@ -33,6 +33,36 @@ const int = (/** @type {any} */ v, /** @type {number} */ lo, /** @type {number} 
 };
 
 /**
+ * The first day a new client's weekly check-in falls due: its weekday, after the day they joined. Someone who
+ * joins on the check-in day itself is asked a week later, as "What happens next" says when they are added.
+ * @param {string} since the day they joined
+ * @param {number} [wd] Monday 0 to Sunday 6
+ */
+export const firstCkDue = (since, wd = 0) => plusDays(since, (wd - wday(since) + 7) % 7 || 7);
+/**
+ * A new client's first check-in has not come round yet, so nothing about it is late or missed. A monthly one has
+ * its first date after they joined. Only while nothing has come in, and only where the day they joined is known.
+ * @param {{ wd?: number, mo?: any, md?: number } | null | undefined} f the coach's form setting
+ * @param {string} since the day they joined, or ''
+ * @param {string} today
+ * @param {string} [last] the week of the last one that came in
+ */
+export function firstCkAhead(f, since, today, last = '') {
+  if (!f || last || !/^\d{4}-\d\d-\d\d$/.test(since || '')) return false;
+  let due = f.mo ? monthDue(since, f.md || 0) : firstCkDue(since, f.wd || 0);
+  if (due <= since) due = monthDue(plusDays(monthDue(since, 0), 1), f.md || 0);
+  // a day's grace, as every other week has
+  return today <= plusDays(due, 1);
+}
+/**
+ * The client's side of the same rule: a check-in that came with the coach's start is not asked for a day at or
+ * before the one they joined on. One the coach set by hand afterwards is asked as they set it.
+ * @param {{ v?: number }} ck when it was sent (the server stamps the start with the moment they accepted)
+ * @param {number} acceptedAt the moment they accepted, ms
+ */
+export const ckCameWithStart = (ck, acceptedAt) => !!(ck && ck.v && acceptedAt && ck.v <= acceptedAt + 5000);
+
+/**
  * A schedule made safe: odd values fall back to the defaults.
  * @param {any} s
  * @returns {Sched}

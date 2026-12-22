@@ -373,7 +373,7 @@ export const TOURS = {
     },
     {
       id: 'co-library',
-      v: 2,
+      v: 3,
       t: 'Your Library',
       s: 'Make something once, with Ember AI or by hand, and give it to anyone.',
       mins: 1,
@@ -399,7 +399,7 @@ export const TOURS = {
           at: 'lib.ask',
           go: 'co.library',
           t: 'Say what you want',
-          s: 'Describe a programme or a workout in your own words. Ember AI drafts it in the builder, and you change it by talking or by hand.',
+          s: 'Describe a programme, a meal plan, a phase or a form in your own words. Ember AI drafts it, and you change it by talking or by hand.',
         },
         {
           at: 'lib.new',
@@ -417,13 +417,13 @@ export const TOURS = {
           at: 'lib.shelves',
           go: 'co.library',
           t: 'Shelves',
-          s: 'Each kind on its own shelf, with who has each thing. Assign gives it to a client, and nothing reaches anyone until you do.',
+          s: 'Each kind on its own shelf, with who has each thing. Assign gives it to a client, and Choose several gives a few things at once. Nothing reaches anyone until you do.',
         },
       ],
     },
     {
       id: 'co-forms',
-      v: 1,
+      v: 2,
       t: 'Forms and habits',
       s: 'The questions you ask clients, and the habits you build with them.',
       mins: 2,
@@ -442,6 +442,12 @@ export const TOURS = {
           go: 'co.forms',
           t: 'Your questions',
           s: 'Your consultation and weekly check-in, and any other form. A check-in can send itself on your day and time, and remind once if it is not in.',
+        },
+        {
+          at: 'forms.ask',
+          go: 'co.forms',
+          t: 'Or say what to ask',
+          s: 'Describe a form, or open one and ask for a change. Ember AI drafts the questions, what changed is marked, and nothing is kept until you save it.',
         },
         {
           at: 'forms.start',
@@ -849,7 +855,7 @@ export const TOURS = {
           at: 'setup.card',
           go: 'co.shut',
           t: 'Get set up',
-          s: 'What is left before your first real invitation, one line each. The tour is its first line, whenever you want it again.',
+          s: 'Your next steps, three at a time, from your first invitation to your first client’s term. The rest are one press away.',
         },
       ],
     },
@@ -915,7 +921,7 @@ export const TOURS = {
     },
     {
       id: 'me-coach',
-      v: 2,
+      v: 3,
       t: 'Your coach',
       s: 'What your coach sees, where their plan for you lives, and how to reach them.',
       mins: 1,
@@ -949,7 +955,7 @@ export const TOURS = {
           at: 'coach.box',
           go: 'me.today',
           t: 'Your coach on Overview',
-          s: 'Anything from your coach that needs an answer sits in this one box: an offer to accept, a request, a reply to read.',
+          s: 'Anything from your coach that needs an answer sits in this one box: an offer to accept, a request, a message to read. A call booked for today has a line of its own at the top, with Join.',
         },
         {
           at: 'hub.tiles',
@@ -971,6 +977,7 @@ export const TOURS = {
 /** @type {Record<string, Record<string, string>>} */
 export const TOUR_LEFT_OUT = {
   coach: {
+    'nav.feedback': 'Report a problem says what it does on its own line, and its sheet explains the rest',
     'nav.inbox': 'A check-in, start to finish opens Check-ins by its move and lights the page itself',
     'nav.cgInvite': 'The Your first real client chapter shows inviting through Add a client, which every frame has',
     'nav.cdMany': 'Adding several at once is one of the three ways in that Your first real client shows',
@@ -997,6 +1004,7 @@ export const TOUR_LEFT_OUT = {
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
   me: {
+    'nav.feedback': 'Report a problem says what it does on its own line, and its sheet explains the rest',
     'nav.today': 'The Overview chapter walks the page itself, and it is the screen the app opens on',
     'nav.train': "Fitness waits for the person's training chapter, not written yet",
     'nav.nutrition': "Waits for the person's logging chapter, not written yet",

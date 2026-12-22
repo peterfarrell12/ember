@@ -21,6 +21,7 @@ import {
   trainDaysWords,
   daysAsk,
   FOR_TIME,
+  nextAt,
 } from '../src/app/workout.js';
 
 test('what a row asks for, with calories and distance as units', () => {
@@ -175,4 +176,16 @@ test('the days a programme is trained on', () => {
   assert.equal(daysAsk(3, []), true);
   assert.equal(daysAsk(3, [0, 2]), true);
   assert.equal(daysAsk(3, [0, 2, 4]), false);
+});
+
+test('which exercise is next follows the person, not the list', () => {
+  const it = (done, of, ss) => ({ t: { ss: !!ss }, sets: Array.from({ length: of }, (_, i) => ({ done: i < done })) });
+  assert.equal(nextAt([it(0, 3), it(0, 3)]), 0, 'the first one before anything is touched');
+  assert.equal(nextAt([it(0, 3), it(1, 3), it(0, 3)], 1), 1, 'the one they are on, with an earlier one skipped');
+  assert.equal(nextAt([it(0, 3), it(3, 3), it(0, 3)], 1), 2, 'then the one after it');
+  assert.equal(nextAt([it(0, 3), it(3, 3), it(3, 3)], 2), 0, 'then whatever was skipped');
+  assert.equal(nextAt([it(1, 3, true), it(0, 3), it(0, 3)], 0), 1, 'a superset goes round');
+  assert.equal(nextAt([it(3, 3), it(3, 3)], 1), -1, 'nothing left');
+  assert.equal(nextAt([]), -1);
+  assert.equal(nextAt([it(0, 1)], 9), 0, 'a place that is not there');
 });

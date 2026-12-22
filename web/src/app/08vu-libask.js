@@ -13,6 +13,8 @@
      is from the food tables or marked Estimate. It opens in the recipe editor to check before saving.
    - A guide opens the guide editor drafted (task guide_draft, with Ember AI choosing the title), assigned to
      nobody until the coach chooses.
+   - A phase opens the phase editor with its days laid out (08vu-phasetalk.js), and a form the form builder with its
+     questions written (08vu-formtalk.js), each changed by talking from there.
    - A habit goes to the Habits page's own box (08wi-habitdesk.js) where it exists.
    - A file goes to the reader that says what is in it (08xc-context.js), which hands a programme and recipes to
      their own readers and keeps guides, checklists, links, forms and habits as the coach's own.
@@ -28,6 +30,7 @@ const laRecipes = () => (LIB.items || []).filter(x => x.kind === 'recipe' && ktP
 
 /* the words in the box, sent to what they ask for */
 async function laGo(kind, text) {
+  if (kind === 'form') return feStart(text);
   if (kind === 'habit') {
     PTA.t = '';
     closeAll();
@@ -35,9 +38,10 @@ async function laGo(kind, text) {
     A.tab({ tab: 'hbs' });
     return toast('Habits are made on the Habits page, and assigned from there.');
   }
-  if (!libOn()) return toast('Recipes, meal plans and guides are kept with your account. Sign in first.');
+  if (!libOn()) return toast('Recipes, meal plans, phases and guides are kept with your account. Sign in first.');
   if (LIB.items === null) await libLoad();
   PTA.t = '';
+  if (kind === 'pkg') return phStart(text);
   if (kind === 'recipe') return laRecipe(text);
   if (kind === 'guide') return laGuide(text);
   return laMenu(text);

@@ -295,8 +295,8 @@ try {
     await recipe(a, "Chicken, rice and greens", 610, 48, 70, 14, "Cook the rice.\nFry the chicken.\nStir the greens through.");
     await recipe(a, "Salmon and potatoes", 640, 42, 48, 30, "Roast the potatoes.\nBake the salmon.");
     await recipe(a, "Beef chilli", 590, 45, 50, 22, "Brown the beef.\nSimmer for an hour.");
-    await a.waitForSelector("#ktRows .kt-row");
-    assert.equal(await a.locator("#ktRows .kt-row").count(), 4);
+    await a.waitForSelector("#ktRows .lbx-row");
+    assert.equal(await a.locator("#ktRows .lbx-row").count(), 4);
     assert.match(await text(a, "#ktRows"), /Beef chilli[\s\S]*590 kcal · 45 g protein[\s\S]*Nobody yet/);
     assert.equal(await a.locator("#ktRows .kt-pic:not(.th)").count(), 0, "no empty picture boxes");
     await shot(a, "recipes-phone");
@@ -429,7 +429,7 @@ try {
     await shot(a, "plan-preview", true);
     await closeOne(a);
     await a.click("#mpGo");
-    await a.waitForSelector("#mpList .kt-row", { timeout: 15000 });
+    await a.waitForSelector("#mpList .lbx-row, #mpList tr[data-act]", { timeout: 15000 });
     assert.match(await text(a, "#mpList"), /Two weeks at 2,000[\s\S]*2 weeks[\s\S]*built to 2,000 kcal[\s\S]*Ends after 2 weeks[\s\S]*Nobody yet/);
     await shot(a, "plans-list", true);
     const item = (await admin.from("coach_items").select("body").eq("kind", "menu")).data[0];

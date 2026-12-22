@@ -34,7 +34,14 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-const open = async ({ width = 390, height = 844, guided = true, on = '2026-12-12T13:00:00', dark = false } = {}) => {
+const open = async ({
+  width = 390,
+  height = 844,
+  guided = true,
+  on = '2026-12-12T13:00:00',
+  dark = false,
+  lists,
+} = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light' });
   await ctx.clock.install({ time: new Date(on) });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
@@ -44,6 +51,8 @@ const open = async ({ width = 390, height = 844, guided = true, on = '2026-12-12
   }, guided);
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
+  // `lists` holds the food lists back until it is done, as a slow connection does
+  if (lists) await pg.route(/\/foods-[^/]*\.json$/, async r => (await lists, r.continue()));
   await pg.goto(APP);
   if (guided) {
     await pg.waitForSelector('#hcCard');
@@ -114,7 +123,7 @@ try {
     await pg.click('#cutList .qadd >> nth=0');
     await pg.waitForSelector('#addFoot:not(.hide)');
     assert.match(await text(pg, '#addFoot'), /1 added, 210 kcal \| Last: Stout/);
-    await award(pg);
+    assert.equal(await pg.locator('.cele').count(), 0, 'nothing stops them adding the next one');
     // another group; the meal picker and the footer are still there
     await pg.click('#cutGrps [data-i="1"]');
     assert.match(await text(pg, '#cutList'), /Red wine[\s\S]*1 medium glass · 175 ml[\s\S]*Sparkling wine/);
@@ -128,11 +137,28 @@ try {
     assert.match(await text(pg, '#cutList .frow >> nth=0'), /Stout[\s\S]*Had before/);
     await pg.click('#addFoot [data-act="close"]');
     await pg.waitForFunction(() => !document.querySelector('#addBody'));
+    await award(pg); // the card for a first food comes once they are done
     await pg.click('.tabs [data-tab="nutrition"]');
     assert.match(await text(pg, '#main'), /Stout/);
     await pg.context().close();
   });
 
+  await step('opened before the food lists are in: the shortcuts are there, and one fills by itself', async () => {
+    let come;
+    const slow = await open({ lists: new Promise(r => (come = r)) });
+    await add(slow);
+    // the very first log shows the four ways only: put it away and open the sheet again
+    if (!(await slow.locator('#addCuts').count())) {
+      await slow.click('#addBody >> xpath=ancestor::*[contains(@class,"sheet")] >> [data-act="close"]');
+      await add(slow);
+    }
+    await slow.click('#addCuts [data-k="alc"]');
+    assert.match(await text(slow, '#cutList'), /Loading the food database/);
+    come();
+    await slow.waitForSelector('#cutList .qadd');
+    assert.doesNotMatch(await text(slow, '#cutList'), /Loading/);
+    await slow.context().close();
+  });
   await step('the seasonal shortcut is Christmas in December, with the dinner, sweet things and drinks', async () => {
     const pg = await open();
     await add(pg);

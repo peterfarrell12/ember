@@ -39,7 +39,8 @@ export default [
       await ctx.openClient(a, 'over');
       await a.waitForSelector('#chWins [data-act="chWinShare"]', { timeout: 15000 });
       await snap(a, 'wa.win', { name: "A client's win with Ask to share this", area: 'Clients' });
-      await a.click('#chWins [data-act="chWinShare"] >> nth=0');
+      // by its words: a full week of sessions can be a win above it
+      await a.locator('#chWins .ov-n', { hasText: 'Weighed in' }).locator('[data-act="chWinShare"]').click();
       await a.waitForSelector('#wrEd');
       assert.equal(await a.inputValue('#wrL'), ctx.link.id, 'the client of the win is the one chosen');
       assert.match(await text(a, '#wrFrom'), /From their win: Weighed in[\s\S]*64\.2 kg/);

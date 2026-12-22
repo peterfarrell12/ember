@@ -63,6 +63,7 @@ function attnOf(c) {
       st,
       idle: daysAgo(st.upd),
       lastSess: daysAgo(st.lastSess),
+      days: since ? daysAgo(since) : null,
       ck: ckx ? { stand: ckx.stand, missed: ckx.missed } : null,
       kept: weak ? { label: weak.label, done: weak.done, of: weak.of } : null,
       more,

@@ -14,13 +14,15 @@ const CG = {
   coach: null,
   clients: [],
   at: 0,
-  busy: false,
+  busy: /** @type {Promise<void> | null} */ (null), // the read under way
+  next: /** @type {Promise<void> | null} */ (null), // a forced one waiting for it
   recent: null,
   sent: '',
   page: null,
   inbox: [],
   cks: [],
   ck: {},
+  copies: {}, // the last copy each client sent, by link
 };
 const coachingOn = () => FEATURES.coach && Store.durable && authConfigured();
 const cgApi = async () => coachingApi(await supabaseClient(), Store.uid);
@@ -51,13 +53,27 @@ const cgList = words =>
 
 /* ---------- loading: my links, what my clients have sent, what my coach has set ---------- */
 async function cgLoad(force) {
-  if (!coachingOn() || CG.busy || DEMO || (!force && Date.now() - CG.at < 20000)) return;
-  CG.busy = true;
+  if (!coachingOn() || DEMO || (!force && (CG.busy || Date.now() - CG.at < 20000))) return;
+  // a forced read follows a change just made (joining, an invitation withdrawn), which a read already under way
+  // may have started too early to see: one more waits its turn, shared by everyone who asks meanwhile
+  if (CG.busy)
+    return (CG.next ||= CG.busy.then(() => {
+      CG.next = null;
+      return cgLoad(true);
+    }));
+  CG.busy = cgRead(force)
+    .catch(() => {})
+    .then(() => {
+      CG.busy = null;
+    });
+  return CG.busy;
+}
+async function cgRead(force) {
   const mark = () =>
     JSON.stringify([
       CG.coach,
       CG.clients,
-      LIVE,
+      Object.values(CG.copies).map(r => [r.link_id, r.updated_at]), // when each copy was sent, not the copies: they are large
       CG.inbox,
       CG.cks,
       CG.page,
@@ -71,9 +87,46 @@ async function cgLoad(force) {
       P.coEnded,
     ]);
   const before = mark();
+  let drew = false,
+    paid = null;
   try {
     const api = await cgApi();
-    const { clients, coach } = await api.links();
+    /* What is read here hardly depends on each other, and one after another it was some fifteen trips to the server
+       before a coach saw their clients on a phone. So each is asked for once, as early as it is known to be wanted,
+       and waited for where it is used. Nothing below draws until all of it is in. */
+    const wait = {},
+      ask = (k, run) => {
+        if (!wait[k]) {
+          wait[k] = run();
+          wait[k].catch(() => {}); // whoever waits for it hears about it
+        }
+        return wait[k];
+      },
+      reads = {
+        links: () => api.links(),
+        pay: () => payLoad(force), // what is being paid between coach and client
+        apps: () => api.applications(),
+        invites: () => api.invitesForMe(),
+        former: () => api.former(),
+        page: () => api.myPage(),
+        team: () => tmLoad(force), // the team this coach owns or is in (08vw-team.js)
+        copies: () => api.statuses(CG.copies),
+        inbox: () => api.inbox(200), // every client's form answers, for the inbox and the overdue list
+        daily: () => (api.dailies ? api.dailies(addDays(today(), -13)) : Promise.resolve([])), // a fortnight of daily ones
+        rounds: () => api.rounds(), // when each check-in went out, was opened, was reminded
+        weeks: () => api.weeksAll(addDays(ckWeek(), -84)),
+        outbox: () => outboxLoad(), // messages written for later
+      },
+      get = k => ask(k, reads[k]);
+    const lead = P.mode === 'coach';
+    ['links', 'pay', 'apps', ...(lead ? ['former', 'page', 'team'] : [])].forEach(get);
+    // whoever had clients at the last look, or has not looked yet, very likely has them now
+    if (lead && (!CG.at || CG.clients.some(l => l.client_id)))
+      ['copies', 'inbox', 'daily', 'rounds', 'weeks', 'outbox'].forEach(get);
+    paid = get('pay'); // part of it is a server function, which can take seconds: it draws by itself when it is in
+    if (!P.coHad && !LS.get('ember:coachcode')) get('invites');
+    if (P.coHad) ask('set', () => api.assigned(P.coHad));
+    const { clients, coach } = await get('links');
     CG.clients = clients;
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
@@ -112,15 +165,17 @@ async function cgLoad(force) {
       saveProfile();
     }
     CG.at = Date.now();
-    await payLoad(force); // what is being paid between coach and client
+    const said = cgMsgsRead(); // new messages on every link, laid into the conversations below
+    said.catch(() => {});
     const linked = clients.filter(l => l.client_id);
     if (P.mode === 'coach') {
       fmrMark(linked); // a client's record remembers its link, for Former clients (08vq-ending.js)
-      CG.former = await api.former().catch(() => CG.former || []);
+      CG.former = await get('former').catch(() => CG.former || []);
+      CG.page = await get('page').catch(() => CG.page);
     }
     if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
-      const sent = await api.statuses();
+      const sent = (CG.copies = await get('copies'));
       const next = {};
       for (const l of linked) {
         const row = sent[l.id];
@@ -135,20 +190,25 @@ async function cgLoad(force) {
       LIVE = next;
       cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
-      CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
-      CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
-      CG.rounds = await api.rounds().catch(() => CG.rounds || []); // when each check-in went out, was opened, was reminded
+      CG.inbox2 = await get('inbox');
+      CG.daily = await get('daily').catch(() => CG.daily || []);
+      CG.rounds = await get('rounds').catch(() => CG.rounds || []);
       const wk = Object.fromEntries(linked.map(l => [l.id, []]));
-      for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
+      for (const w of await get('weeks')) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
-      await outboxLoad(); // messages written for later
+      await get('outbox');
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
-      auLoad(true).then(() => !sheets.length && render());
+      const ruled = auMark();
+      auLoad(true).then(() => auMark() !== ruled && drawSoon());
       auLocalRun();
       castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
-    } else if (!linked.length) LIVE = {};
+    } else if (!linked.length) {
+      LIVE = {};
+      CG.copies = {};
+    }
     if (coach && coach.status !== 'invited') {
-      const set = await api.assigned(coach.id);
+      const team = ask('myteam', () => api.teamForMe()), // the team their coach works in, if any (kept below)
+        set = await (P.coHad === coach.id ? ask('set', () => api.assigned(coach.id)) : api.assigned(coach.id));
       if (set) applyAssign(set, true);
       // the client's time zone, so a check-in the coach set for 09:00 comes at 09:00 where they are
       const tz = (() => {
@@ -164,18 +224,19 @@ async function cgLoad(force) {
       }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
       // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
-      CG.team = await api.teamForMe().catch(() => CG.team || null);
+      CG.team = await team.catch(() => CG.team || null);
       // a move to another coach in that team, waiting on them or agreed for a day ahead (08vw-team.js)
       CG.move = CG.team ? await api.teamMoveForMe().catch(() => CG.move || null) : null;
       cgPublish();
       cgWeeksSend();
     }
     if (!coach || coach.status === 'invited') CG.team = CG.move = null;
-    if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
-    await cgMsgs();
+    if (P.mode === 'coach') await get('team');
+    drew = await cgMsgs(said);
     // an invitation a coach addressed to this person's email shows up without a code being passed along
-    if (!coach && !LS.get('ember:coachcode')) {
-      const mine = (await api.invitesForMe().catch(() => [])) || [],
+    // (not while an invitation is open on the screen: that is most likely the same one)
+    if (!coach && !LS.get('ember:coachcode') && !$('#cjBody')) {
+      const mine = (await get('invites').catch(() => [])) || [],
         inv = mine.find(i => !(P.invSeen || []).includes(i.code));
       if (inv) {
         P.invSeen = (P.invSeen || []).concat([inv.code]).slice(-20);
@@ -184,9 +245,8 @@ async function cgLoad(force) {
         setTimeout(cgOfferInvite, 0);
       }
     }
-    if (P.mode === 'coach') CG.page = await api.myPage();
     // applications: those waiting for this coach, and one of this person's own that a coach has accepted
-    const apps = await api.applications();
+    const apps = await get('apps');
     CG.inbox = apps.inbox;
     const taken = apps.mine.find(a => a.status === 'accepted' && a.code && !(P.appSeen || []).includes(a.id));
     if (taken && !coach) {
@@ -196,8 +256,9 @@ async function cgLoad(force) {
       setTimeout(cgOfferInvite, 0);
     }
   } catch (e) {}
-  CG.busy = false;
-  if (mark() !== before && !sheets.length && S.ready) render();
+  const now = mark();
+  if ((drew || now !== before) && !sheets.length && S.ready) render();
+  if (paid) paid.then(() => mark() !== now && drawSoon()).catch(() => {});
 }
 /* A coach's starter for new clients (set on Your page): a welcome message, the consultation form and the
    check-in, sent once to each client when they first appear, along with what every client gets (the vault,
@@ -373,7 +434,7 @@ async function cgPublish() {
         st: myStatus(),
         ev: myEvents(),
         msgs: (P.thread || []).filter(m => m.f === 'u'),
-        profile: P,
+        profile: { ...P, race: myRace() },
         days: await cgRecentDays(),
         train: { ...TR, sx: await cgSessSets() },
         progs: S.progs,
@@ -506,8 +567,9 @@ function cgOfferCard() {
   if (!hasCoach() || !P.offer) return '';
   const who = esc(CG.coach.coach_name),
     out = [];
+  // a programme can be read before it is answered
   const card = (k, title, detail, yes, no) =>
-    `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p><div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
+    `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p>${k === 'prog' && guided() ? `<button class="link" data-act="cgOfferSee" style="align-self:flex-start">See what is in it</button>` : ''}<div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
   // a programme the coach set to start on a later day reaches the person on that day (08vr-schedule.js)
   const p = P.offer.prog && !(P.offer.prog.on > today()) && P.offer.prog.p;
   if (p && progSame(P.offer.prog))
@@ -525,7 +587,7 @@ function cgOfferCard() {
       card(
         'prog',
         'A programme for you: ' + esc(p.n),
-        `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' for ' + p.weeks + ' weeks' : ''}. Using it replaces the programme you are on now; your past sessions stay.`,
+        `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' for ' + p.weeks + ' weeks' : ''}. ${activeProg() ? 'Using it replaces the programme you are on now; your past sessions stay.' : 'Have a look, then start when you are ready.'}`,
         'Use this programme',
         'Not now',
       ),
@@ -632,7 +694,7 @@ function cgAnswer(k, yes) {
   const same = k === 'prog' && progSame(o);
   if (yes && k === 'prog') {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
-    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: today() };
+    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: progStart(S.progs.coach, today()) };
   }
   if (yes && k === 'rehab') {
     TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
@@ -669,6 +731,21 @@ function cgAnswer(k, yes) {
   );
 }
 A.cgOfferYes = ({ k }) => cgAnswer(k, true);
+/* the programme offered, day by day, with the same two answers at its foot */
+A.cgOfferSee = () => {
+  const o = P.offer && P.offer.prog,
+    p = o && !(o.on > today()) && o.p;
+  if (!p) return;
+  const same = progSame(o);
+  openSheet(
+    `${sh(p.n)}<div class="sheet-b" id="cgSee"><p class="small muted">From ${esc(CG.coach.coach_name)}. Nothing changes until you use it.</p>${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${fitBlocksLine(p, false)}${daysHtml(p, false)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="close">Not yet</button><button class="btn ember" data-act="cgSeeYes">${same ? 'Take the changes' : 'Use this programme'}</button></div>`,
+    true,
+  );
+};
+A.cgSeeYes = () => {
+  closeAll();
+  cgAnswer('prog', true);
+};
 A.cgOfferNo = ({ k }) => cgAnswer(k, false);
 
 /* ---------- the client: joining a coach, and what the coach may see ---------- */
@@ -714,7 +791,7 @@ let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
   if (hasCoach()) return A.myCoach();
-  CJ = { code: code || '', share: {}, from: '', first: !!first };
+  CJ = { code: code || '', share: {}, from: '', first: !!first, link: !!code };
   const w = openSheet(
     `${sh('Join your coach')}<div class="sheet-b" id="cjBody"></div><div class="sheet-f stack"><button class="btn" data-act="cgJoinGo" id="cjGo">Join</button>${first ? `<button class="link" data-act="close" style="align-self:center">Not now</button>` : ''}</div>`,
     true,
@@ -724,34 +801,49 @@ A.cgJoin = async ({ code, first } = {}) => {
   cjDraw();
   if (CJ.code) cjLook();
 };
+/* Join waits for the look-up, so nobody agrees before they have read who is asking (and their team's question),
+   and the button does not move under a finger when that arrives. A look-up that fails gives the button back. */
 async function cjLook() {
+  const code = CJ.code,
+    ready = on => $('#cjGo') && ($('#cjGo').disabled = !on);
+  ready(false);
   try {
-    const info = await (await cgApi()).inviteInfo(CJ.code);
-    if (!CJ) return;
+    const info = await withTimeout((await cgApi()).inviteInfo(code));
+    if (!CJ || CJ.code !== code) return; // closed, or another code typed since
     // their own invitation: a coach may accept it, to see what a client sees (cgOwn)
     CJ.from = info.coach_name;
     CJ.own = !!info.own;
     CJ.err = '';
-    CJ.team = info.own ? null : await tmJoinPeek(CJ.code); // their coach's team, if any: asked here, unticked
+    CJ.team = info.own ? null : await withTimeout(tmJoinPeek(code)).catch(() => null); // their coach's team, if any: asked here, unticked
   } catch (e) {
-    if (!CJ) return;
+    if (!CJ || CJ.code !== code) return;
     CJ.from = '';
     CJ.err = cgWhy(e);
   }
   cjDraw();
+  ready(true);
 }
 function cjDraw() {
   const b = $('#cjBody');
   if (!b || !CJ) return;
   const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
+  // drawn again when the invitation has been read: whoever is typing keeps their place, and the phone its keyboard
+  const at = /** @type {HTMLInputElement} */ (document.activeElement),
+    typing = at && (at.id === 'cjName' || at.id === 'cjCode') ? [at.id, at.selectionStart, at.selectionEnd] : null;
   b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
-    <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
+    <label class="f"${CJ.link && CJ.from && !CJ.err ? ' hidden' : ''}>Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
-    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
+    <div class="f"><span class="between">What your coach can see<button class="link" data-act="cgShareAll">Share all four</button></span><div class="stack" id="cjShare" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
+  const box = typing && /** @type {HTMLInputElement} */ ($('#' + typing[0]));
+  if (box && box.offsetParent) {
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(typing[1], typing[2]);
+  }
 }
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
   if (CJ.code.length === 8) cjLook();
+  else if ($('#cjGo')) $('#cjGo').disabled = false; // pressed too soon, it says what is missing
 };
 A.cgJoinTeam = (d, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
@@ -781,11 +873,29 @@ A.cgShare = async ({ area }, el) => {
     toast(cgWhy(e));
   }
 };
-A.cgJoinGo = async () => {
+/* every area at once, by a press of the person's own: nothing is on until they choose it */
+A.cgShareAll = () => {
+  if (!CJ) return;
+  for (const a of SHARE_AREAS) CJ.share[a] = true;
+  $$('#cjShare [data-act="cgShare"]').forEach(b => b.setAttribute('aria-pressed', 'true'));
+};
+/* joining with nothing switched on is allowed, and said first: a coach who can see nothing cannot coach, and
+   the person would have no way to know it */
+A.cgJoinNone = () => {
+  closeSheet();
+  A.cgJoinGo({ sure: '1' });
+};
+A.cgJoinGo = async ({ sure } = {}) => {
   const code = ($('#cjCode').value || '').trim().toUpperCase(),
     name = ($('#cjName').value || '').trim();
   if (code.length !== 8) return toast('Enter the eight-character code from your coach.');
   if (!name) return toast('Add the name your coach will see.');
+  if (sure !== '1' && !CJ.own && !SHARE_AREAS.some(a => CJ.share[a])) {
+    const who = esc(CJ.from || 'Your coach');
+    return void openSheet(
+      `${sh('Share nothing for now?')}<div class="sheet-b" id="cjNone"><p>${who} would see none of your food, training, weight or recovery, so there is little for them to go on. You can still message each other and answer their forms.</p><p class="small muted">You can change this at any time. Progress photos are never part of it: you choose those one at a time.</p></div><div class="sheet-f stack"><button class="btn ember" data-act="close">Choose what to share</button><button class="btn ghost" data-act="cgJoinNone">Join and share nothing</button></div>`,
+    );
+  }
   const go = $('#cjGo');
   go.disabled = true;
   try {
@@ -796,6 +906,10 @@ A.cgJoinGo = async () => {
     // the team's question, answered yes on this screen: switched on once they are linked
     if (teamOk) await api.teamAgree(true).catch(() => {});
     if (!P.coachName) P.coachName = name;
+    P.invSeen = (P.invSeen || [])
+      .filter(c => c !== code)
+      .concat([code])
+      .slice(-20); // never offered again
     saveProfile();
     CJ = null;
     closeAll();
@@ -957,7 +1071,7 @@ A.cgSees = async () => {
       goal: P.goalKg ? 'Reach ' + P.goalKg + ' kg' : '',
       st: myStatus(),
       ev: myEvents(),
-      profile: P,
+      profile: { ...P, race: myRace() },
       days: await cgRecentDays(),
       train: { ...TR, sx: await cgSessSets() },
       progs: S.progs,
@@ -988,6 +1102,7 @@ A.cgSees = async () => {
       line('Sessions, last 7 days', st.sess7 + (st.plan7 ? ' of ' + st.plan7 : '')),
       line('Programme', esc(st.progN || 'None')),
       line('Recent sessions', copy.view.train.sess.length + ' with sets and weights'),
+      ...(copy.view.profile.race ? [line('Race day', esc(niceDate(copy.view.profile.race.d)))] : []),
     );
   if (on.weight)
     rows.push(

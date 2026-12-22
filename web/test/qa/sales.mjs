@@ -573,7 +573,10 @@ try {
     await L.fresh(pg, true);
     await sales('board');
     await pg.waitForSelector('#slBoard .sl-c', { timeout: 20000 });
-    assert.match(await text(pg, '#slBoard'), /Darragh Byrne/);
+    // they accepted, so they are under Coaching, folded on a computer until it is opened
+    const fold = pg.locator('#slBoard .sl-fold[aria-label^="Coaching"]');
+    if (await fold.count()) await fold.click();
+    await pg.waitForSelector('#slBoard .sl-c:has-text("Darragh Byrne")');
     await pg.setViewportSize({ width: 390, height: 844 });
     await L.fresh(pg, true);
     await sales('list');

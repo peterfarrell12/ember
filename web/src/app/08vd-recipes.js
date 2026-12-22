@@ -388,35 +388,41 @@ A.ktSort = ({ k }) => {
   else Object.assign(KT, { s: k, up: k === 'name' });
   render();
 };
-/* a table on a computer, where a coach compares one recipe with another; rows on a phone */
+const ktThumb = it =>
+  (it.body || {}).photo ? picHtml(it.body.photo, 'fork', 'th') : `<span class="kt-pic th none">${ic('fork')}</span>`;
+/* what a recipe's row says besides its name: its tags, and how many logged a serving */
+function ktRowMore(it) {
+  const n = ktCounts(it).done;
+  return `${((it.body || {}).tags || [])
+    .slice(0, 3)
+    .map(t => `<span class="pill">${esc(t)}</span>`)
+    .join('')}${n && !coDesk() ? `<span class="pill good">${n} logged it</span>` : ''}`;
+}
+/* the Library's row (lbRowsHtml): on a computer with a recipe's figures as columns that sort, because there a coach
+   compares one recipe with another; on a phone a row like any other */
 function ktRecipeList(list) {
-  const rows = ktSorted(list),
-    thumb = it =>
-      (it.body || {}).photo
-        ? picHtml(it.body.photo, 'fork', 'th')
-        : `<span class="kt-pic th none">${ic('fork')}</span>`,
-    tags = it =>
-      ((it.body || {}).tags || [])
-        .slice(0, 3)
-        .map(t => `<span class="pill">${esc(t)}</span>`)
-        .join('');
-  if (!coDesk())
-    return `<div class="list kt-rows" id="ktRows">${rows
-      .map(it => {
-        const n = ktCounts(it);
-        return `<button class="kt-row" data-act="ktOpen" data-id="${it.id}">${thumb(it)}<span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}</span><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}${lbWho(n)}${n.done ? `<span class="pill good">${n.done} logged it</span>` : ''}</span></span>${ic('chev-r')}</button>`;
-      })
-      .join('')}</div>`;
+  const rows = ktSorted(list).map(lbRowItem);
+  if (!coDesk()) return lbRowsHtml(rows, { kind: false, pic: true, id: 'ktRows' });
   const th = ([k, l]) =>
-    `<th class="${k === 'name' ? '' : 'num'}" aria-sort="${KT.s === k ? (KT.up ? 'ascending' : 'descending') : 'none'}"><button class="th-b" data-act="ktSort" data-k="${k}">${l}${KT.s === k ? `<span aria-hidden="true">${KT.up ? ' ↑' : ' ↓'}</span>` : ''}</button></th>`;
-  return `<section class="card ctab-w"><table class="ctab kt-tab" id="ktTable"><thead><tr>${KT_COLS.map(th).join('')}<th><span class="sr">Assign</span></th></tr></thead><tbody>${rows
-    .map(it => {
-      const per = ktPer(it.body || {}),
-        n = ktCounts(it),
-        g = v => (per ? r0(v) + ' g' : '');
-      return `<tr data-act="ktOpen" data-id="${it.id}" tabindex="0"><td><span class="row" style="gap:10px;align-items:center">${thumb(it)}<span style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}</span></span></span></td><td class="num tn">${per ? fmt(per.k) : '<span class="muted">No figures</span>'}</td><td class="num tn">${g(per && per.p)}</td><td class="num tn">${g(per && per.c)}</td><td class="num tn">${g(per && per.f)}</td><td class="num tn">${(it.body || {}).mins || ''}</td><td class="num">${lbWho(n)}</td><td class="num tn">${n.done || ''}</td><td class="num"><button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="i:${it.id}">Assign</button></td></tr>`;
-    })
-    .join('')}</tbody></table></section>`;
+      `<th class="${k === 'name' ? '' : 'num'}" aria-sort="${KT.s === k ? (KT.up ? 'ascending' : 'descending') : 'none'}"><button class="th-b" data-act="ktSort" data-k="${k}">${l}${KT.s === k ? `<span aria-hidden="true">${KT.up ? ' ↑' : ' ↓'}</span>` : ''}</button></th>`,
+    per = r => ktPer(r.pic.body || {}),
+    cell = {
+      k: r => (per(r) ? fmt(per(r).k) : '<span class="muted">No figures</span>'),
+      mins: r => (r.pic.body || {}).mins || '',
+      sent: r => lbWho(r.who),
+      done: r => ktCounts(r.pic).done || '',
+    };
+  return lbRowsHtml(rows, {
+    kind: false,
+    pic: true,
+    id: 'ktTable',
+    head: th(KT_COLS[0]),
+    cols: KT_COLS.slice(1).map(c => ({
+      h: th(c),
+      num: true,
+      v: cell[c[0]] || (r => (per(r) ? r0(per(r)[c[0]]) + ' g' : '')),
+    })),
+  });
 }
 A.ktOpen = ({ id }) => {
   KT.open = id;

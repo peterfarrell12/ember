@@ -267,6 +267,14 @@ await ph.context().close();
     await ad.fill('#ecEdN', 'The Wicklow Way in February');
     await ad.fill('#ecEdA', 'Marlay Park to Clonegal.');
     await ad.selectOption('#ecEdR', 'wicklow');
+    // a first day of its own: on a Monday the form offers today, and the challenge would already be under way
+    await ad.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      const i = document.querySelector('#ecEdS');
+      i.value = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await ad.fill('#ecEdD', '14');
     await tap(ad, '[data-act="ecEdSuggest"]');
     assert.equal(await ad.inputValue('#ecEdF'), '910');
@@ -281,8 +289,9 @@ await ph.context().close();
     assert.equal(made.stops.length, 8);
     assert.match(await ad.innerText(`#ecAdmB .ec-adm[data-id="${made.id}"]`), /Draft/);
     await tap(ad, `#ecAdmB .ec-adm[data-id="${made.id}"] [data-act="ecAdmState"]`);
+    // the first day offered is the next Monday, which on a Monday is today: it is then under way at once
     await ad.waitForFunction(
-      id => /Open to join/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
+      id => /Open to join|Under way/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
       made.id,
     );
     await act(ad, 'close');

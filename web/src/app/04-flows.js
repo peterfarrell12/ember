@@ -8,8 +8,9 @@ document.addEventListener('click', e => {
   const fn = A[el.dataset.act];
   if (fn) {
     usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
+    rpTap(el.dataset.act); // where the person was, should they report a problem (08wr-report.js)
     const r = fn(el.dataset, el, e);
-    if (r && r.catch) r.catch(err => console.warn('action failed', el.dataset.act, err));
+    if (r && r.catch) r.catch(err => rpFailed(el.dataset.act, err));
   }
 });
 const onInput = e => {
@@ -43,6 +44,7 @@ A.celeNext = () => {
 A.tab = ({ tab }) => {
   // on a computer a client's page lies over the workspace: going somewhere else puts it away first
   if ($('.scrim.pg')) closeAll();
+  if (tab === 'hub') CG.slotsAt = 0; // the coach's open call times are asked for again
   if (tab === 'groups') {
     // the side bar's Groups opens the list; a group opened from elsewhere says which with GR.go
     GR.open = GR.go || '';
@@ -216,6 +218,7 @@ async function logEntries(entries, via, opts = {}) {
               ? 'Your streak starts today. Log again tomorrow to make it two.'
               : 'Logged again. Keep the fire going.',
           rewards: day1 ? ['1 streak freeze to begin with'] : [],
+          now: day1, // the first food of all is answered at once, with the Add sheet still open
           confetti: [3, 7, 14, 30, 50, 100, 200, 365].includes(c),
         });
       }
@@ -2404,12 +2407,12 @@ function dayChecks() {
   checkBoss();
   if (used || lg || (hadBoss && !P.boss)) saveProfile();
 }
-let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
   if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices', 'cal'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
+  rpWire(); // from here on, an error nobody expected is reported (08wr-report.js)
   try {
     await offerMove();
     const p = await Store.get('profile');
@@ -2428,9 +2431,12 @@ async function boot() {
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {
+    rpSeen(e);
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
+  } finally {
+    Store.opened();
   }
   S.ready = true;
   lastSync = Date.now();
@@ -2452,29 +2458,26 @@ async function boot() {
   if (P.onboarded) usageAsk();
   cyOffer();
   cyHkTick(); // periods from Apple Health, where she switched that on
-  if (Store.durable && !errorsWired) {
-    // unexpected errors go to the project's own database, stripped of anything that could be diary content (errors.js)
-    errorsWired = true;
-    reportErrors({
-      version: __APP_VERSION__,
-      screen: () => S.tab,
-      send: async row => {
-        const { error } = await (await supabaseClient()).from('client_errors').insert(row);
-        if (error) throw error;
-      },
-    });
-  }
+  rpMineLoad(); // an answer from Ember to something they reported (08wr-report.js)
   initAI();
-  loadDB('gen');
+  // the everyday food list, ready before it is asked for (the Add sheet asks for it by itself). With an account it
+  // waits a moment, or for the person's first touch: on a phone it took the connection and the processor from the
+  // first screen
+  if (Store.durable) {
+    const go = () => loadDB('gen');
+    setTimeout(go, 2500);
+    for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, go, { once: true, capture: true });
+  } else loadDB('gen');
   pullAssign();
   publishStatus();
   publishSquad();
   loadCommunity();
   if (isCoach()) loadLive();
   if (P.onboarded) backfillUsage();
-  loadGym().then(() => {
-    if (!sheets.length) render();
-  });
+  if (FEATURES.gym)
+    loadGym().then(() => {
+      if (!sheets.length) render();
+    });
 }
 A.retryBoot = () => {
   $('#main').innerHTML =
@@ -2493,7 +2496,7 @@ async function refresh() {
     if (P.onboarded) dayChecks();
     if (!sheets.length) render();
     flushCele();
-  }
+  } else if (celeQ.length && !sheets.length) flushCele(); // one that waited for a session to be put away
   if (
     Store.mode === 'cloud' &&
     !Store.busy &&

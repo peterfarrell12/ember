@@ -1,7 +1,7 @@
 // Unit tests for error reporting: what is sent must not be able to carry diary contents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeError } from '../src/app/errors.js';
+import { describeError, isOffline, reportErrors } from '../src/app/errors.js';
 
 test('anything quoted and every number is removed from the message', () => {
   const e = new SyntaxError(`Unexpected token 'p', "porridge with honey, 86.4 kg" is not valid JSON`);
@@ -50,4 +50,41 @@ test('long messages and stacks are cut to the sizes the database accepts', () =>
   e.stack = Array.from({ length: 100 }, (_, i) => `    at fn${i} (https://x/assets/a.js:${i}:1)`).join('\n');
   const d = describeError(e);
   assert.ok(d.message.length <= 300 && d.stack.length <= 2000 && d.stack.split('\n').length <= 12);
+});
+
+test('no connection, and something the person called off, are not faults', () => {
+  assert.equal(describeError(new TypeError('Failed to fetch')), null);
+  assert.equal(describeError(new TypeError('Load failed')), null);
+  assert.equal(describeError(new DOMException('Share canceled', 'AbortError')), null);
+  assert.equal(describeError(new DOMException('no microphone', 'NotAllowedError')), null);
+  assert.ok(isOffline(new TypeError('Failed to fetch')));
+  assert.ok(!isOffline(new TypeError('x is undefined')));
+});
+
+test('a report names the button pressed, tells the app every time and is sent once', async () => {
+  const on = {},
+    had = { window: globalThis.window, nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  globalThis.window = { addEventListener: (k, f) => (on[k] = f) };
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test' }, configurable: true });
+  try {
+    const rows = [],
+      told = [];
+    const report = reportErrors({
+      send: async r => void rows.push(r),
+      version: 'v1',
+      screen: () => 'hub',
+      act: () => 'saveEntry',
+      onFault: d => told.push(d.message),
+    });
+    const e = new Error('boom');
+    report(e);
+    on.unhandledrejection({ reason: e });
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].act, 'saveEntry');
+    assert.equal(told.length, 2);
+  } finally {
+    globalThis.window = had.window;
+    if (had.nav) Object.defineProperty(globalThis, 'navigator', had.nav);
+  }
 });

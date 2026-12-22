@@ -81,7 +81,7 @@ function fitTargets(tk) {
           : 'Steps from ' + (RD_SRC[rdSrcOf(hist)] || 'your watch')
         : '';
   const coachSet = hs.some(h => h.src === 'coach') && hasCoach() ? 'Targets from ' + CG.coach.coach_name : '';
-  return `<section class="nv-card ft-tg" id="ftTargets" data-tour="fit.targets"><div class="ft-2">${cell('steps', 'pulse', 'Steps', steps, '')}${cell('move', 'timer', 'Active minutes', mins, 'min')}</div>${from || coachSet ? `<p class="tiny muted ft-from">${esc([from, coachSet].filter(Boolean).join(' · '))}</p>` : ''}</section>`;
+  return `<section class="nv-card ft-tg" id="ftTargets" data-tour="fit.targets"><div class="ft-2">${by('steps') || steps ? cell('steps', 'pulse', 'Steps', steps, '') : ''}${by('move') || mins ? cell('move', 'timer', 'Active minutes', mins, 'min') : ''}</div>${from || coachSet ? `<p class="tiny muted ft-from">${esc([from, coachSet].filter(Boolean).join(' · '))}</p>` : ''}</section>`;
 }
 
 /* ---------- today's workout, on the page ---------- */
@@ -140,10 +140,13 @@ function fitSessionMeta(items) {
       if (j === g.from) {
         x.t.head = 1; // the row that carries the clock
         if (g.rounds) x.t.rounds = g.rounds;
+        if (g.sp) x.t.sp = 1; // a time for each station (07g-race.js)
       }
       x.sets = x.sets.slice(0, 1); // against the clock there is one line to fill in
     }
     if (rir) x.t.rir = rir;
+    if (it.rw) rcWeigh(x); // the weight is their own race weight (07g-race.js)
+    if (it.kg0 > 0) x.sets.forEach(s => (s.w = it.kg0)); // a session done again keeps its weights
     // a coach following their own programme, or training a client in person, has their own videos and cue on it
     const mine = TR.cx[x.ex] || (TR.cov && TR.cov[x.ex]);
     if (mine) {
@@ -156,11 +159,8 @@ function fitSessionMeta(items) {
 const fitRest = s => (s >= 120 && s % 60 === 0 ? s / 60 + ' min' : s + ' s');
 /* what comes after the set just ticked: "set 3, incline press" */
 function fitNext() {
-  for (let i = 0; i < WK.items.length; i++) {
-    const j = WK.items[i].sets.findIndex(s => !s.done);
-    if (j >= 0) return (WK.items[i].t.min ? '' : 'set ' + (j + 1) + ', ') + exn(WK.items[i].ex).toLowerCase();
-  }
-  return '';
+  const it = WK.items[nextAt(WK.items, WK.at)];
+  return it ? (it.t.min ? '' : 'set ' + (it.sets.findIndex(s => !s.done) + 1) + ', ') + exn(it.ex).toLowerCase() : '';
 }
 /* the video of an exercise in the session: the coach's upload, a link that plays in place, or a link to open */
 function fitVid(t) {
@@ -222,6 +222,7 @@ function fitCard(it, i, at) {
     chips = [
       chip(it.sets.length + (it.sets.length === 1 ? ' set' : ' sets')),
       t.reps ? chip(esc(repsWords(t.reps))) : '',
+      t.rw ? rcWeightChip(it) : '',
       t.rest && !t.ss ? chip('Rest ' + fitRest(t.rest)) : '',
       t.tempo && !(WK.show && WK.show.tempo === false) ? chip('Tempo ' + esc(t.tempo)) : '',
       rir && t.rir
@@ -325,6 +326,7 @@ function fitClockSay(i, c) {
     t = head.t,
     rounds = t.rounds || 0;
   if (c.lead > 0) return 'Get ready';
+  if (t.sp) return rcSplitSay(i, c);
   if (c.over) return finisherResult(c.k, head, rounds) || 'Time';
   if (c.k === 'emom')
     return c.on || c.paused
@@ -350,9 +352,10 @@ function fitStation(it, i) {
     // under a clock a station asks only for its reps: a weight only for a lift that carries one (not a burpee)
     showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps' && EXS[it.ex]?.log !== 'br') || s.w !== '',
     cue = [t.cue, t.note].filter(Boolean).join(' ');
-  return `<div class="ft-st ${s.done ? 'on' : ''}" data-ex="${i}">${fitTile(it, i, true)}<div class="ft-sb"><div class="ft-sn">${t.L ? `<span class="pb-l tn">${esc(t.L)}</span>` : ''}<button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(exn(it.ex))}</button><button class="icon-btn ft-sm" data-act="wkMenu" data-i="${i}" aria-label="Options for ${esc(exn(it.ex))}">${ic('more', 'fill')}</button></div>${cue ? `<p class="tiny muted ft-sc">${esc(cue)}</p>` : ''}<div class="ft-si">${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="0" data-f="w" aria-label="Weight for ${esc(exn(it.ex))}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="0" data-f="r" aria-label="${esc(exn(it.ex))}, each round"><span class="tiny muted">each round</span></div></div><span class="ft-sa"><button class="tick" data-act="wkTick" data-i="${i}" data-j="0" aria-label="${esc(exn(it.ex))} done" aria-pressed="${!!s.done}">${ic('check')}</button></span></div>`;
+  return `<div class="ft-st ${s.done ? 'on' : ''}" data-ex="${i}">${fitTile(it, i, true)}<div class="ft-sb"><div class="ft-sn">${t.L ? `<span class="pb-l tn">${esc(t.L)}</span>` : ''}<button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(exn(it.ex))}</button><button class="icon-btn ft-sm" data-act="wkMenu" data-i="${i}" aria-label="Options for ${esc(exn(it.ex))}">${ic('more', 'fill')}</button></div>${cue ? `<p class="tiny muted ft-sc">${esc(cue)}</p>` : ''}${t.rw ? `<p>${rcWeightChip(it)}</p>` : ''}<div class="ft-si">${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="0" data-f="w" aria-label="Weight for ${esc(exn(it.ex))}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="0" data-f="r" aria-label="${esc(exn(it.ex))}, each round"><span class="tiny muted">each round</span></div></div><span class="ft-sa"><button class="tick" data-act="wkTick" data-i="${i}" data-j="0" aria-label="${esc(exn(it.ex))} done" aria-pressed="${!!s.done}">${ic('check')}</button></span></div>`;
 }
 function fitClockCard(i) {
+  if (WK.items[i].t.sp) return rcSplitCard(i); // a time for each run and station (07g-race.js)
   const head = WK.items[i],
     t = head.t,
     c = fitClockAt(i),
@@ -427,7 +430,7 @@ const fitWide = () => matchMedia('(min-width: 1000px)').matches && !!$('#wkJump'
 function fitPlayer(b) {
   if (!$('#wkList'))
     b.innerHTML = `<div id="wkSide"><div id="wkVid" class="ft-vid" hidden></div><nav id="wkJump" class="ft-jump" aria-label="This session"></nav></div><div id="wkList"></div>`;
-  const at = sessionAt(WK.items);
+  const at = { ...sessionAt(WK.items), cur: nextAt(WK.items, WK.at) }; // follows the person, not the list
   let skip = -1,
     out = '';
   for (let i = 0; i < WK.items.length; i++) {
@@ -453,6 +456,7 @@ function fitPlayer(b) {
   fitJump(at);
   const foot = b.closest('.sheet') && b.closest('.sheet').querySelector('.sheet-f');
   if (foot) foot.classList.toggle('wk-none', !WK.items.length);
+  raceFoot();
   // on a computer the steps of the exercise in hand sit beside the cards, until the person shuts them
   if (fitWide() && FV < 0 && !FH.off && at.cur >= 0 && !WK.items[at.cur].t.min && FH.i !== at.cur) fitHow(at.cur);
 }
@@ -472,6 +476,7 @@ function fitClockTick() {
   }
   if (bar) bar.style.width = c.pct + '%';
   if (now) now.textContent = fitClockSay(i, c);
+  if (WK.items[i].t.sp) rcSplitTick(i, c);
 }
 /* the clock stopped: every station not yet ticked is ticked at what was asked, so the work is kept */
 function fitClockEnd(i, cap) {
@@ -483,6 +488,7 @@ function fitClockEnd(i, cap) {
   for (let k = i; k <= fitGroupEnd(i); k++) {
     const s = WK.items[k].sets[0];
     if (!s || s.done) continue;
+    if (head.t.sp && k - i >= (head.lg || []).length) continue; // with splits, only what was reached
     s.done = 1;
     if (s.r === '' || s.r == null) s.r = repsOf(WK.items[k].t.reps).hi || '';
   }
@@ -491,7 +497,7 @@ function fitClockEnd(i, cap) {
    its result are kept even when no station was ticked by hand */
 function fitFinishClocks() {
   WK.items.forEach((it, i) => {
-    if (!it.t.head || !(it.rd > 0 || cleanFt(it.ft))) return;
+    if (!it.t.head || !(it.rd > 0 || cleanFt(it.ft) || (it.lg && it.lg.length))) return;
     const ran = it.ran;
     fitClockEnd(i);
     ran ? 0 : delete it.ran;
@@ -528,7 +534,8 @@ A.wkClockPause = ({ i }) => {
 A.wkClockReset = ({ i }) => {
   const it = WK && WK.items[+i];
   if (!it) return;
-  for (const k of ['left', 'ran', 'ft', 'cap']) delete it[k];
+  if (it.t.sp && it.lg && it.lg.length) rcKeep(it); // splits wiped by mistake can be put back
+  for (const k of ['left', 'ran', 'ft', 'cap', 'lg', 'doneAt', ...(it.t.sp ? ['rd'] : [])]) delete it[k];
   saveDraft();
   renderPlayer();
 };
@@ -545,7 +552,8 @@ A.wkClockGo = ({ i }) => {
     t = it.t,
     total = t.min * 60,
     again = it.left > 0 && it.left < total;
-  if (!again) for (const k of ['ft', 'cap', 'rd']) delete it[k]; // a fresh start counts from nothing
+  if (!again && t.sp && it.lg && it.lg.length) rcKeep(it); // the last set of splits can be put back
+  if (!again) for (const k of ['ft', 'cap', 'rd', 'lg', 'doneAt']) delete it[k]; // a fresh start counts from nothing
   WK.timer = clockTimer(clockKind(t.st) || 'amrap', +i, total, again ? it.left : 0, Date.now(), again ? 0 : 3);
   delete it.left;
   delete it.ran;
@@ -563,9 +571,12 @@ A.wkClockDone = ({ i }) => {
   if (!head || !t || t.clock !== +i) return;
   const n = timerNow(t, Date.now());
   if (n.lead > 0) return;
+  if (head.t.sp && !rcAllLegs(+i)) return; // with splits the last one stops the clock
   WK.timer = null;
   fitClockEnd(+i);
-  head.ft = cleanFt(Math.max(1, n.gone));
+  // with splits the time is the last station's own, so the parts always add up to it
+  if (head.t.sp) head.doneAt = Date.now(); // the last tap can be taken back and the clock run on
+  head.ft = cleanFt(Math.max(1, head.t.sp ? head.lg[head.lg.length - 1] : n.gone));
   delete head.cap;
   if (head.t.rounds) head.rd = head.t.rounds;
   beep(880, 300);
@@ -808,9 +819,9 @@ function fitSwaps(i) {
 function fitSwapInto(i, id) {
   const it = WK.items[i],
     fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest, tempo: it.t.tempo, ss: it.t.ss });
-  for (const k of ['L', 'st', 'min', 'head', 'rir', 'rounds']) if (it.t[k] !== undefined) fresh.t[k] = it.t[k];
+  for (const k of ['L', 'st', 'min', 'head', 'rir', 'rounds', 'sp']) if (it.t[k] !== undefined) fresh.t[k] = it.t[k];
   if (it.t.min) fresh.sets = fresh.sets.slice(0, 1); // against a clock there is one line
-  for (const k of ['rd', 'left', 'ran', 'ft', 'cap']) if (it[k] !== undefined) fresh[k] = it[k];
+  for (const k of ['rd', 'left', 'ran', 'ft', 'cap', 'lg']) if (it[k] !== undefined) fresh[k] = it[k];
   WK.items[i] = fresh;
   saveDraft();
   renderPlayer();

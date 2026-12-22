@@ -229,7 +229,7 @@ function cclPage() {
   if (!/^\d{4}-\d\d$/.test(CCL.mon)) CCL.mon = CCL.sel.slice(0, 7);
   const prep = cclPrep();
   if (!prep.length && !cclSalesAny())
-    return `<div class="pg-ccal stack">${cclHead('Calendar', false, 'cclNav')}<section class="card stack"><p class="empty">Your clients' days show here once you have clients: their training days, check-ins due, calls and what you put on their calendar.</p><button class="btn sm" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section></div>`;
+    return `<div class="pg-ccal stack">${cclHead('Calendar', false, 'cclNav')}<section class="card stack"><p class="empty">Your clients' days show here once you have clients: their training days, check-ins due, calls and what you put on their calendar.</p><button class="btn sm" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button>${smpOffer()}</section></div>`;
   return coDesk() ? cclDesk(prep) : cclPhone(prep);
 }
 /* a computer: a month or a week, with the chosen day beside it */

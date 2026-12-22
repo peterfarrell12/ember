@@ -1,4 +1,5 @@
-// A coach as their own client, on one throwaway account on a LOCAL Supabase only (never the live app): the coach
+// A coach as their own client, on one throwaway account on a LOCAL Supabase only (never the live app): a new coach
+// is shown no sample clients until they ask; the coach
 // adds themselves from Add a client, is marked You in their lists, writes to themselves from each side of the one
 // conversation and reads each message on the right side in both views, reads what the Your coach sheet says, and
 // ends it without being told their coach ended it. The account is deleted.
@@ -65,6 +66,24 @@ try {
   me.id = data.user.id;
   pg = await L.signIn(me, { width: 1280, height: 860 });
 
+  await step(
+    'a new coach is shown no sample clients until they ask, an empty Check-ins page says so plainly, and they go again',
+    async () => {
+      await L.coachView(pg);
+      await act(pg, 'tab', { tab: 'dash' });
+      await pg.waitForSelector('#cmEmpty [data-act="coDemoOn"]', { timeout: 15000 });
+      assert.doesNotMatch(await text(pg, 'main'), /\bSample\b(?! clients)/, 'nothing marked Sample is on Command');
+      await act(pg, 'tab', { tab: 'inbox' });
+      await pg.waitForSelector('#ckqNone');
+      await shot('checkins-none-1280');
+      await pg.click('#ckqNone [data-act="coDemoOn"]');
+      await pg.waitForSelector('.ckq-tabs');
+      await act(pg, 'coDropSamples');
+      await act(pg, 'tab', { tab: 'inbox' });
+      await pg.waitForSelector('#ckqNone');
+      await act(pg, 'tab', { tab: 'dash' });
+    },
+  );
   await step(
     'Add a client offers "Add yourself as a client"; the sheet says what it is; it is made in one step',
     async () => {

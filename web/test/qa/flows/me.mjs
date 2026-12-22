@@ -391,6 +391,8 @@ export const ME_FLOWS = [
       });
       await settle(pg, 400);
       await act(pg, 'wkFinish');
+      await settle(pg, 300);
+      if (await pg.locator('#wkSure').count()) await act(pg, 'wkFinishGo');
       await settle(pg, 700);
       for (let i = 0; i < 6; i++) {
         await pg.evaluate(() => {

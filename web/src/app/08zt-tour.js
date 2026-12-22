@@ -504,7 +504,7 @@ function tuFinish() {
 
 /* ---------- starting ---------- */
 /* a coach's tour needs the Sample clients. A coach who removed them is asked before they are put back. */
-const tuReady = ch => ch.needs !== 'samples' || clientList().some(c => c.kind === 'sample');
+const tuReady = ch => ch.needs !== 'samples' || clientsAll().some(c => c.kind === 'sample');
 A.tuSamples = ({ id }) => {
   seedSamples();
   closeAll();
@@ -521,6 +521,8 @@ A.tuStart = ({ id, from } = {}) => {
   closeAll();
   // someone in a Sales seat takes the tour of their own Ember in their own view, where its screens are
   if (side === 'me' && typeof slSeatMode === 'function' && slSeatMode()) LS.set('ember:slSeatMe', '1');
+  // with an account they are on the screens only while the chapter is open, so there is nothing to ask first
+  if (!tuReady(ch) && coachingOn()) seedSamples();
   if (!tuReady(ch))
     return openSheet(
       `${sh('The tour uses the Sample clients')}<div class="sheet-b stack"><p>You removed the Sample clients. The tour walks round them, so that nothing in it touches a real client.</p><p class="small muted">They are invented, marked Sample, and can be removed again from Clients when you are done.</p></div><div class="sheet-f row" style="gap:10px"><button class="btn ember" data-act="tuSamples" data-id="${ch.id}">Show them and start</button><button class="btn ghost" data-act="close">Not now</button></div>`,

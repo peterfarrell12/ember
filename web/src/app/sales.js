@@ -502,10 +502,15 @@ export function waitingCount(leads, opts = {}) {
   const g = todayGroups(leads, { ...opts, mine: true });
   return g.fresh.length + g.due.length + g.back.length;
 }
-/** The day in one line, counted. */
-export function todayLine(groups) {
+/**
+ * The day in one line, counted. `calls` is how many calls are waiting to hear how they went.
+ * @param {any} groups
+ * @param {number} [calls]
+ */
+export function todayLine(groups, calls = 0) {
   const n = k => groups[k].length,
     parts = [];
+  if (calls) parts.push(calls + (calls === 1 ? ' call to say how it went' : ' calls to say how they went'));
   if (n('fresh')) parts.push(n('fresh') + ' new to answer');
   if (n('due')) parts.push(n('due') + (n('due') === 1 ? ' follow-up due' : ' follow-ups due'));
   if (n('waiting')) parts.push(n('waiting') + ' waiting on you');
