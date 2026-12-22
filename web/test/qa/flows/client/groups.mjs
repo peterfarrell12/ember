@@ -48,7 +48,16 @@ async function cy(ctx) {
   await c.waitForSelector('#cjBody', { timeout: 30000 });
   await c.fill('#cjName', p.name);
   await c.click('#cjGo');
-  await c.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+  // if the sheet stays, say what it says: the join was refused, or never answered
+  await c
+    .waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 })
+    .catch(async e => {
+      const busy = await c.locator('#cjGo').isDisabled();
+      const says = (await c.locator('#cjBody').innerText()).slice(0, 400);
+      throw new Error(`the join sheet is still open (Join is ${busy ? 'still working' : 'ready again'}): ${says}`, {
+        cause: e,
+      });
+    });
   await ctx.settle(c, 800);
   if (await c.locator('#tgBody').count()) await L.targets(c, 'Male');
   await L.saved(c);
