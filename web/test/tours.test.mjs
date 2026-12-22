@@ -155,6 +155,15 @@ test('a page being rebuilt behind a switch has its own words for the same steps'
     .map(n => readFileSync(new URL('../src/app/' + n, import.meta.url), 'utf8'))
     .join('');
   for (const s of then) assert.ok(src.includes(`data-tour="${s.at}"`), s.at);
+  const mkt = tourSteps(
+      TOURS.coach.find(c => c.id === 'co-mkt'),
+      true,
+      true,
+    ),
+    page = ['08vz-mktnew.js', '08vz-mktpage.js']
+      .map(n => readFileSync(new URL('../src/app/' + n, import.meta.url), 'utf8'))
+      .join('');
+  for (const s of mkt) assert.ok(page.includes(`data-tour="${s.at}"`), s.at);
 });
 
 test('the card sits beside what is lit, on the screen, and never under it where there is room', () => {

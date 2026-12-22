@@ -1407,6 +1407,7 @@ A.pgPhotoPick = () => {
       PG_PHOTO = got;
       $('#pgPhAt').innerHTML = pgPhotoHtml(got, '');
       $('#pgPhX').classList.remove('hide');
+      mqPhoto(got);
     } catch (e) {
       toast('That picture could not be read. Try a JPEG or a PNG.');
     }
@@ -1417,6 +1418,7 @@ A.pgPhotoX = () => {
   PG_PHOTO = '';
   $('#pgPhAt').innerHTML = pgPhotoHtml('', $('#pgName').value);
   $('#pgPhX').classList.add('hide');
+  mqPhoto('');
 };
 A.cgPageOpen = (d, el) =>
   el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');

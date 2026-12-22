@@ -23,8 +23,9 @@ const SN_KEY = 'ember:salesNew';
 try {
   const q = new URLSearchParams(location.search),
     t = q.get('try');
-  if (t === 'sales' || t === 'off') {
-    LS.set(SN_KEY, t === 'sales' ? 1 : 0);
+  if (t === 'sales' || t === 'marketing' || t === 'off') {
+    if (t !== 'marketing') LS.set(SN_KEY, t === 'sales' ? 1 : 0);
+    if (t !== 'sales') LS.set('ember:marketingNew', t === 'marketing' ? 1 : 0);
     q.delete('try');
     history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '') + location.hash);
   }
@@ -749,7 +750,12 @@ A.snSet = (d, el) => {
           go('qual', 'Questions and forms', 'copy'),
           go('stages', 'Stages and follow-ups', 'sliders'),
           ...(typeof mkMailOn === 'function' && mkMailOn()
-            ? [{ act: 'mkOpen', data: { sub: 'sets' }, label: 'Emails that follow up for you', icon: 'send' }]
+            ? [
+                { act: 'mkOpen', data: { sub: 'sets' }, label: 'Emails that follow up for you', icon: 'send' },
+                ...(mnOn()
+                  ? [{ act: 'mkOpen', data: { sub: 'people' }, label: 'Who gets your emails', icon: 'users' }]
+                  : []),
+              ]
             : []),
           ...(cnOn() ? [{ act: 'cnOpen', label: 'Connected tools', icon: 'link' }] : []),
           { act: 'slSetup', label: 'All Sales settings', icon: 'menu' },

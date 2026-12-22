@@ -1083,6 +1083,33 @@ test('content_draft: a coach-side draft with a check that drops a promised resul
   assert.equal(contentDraftCheck({ ideas: [] }), null);
 });
 
+test('promo_plan: posts and an email for one promotion, with a promised result taken out', async () => {
+  const { promoPlanCheck } = await import('../functions/_shared/promo-plan.js');
+  const t = TASKS.promo_plan;
+  assert.equal(t.check, promoPlanCheck);
+  assert.equal(scopeOf('promo_plan', t), 'business', "never a seat's");
+  assert.equal(KIND_OF.promo_plan, 'draft');
+  const v = { kind: 'places', about: 'January places', places: '6', leads: 'book a call', email: 'no', page: 'x', avoid: 'journey', tone: '' };
+  assert.match(t.build(v), /"email": null/);
+  assert.match(t.build({ ...v, email: 'yes' }), /"subject"/);
+  const got = promoPlanCheck(
+    JSON.stringify({
+      posts: [
+        { k: 'story', title: 'Six places', words: 'Six places open for January.' },
+        { k: 'post', title: '', words: 'You will lose 10 kg in 4 weeks. Two sessions a week that fit around work.' },
+        { k: 'post', title: 'Nothing', words: '' },
+      ],
+      email: { subject: 'January', preview: '', words: 'Hi {first_name}, I have places.' },
+    }),
+  );
+  assert.equal(got.posts.length, 2);
+  assert.doesNotMatch(got.posts[1].words, /10 kg/);
+  assert.ok(got.posts[1].title);
+  assert.ok(got.dropped.length);
+  assert.equal(got.email.subject, 'January');
+  assert.equal(promoPlanCheck('no'), null);
+});
+
 test('the Ember AI page agents: every number in a read is one Ember counted', async () => {
   const { numbersIn, allowedNumbers, lineCheck, numbersReadCheck, monthReviewCheck, callContentCheck, scrubNames } =
     await import('../functions/_shared/agents.js');

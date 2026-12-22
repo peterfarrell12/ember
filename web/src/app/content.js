@@ -42,13 +42,25 @@ const isDay = (/** @type {unknown} */ d) =>
 /**
  * One piece, cut to what a piece can hold. No reach or likes figure is ever kept.
  * @param {any} p
- * @returns {{ id: string, title: string, pf: string, st: string, d: string, hook: string, cap: string, link: string, at: number } | null}
+ * @returns {{ id: string, title: string, pf: string, st: string, d: string, hook: string, cap: string, link: string, at: number,
+ *   k?: string, tm?: string, to?: string[], pic?: string, pm?: string, mail?: string, sch?: number, done?: number } | null}
  */
 export function contentPiece(p) {
   if (!p || typeof p !== 'object') return null;
   const title = flat(p.title, CONTENT_MAX.title);
   if (!title) return null;
+  // what a planned post carries besides (the simpler Marketing, promos.js); a piece from before has none of it
+  /** @type {any} */
+  const more = {};
+  if (['post', 'story', 'email'].includes(p.k)) more.k = p.k;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.tm || ''))) more.tm = p.tm;
+  if (Array.isArray(p.to)) more.to = ['ig', 'fb'].filter(x => p.to.includes(x));
+  if (/^[0-9a-f-]{36}\/[A-Za-z0-9_.-]{4,60}$/.test(String(p.pic || ''))) more.pic = p.pic;
+  for (const k of ['pm', 'mail']) if (p[k] && flat(p[k], 40)) more[k] = flat(p[k], 40).replace(/[^A-Za-z0-9_-]/g, '');
+  if (p.sch) more.sch = 1;
+  if (Number.isFinite(+p.done) && +p.done > 0) more.done = +p.done;
   return {
+    ...more,
     id: flat(p.id, 24).replace(/[^A-Za-z0-9_-]/g, '') || 'p' + Math.random().toString(36).slice(2, 10),
     title,
     pf: CONTENT_PLATFORMS.some(x => x[0] === p.pf) ? p.pf : 'other',

@@ -392,13 +392,19 @@
 }
 .mk-ask-r {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
   align-items: flex-end;
 }
 .mk-ask-r textarea {
-  flex: 1;
+  flex: 1 1 260px;
+  width: auto;
   min-width: 0;
   resize: vertical;
+}
+.mk-ask-r .btn {
+  flex: 0 0 auto;
+  width: auto;
 }
 .mk-ask p {
   margin: 0;

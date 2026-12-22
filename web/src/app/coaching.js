@@ -1240,6 +1240,7 @@ export function coachingApi(client, userId) {
       if (Array.isArray(page.faqs)) row.faqs = page.faqs;
       if (['clean', 'bold', 'photo'].includes(page.look)) row.look = page.look;
       if (page.peek !== undefined) row.peek = page.peek !== false;
+      if (Array.isArray(page.hid)) row.hid = page.hid;
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });
       if (error)
         throw {

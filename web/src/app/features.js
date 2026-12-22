@@ -27,6 +27,8 @@
    salesNew   off. The simpler Sales (08vz-salesnew.js, approved by the owner 22 December 2026): Leads, Calls and
               Results. Off until the owner has tried it; one device can turn it on for itself with ?try=sales and
               off again with ?try=off, or from its own settings menu.
+   marketingNew  off. The simpler Marketing (08vz-mktnew.js and 08vz-mktpage.js, the same approval): Promote and My
+              page. Off until the owner has tried it; ?try=marketing turns it on for one device, ?try=off turns it off.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -43,6 +45,7 @@ export const FEATURES = {
   cmRevPush: false,
   renewTalk: false,
   salesNew: false,
+  marketingNew: false,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

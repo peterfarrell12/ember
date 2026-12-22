@@ -40,6 +40,10 @@ export default {
     'app/sitepreview',
     'marketing.css',
     'campaigns.css',
+    'app/08vz-mktnew',
+    'app/08vz-mktpage',
+    'app/promos',
+    'marketingnew.css',
   ],
   // one area reading another: a word of the source must be in a file that reads it
   seams: [
@@ -274,5 +278,41 @@ export default {
       ['test:B7: a lead who became a client'],
     ),
     f('B7 Consent', 'Broadcasts and Campaigns each say what the other is for', ['src:castElse', 'src:mkElse']),
+    f(
+      'Simpler Marketing',
+      'Two tabs, Promote and My page, and nothing drawn with nothing behind it',
+      ['src:mqPage', 'src:mqPromote', 'test:two tabs'],
+      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
+    ),
+    f(
+      'Simpler Marketing',
+      'A promotion: a goal, posts, an email and one link, planned by Ember AI from the coach’s words or laid out to write by hand',
+      ['fn:promo_plan', 'src:promoPlanCheck', 'src:planPieces', 'test:a promotion is planned'],
+      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
+    ),
+    f(
+      'Simpler Marketing',
+      'Its leads, calls and places filled are Sales’ own figures by its link, and open Sales on those people',
+      ['src:promoFigs', 'src:mqLeadsOf', 'test:a promotion’s link brings a lead'],
+      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
+    ),
+    f(
+      'Simpler Marketing',
+      'My page: one list of blocks edited where they stand, the page beside them, hidden, moved and added from one button',
+      ['src:mqMine', 'src:mqAddTo', 'test:blocks are added from one button'],
+      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
+    ),
+    f(
+      'Simpler Marketing',
+      'A change to a live page waits for Publish changes',
+      ['src:mqBar', 'test:waits for Publish changes'],
+      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
+    ),
+    f(
+      'Simpler Marketing',
+      'A post goes to Instagram by itself at its time, once, or the phone reminds the coach',
+      ['sql:coach_post_put', 'src:mqClock', 'test:scheduled; it is on the server'],
+      { off: 'Needs the owner’s Meta app and its approval for publishing' },
+    ),
   ],
 };

@@ -3,20 +3,24 @@
 // database's half is supabase/migrations/20270503100000_sales_instagram.sql, and 20270507100000_sales_ig_comments.sql
 // for comments; this file only talks to Instagram.
 //
-// Four ways in:
+// Five ways in:
 //   GET  ?hub.mode=subscribe&hub.verify_token=..&hub.challenge=..   Meta checking the webhook address
 //   POST with X-Hub-Signature-256                                    Meta's notice of a message or a comment (signed with the app secret)
 //   GET  ?code=..&state=..                                           the coach's browser back from Instagram's sign-in
 //   POST { ask } with the coach's sign-in                            ready, start (the sign-in address), send, comment
+//   POST { do: 'posts' } with x-ember-cron                           the database's clock: post what is due (coach_post_tick)
 //
 // The rules: nothing works until the Meta app's id and secret and the verify token are secrets of the project
 // (IG_APP_ID, IG_APP_SECRET, IG_VERIFY_TOKEN); a notice whose signature does not match is dropped; a reply goes only
 // when the coach presses Send, inside Instagram's 24 hours (the database decides, ig_send_claim); a comment is answered
-// the same way, on the post or once as a private message within seven days of it (ig_comment_claim); the token never
+// the same way, on the post or once as a private message within seven days of it (ig_comment_claim); a post goes only at the time its coach
+// chose, claimed by the database first so it is never sent twice (coach_post_claim); the token never
 // leaves the server; Ember AI is never told any of it.
 
 export const IG_VERSION = 'v26.0';
 const COMMENTS_SCOPE = 'instagram_business_manage_comments';
+/** asked for only where posting by itself is offered to this coach (coach_post_offered) */
+export const POST_SCOPE = 'instagram_business_content_publish';
 export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages', COMMENTS_SCOPE];
 const AUTH_URL = 'https://www.instagram.com/oauth/authorize';
 const TOKEN_URL = 'https://api.instagram.com/oauth/access_token';
@@ -126,6 +130,7 @@ export function replyText(t) {
  *   whoIs: (token: string) => Promise<{ id: string } | null>,
  *   rpc: (name: string, args: any) => Promise<any>,
  *   states: { put: (state: string, ws: string, back: string) => Promise<void>, take: (state: string) => Promise<{ ws: string, back: string, at: number } | null> },
+ *   cronOk?: (secret: string) => Promise<boolean>, picUrl?: (path: string) => string, wait?: (ms: number) => Promise<void>,
  *   now?: () => number, random?: () => string,
  * }} deps
  */
@@ -277,6 +282,11 @@ export function createHandler(deps) {
       if (comments) comments = (await subscribe('messages,comments')).ok;
       if (!comments) await subscribe('messages');
       await deps.rpc('ig_comments_allowed', { p_ws: st.ws, p_on: comments });
+      // posting is only ever on where Instagram said so by name
+      await deps.rpc('ig_posts_allowed', {
+        p_ws: st.ws,
+        p_on: !!list && list.map(x => String(x).trim()).includes(POST_SCOPE),
+      });
       return { location: backTo(st.back, 'connected') };
     } catch (e) {
       return { location: backTo(st.back, 'failed') };
@@ -293,7 +303,8 @@ export function createHandler(deps) {
     const state = await deps.rpc('ig_state_for', { p_ws: who.id });
     if (!state || !state.offered) return { status: 403, body: { error: { code: 'not_offered' } } };
     if (ask === 'start') {
-      const s = newState();
+      const s = newState(),
+        posts = await deps.rpc('coach_post_offered', { p_user: who.id });
       await deps.states.put(s, who.id, String((body && body.back) || '').slice(0, 200));
       const url =
         AUTH_URL +
@@ -302,7 +313,7 @@ export function createHandler(deps) {
           client_id: deps.appId,
           redirect_uri: deps.redirectUri,
           response_type: 'code',
-          scope: IG_SCOPES.join(','),
+          scope: [...IG_SCOPES, ...(posts === true ? [POST_SCOPE] : [])].join(','),
           state: s,
         }).toString();
       return { status: 200, body: { url } };
@@ -374,6 +385,52 @@ export function createHandler(deps) {
     return { status: 200, body: { ok: true, text: t } };
   }
 
+  /**
+   * What is due, posted: a container with the picture and the words, then the post itself, as Instagram asks. A post
+   * Instagram may have taken is never tried again: it is said to be unsure and the coach looks.
+   */
+  async function posts(secret) {
+    if (!deps.cronOk || !(await deps.cronOk(secret))) return { status: 401, body: { error: { code: 'not_allowed' } } };
+    if (!ready()) return { status: 200, body: { error: { code: 'ig_off' } } };
+    const due = (await deps.rpc('coach_post_claim', { p_n: 5 })) || [];
+    let sent = 0;
+    for (const p of due) {
+      const why = await postOne(p).catch(() => 'failed');
+      if (!why) sent++;
+      await deps.rpc('coach_post_done', { p_ws: p.ws, p_piece: p.piece, p_ok: !why, p_why: why });
+    }
+    return { status: 200, body: { sent, failed: due.length - sent } };
+  }
+  /** One post; answers why it did not go, or nothing. */
+  async function postOne(p) {
+    if (!(await keepToken(p.ws, p))) return 'reconnect';
+    const ask = (path, body) =>
+        getJson(`${GRAPH}/${IG_VERSION}/${path}`, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + p.token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      whyOf = r => {
+        const code = r.out && r.out.error && Number(r.out.error.code);
+        return code === 190 ? 'reconnect' : code === 10 || code === 200 ? 'not_allowed' : code === 9 ? 'limit' : 'failed';
+      };
+    const box = await ask(`${p.ig_id}/media`, { image_url: deps.picUrl(p.pic), caption: p.words });
+    if (!box.ok || !box.out || !box.out.id) return whyOf(box);
+    let state = '';
+    for (let i = 0; i < 6 && state !== 'FINISHED'; i++) {
+      if (i) await (deps.wait || (ms => new Promise(r => setTimeout(r, ms))))(3000);
+      const s = await getJson(`${GRAPH}/${IG_VERSION}/${box.out.id}?fields=status_code`, {
+        headers: { Authorization: 'Bearer ' + p.token },
+      });
+      state = (s.out && s.out.status_code) || '';
+      if (state === 'ERROR' || state === 'EXPIRED') return 'picture';
+    }
+    if (state !== 'FINISHED') return 'picture';
+    const out = await ask(`${p.ig_id}/media_publish`, { creation_id: box.out.id }).catch(() => null);
+    if (!out) return 'unsure';
+    return out.ok && out.out && out.out.id ? '' : whyOf(out);
+  }
+
   /** The token still good for a send: one with ten or fewer of its 60 days left is refreshed as it is used. */
   async function keepToken(ws, c) {
     if (Date.parse(c.expires_at) < now()) return false;
@@ -400,5 +457,5 @@ export function createHandler(deps) {
     return r.out.access_token;
   }
 
-  return { verify, notice, callback, handle, refresh, ready };
+  return { verify, notice, callback, handle, posts, refresh, ready };
 }

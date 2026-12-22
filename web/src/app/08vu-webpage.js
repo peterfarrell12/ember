@@ -270,6 +270,15 @@ function wpKeep() {
   if ($('#wpList')) WPE.v.listed = $('#wpList').getAttribute('aria-pressed') === 'true';
   Object.assign(WPE.v, wpEdRead());
   if (WEB.cover !== undefined) WPE.v.cover = WEB.cover;
+  // on My page (08vz-mktpage.js) the name, colour and booking link are blocks of the same editor
+  if (WPE.inl)
+    for (const [k, id] of [
+      ['name', '#pgName'],
+      ['brand', '#pgBrand'],
+      ['book', '#mqBook'],
+    ])
+      if ($(id)) WPE.v[k] = /** @type {HTMLInputElement} */ ($(id)).value;
+  if (WPE.inl && $('#mqLook')) WPE.look = /** @type {HTMLDetailsElement} */ ($('#mqLook')).open;
 }
 /* what the editor holds, as it is saved */
 function wpPatch() {
@@ -295,6 +304,14 @@ function wpPatch() {
   out.cover = v.cover || '';
   out.look = WP_LOOKS.some(l => l[0] === v.look) ? v.look : 'clean';
   out.peek = v.peek !== false;
+  if (WPE.inl) {
+    const book = t('book');
+    out.name = t('name') || p.name || '';
+    out.photo = photoOk(v.photo) ? v.photo : '';
+    out.brand = v.brand || p.brand || '';
+    out.book = !book || /^https:\/\/[^\s<>"']{4,290}$/.test(book) ? book : p.book || '';
+    out.hid = v.hid || [];
+  }
   return out;
 }
 /* a draft kept in the coach's account, laid back into the editor */
@@ -308,10 +325,13 @@ function wpTake(d) {
 /* the page's record written as the coach works: no toast, and the page behind the sheet is drawn on closing */
 async function wpWrite(patch) {
   const api = await cgApi(),
-    old = (CG.page || {}).cover || '';
+    was = CG.page || {},
+    old = was.cover || '';
   await api.savePage({ ...CG.page, ...patch });
   CG.page = { ...CG.page, ...patch, cover: patch.cover || null };
   if (old && old !== (patch.cover || '')) api.pageCoverDrop(old);
+  if (patch.name !== undefined && ['name', 'photo', 'brand'].some(k => (was[k] || '') !== (patch[k] || '')))
+    mqTellClients(CG.page);
 }
 /* one line under a card's name: what it holds now */
 function wpCardSum(k) {
@@ -323,6 +343,8 @@ function wpCardSum(k) {
       return x.length > 70 ? x.slice(0, 69).trimEnd() + '…' : x;
     },
     n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
+  const own = WPE.inl ? mqSum(k) : undefined;
+  if (own !== undefined) return cut(own);
   if (k === 'head') return cut(v.headline) || 'No headline yet';
   if (k === 'thanks') return cut(v.thanks) || 'Ember’s own line';
   if (k === 'look')
@@ -416,11 +438,9 @@ function wpEdFoot() {
         : `<button class="btn ghost" data-act="wpEdSave" data-then="preview">Preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Done</button>`
   }`;
 }
-A.webOpen = async (d = {}) => {
+/* the editor opens on the page as it is saved, with any draft of the coach's own, or Ember AI's, laid over it */
+function wpEdStart(draft) {
   const p = CG.page;
-  if (!p) return A.cgPage();
-  const draft = d && d.draft;
-  if (asOn()) await asDraftsLoad();
   WEB.cover = undefined;
   WPE = {
     id: 'page',
@@ -446,6 +466,44 @@ A.webOpen = async (d = {}) => {
     WPE.missed = draft.missed || [];
     WPE.open = { head: 1 };
   }
+}
+/* the editor's own listeners, on its sheet, or once on the document for My page */
+function wpEdHear(at, when = () => true) {
+  // the picture follows every word typed, every move and every offer or question added
+  at.addEventListener('input', () => when() && wpPvSoon());
+  at.addEventListener('click', e => {
+    if (when() && !(/** @type {HTMLElement} */ (e.target).closest('#wpPvBox'))) wpPvSoon();
+  });
+  // on a computer a section is dragged by its heading; on a phone its arrows move it
+  at.addEventListener('dragstart', e => {
+    if (!when()) return;
+    const h = /** @type {HTMLElement} */ (e.target).closest('.wp-card-h'),
+      card = h && h.closest('.wp-card[data-k]');
+    if (!card) return;
+    WPE.drag = /** @type {HTMLElement} */ (card).dataset.k;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', WPE.drag);
+  });
+  at.addEventListener('dragover', e => {
+    if (WPE.drag && /** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')) e.preventDefault();
+  });
+  at.addEventListener('dragend', () => (WPE.drag = ''));
+  at.addEventListener('drop', e => {
+    if (!when() || !WPE.drag) return;
+    const card = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')),
+      k = WPE.drag;
+    WPE.drag = '';
+    if (!card || !k || card.dataset.k === k) return;
+    e.preventDefault();
+    const r = card.getBoundingClientRect();
+    wpSecPlace(k, card.dataset.k, e.clientY > r.top + r.height / 2);
+  });
+}
+A.webOpen = async (d = {}) => {
+  if (!CG.page) return A.cgPage();
+  if (mnOn()) return mqPgEdit(d);
+  if (asOn()) await asDraftsLoad();
+  wpEdStart(d && d.draft);
   const box = openSheet(
     `${sh('Your page on the web')}<div class="sheet-b wp-edb" id="wpEdB">${wpEdCards()}${wpPvPane()}</div><div class="sheet-f row" style="gap:var(--s2)" id="wpEdF">${wpEdFoot()}</div>`,
     true,
@@ -460,33 +518,7 @@ A.webOpen = async (d = {}) => {
       render();
     });
   };
-  // the picture follows every word typed, every move and every offer or question added
-  box.addEventListener('input', wpPvSoon);
-  box.addEventListener('click', e => {
-    if (!(/** @type {HTMLElement} */ (e.target).closest('#wpPvBox'))) wpPvSoon();
-  });
-  // on a computer a section is dragged by its heading; on a phone its arrows move it
-  box.addEventListener('dragstart', e => {
-    const h = /** @type {HTMLElement} */ (e.target).closest('.wp-card-h'),
-      card = h && h.closest('.wp-card[data-k]');
-    if (!card) return;
-    WPE.drag = /** @type {HTMLElement} */ (card).dataset.k;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', WPE.drag);
-  });
-  box.addEventListener('dragover', e => {
-    if (WPE.drag && /** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')) e.preventDefault();
-  });
-  box.addEventListener('dragend', () => (WPE.drag = ''));
-  box.addEventListener('drop', e => {
-    const card = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')),
-      k = WPE.drag;
-    WPE.drag = '';
-    if (!card || !k || card.dataset.k === k) return;
-    e.preventDefault();
-    const r = card.getBoundingClientRect();
-    wpSecPlace(k, card.dataset.k, e.clientY > r.top + r.height / 2);
-  });
+  wpEdHear(box);
   wpPvSoon();
 };
 /* the changes waiting on a published page are put away, and the editor opens on the page as visitors see it */
@@ -494,9 +526,11 @@ A.wpEdDiscard = () => {
   asDraftDrop(asKey('page', 'me'));
   AV.n = '';
   AV.obj = null;
-  WPE.on = false;
-  closeSheet();
+  const inl = WPE.inl;
+  WPE.on = WPE.inl = false;
   toast('Changes put away. Your page is as it was.');
+  if (inl) return render();
+  closeSheet();
   A.webOpen();
 };
 /* ---------- the page beside the editor (review of 15 Dec, P1): drawn here from the Worker's own drawing, so
@@ -526,6 +560,7 @@ function wpPvPage() {
     results: ((typeof WPD !== 'undefined' && WPD.results) || []).filter(r => r.state === 'yes'),
     magnets: (items.magnets || []).filter(m => m.live),
     forms: (items.forms || []).filter(f => f.live && !(f.closes && f.closes < today)),
+    ...(WPE.inl ? pageHidden(WPE.v.hid) : {}),
   };
 }
 function wpPvSoon() {
@@ -568,6 +603,7 @@ A.wpPvFlip = () => {
    for a team's owner only). A list is placed here and filled elsewhere: results from the card, questions below */
 const wpShown = () => WPE.ord.filter(k => k !== 'team' || (typeof tmOwner === 'function' && tmOwner()));
 function wpSecsHtml(p) {
+  if (WPE.inl) return mqSecsHtml(p);
   const shown = wpShown();
   return shown
     .map((k, i) => {
@@ -692,7 +728,8 @@ A.wpEdSave = async d => {
       AV.last = JSON.stringify(patch);
       AV.st = 'saved';
     }
-    closeSheet();
+    if (WPE.inl) render();
+    else closeSheet();
     toast(auto && live ? 'Published. Visitors see the changes.' : 'Saved.', 'good');
     if (d.then === 'preview') A.wpPreview();
   } catch (e) {

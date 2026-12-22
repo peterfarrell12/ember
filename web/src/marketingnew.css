@@ -1,0 +1,413 @@
+/* The simpler Marketing (08vz-mktnew.js, 08vz-mktpage.js): Promote and My page. */
+.mq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+.mq > .card,
+.mq > .banner,
+.mq .mq-rows > .card {
+  margin: 0;
+}
+.mq h2 {
+  margin: 0;
+}
+.mq-hd {
+  gap: var(--s2);
+}
+.mq-sec {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s3);
+  min-width: 0;
+}
+.mq-sec > .link,
+.mq-foot,
+.mq-back {
+  align-self: flex-start;
+}
+.mq-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.mq-crumb {
+  margin-bottom: calc(-1 * var(--s2));
+}
+.mq-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+/* the three figures */
+.mq-fn {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: var(--r);
+  background: #0f3d2e;
+  color: #fff;
+  overflow: hidden;
+}
+.mq-fn > * {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+.mq-fn > * + * {
+  border-left: 1px solid rgb(255 255 255 / 0.18);
+}
+.mq-fn button {
+  cursor: pointer;
+}
+.mq-fn button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.mq-fn b {
+  font-family: 'Bricolage Grotesque', Figtree, system-ui, sans-serif;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.mq-fn span {
+  font-size: 14px;
+  color: #d5e3dc;
+}
+/* one thing that goes out */
+.mq-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+}
+.mq-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mq-what b,
+.mq-what span {
+  overflow-wrap: anywhere;
+}
+/* what is being promoted */
+.mq-pm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mq-pm-n {
+  font-size: 17px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mq-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.mq-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--s2);
+}
+.mq-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mq-kind[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--good-soft);
+}
+.mq-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.mq-top > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mq-figs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.mq-figs .card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.mq-figs b {
+  font-size: 22px;
+}
+.mq-more {
+  align-self: stretch;
+}
+.mq-loose summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.mq-loose[open] > summary svg {
+  transform: rotate(180deg);
+}
+.mq-loose summary {
+  gap: var(--s2);
+  list-style: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+/* the post's sheet */
+.mq-pic {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+}
+.mq-pic-i {
+  flex: 0 0 112px;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.mq-pic-i.story {
+  flex-basis: 90px;
+  aspect-ratio: 9 / 16;
+}
+.mq-pic-i img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mq-pic-b {
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.mq-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+.mq-letter p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mq-lb {
+  align-self: flex-start;
+  pointer-events: none;
+}
+@media (max-width: 560px) {
+  .mq-help {
+    display: none;
+  }
+  .mq-fn > * {
+    padding: var(--s3);
+  }
+  .mq-fn b {
+    font-size: 22px;
+  }
+  .mq-fn span {
+    font-size: 13px;
+  }
+  .mq-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--s3);
+  }
+  .mq-day {
+    grid-column: 1 / -1;
+    font-size: 14px;
+  }
+  .mq-figs .card {
+    padding: var(--s3);
+  }
+}
+
+/* ---------- My page: the blocks, and the page itself beside them ---------- */
+.mq-bar .row {
+  gap: var(--s2) var(--s3);
+}
+.mq-bar p {
+  margin: var(--s2) 0 0;
+}
+.mq-url {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mq-bar-a {
+  margin-left: auto;
+}
+.mq-pg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+#wpEd.wp-edl {
+  min-width: 0;
+}
+.mq-pg #wpSecs {
+  gap: var(--s2);
+}
+.mq-pg .wp-pv {
+  display: none;
+}
+.mq-pg.see .wp-pv {
+  display: flex;
+}
+.mq-pg.see #wpEd {
+  display: none;
+}
+.mq-bf {
+  gap: var(--s2) var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.mq-bf:empty {
+  display: none;
+}
+.mq-ph {
+  gap: 2px;
+}
+.mq-ph .row {
+  gap: var(--s4);
+}
+.mq-col {
+  width: 72px;
+  padding: 4px;
+}
+.mq-add {
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--s2);
+}
+.mq-sl {
+  gap: 2px;
+  min-width: 0;
+}
+/* a card of its own inside a block is only its contents: the block already has the edge and the name */
+.mq-pg .wp-card-b > .card {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+@media (min-width: 1000px) {
+  .mq-pg {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    align-items: start;
+  }
+  .mq-pg .wp-pv,
+  .mq-pg.see .wp-pv {
+    display: flex;
+    position: sticky;
+    top: 76px;
+  }
+  .mq-pg.see #wpEd {
+    display: block;
+  }
+  .mq-see {
+    display: none;
+  }
+}
+.mq-figs .card {
+  margin: 0;
+}
+.mq-two > .f,
+.mq-two .inp {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .mq-two {
+    grid-template-columns: 1fr;
+  }
+}
+#mqEd ~ .sheet-f .icon-btn,
+#mqMail ~ .sheet-f .icon-btn {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.mq-pg .wp-rw .tiny {
+  white-space: nowrap;
+}
+.mq-pg .wp-rw .btn.xs {
+  flex: none;
+  width: auto;
+}
+@media (max-width: 700px) {
+  .mq-bar-a {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  .mq-bar-a .btn {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+.mq-bar [hidden] {
+  display: none;
+}
+.mq-bar .row,
+.mq-pg .row.wrap,
+.mq-start .row {
+  flex-wrap: wrap;
+}
+.mq-start .btn {
+  flex: 0 1 auto;
+  width: auto;
+}
+@media (min-width: 701px) {
+  .mq-bar-a {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .mq-bar-a .btn {
+    width: auto;
+    flex: none;
+  }
+}

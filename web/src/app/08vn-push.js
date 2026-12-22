@@ -399,6 +399,7 @@ function pushGo(url) {
   if (go === 'slc' && A.slOpen) return void A.slOpen({ view: 'calls' });
   if (go === 'pay') return void A.payHome();
   if (go === 'money' && A.mnOpen) return void A.mnOpen();
+  if (go === 'post' && A.mqOpenPiece) return void A.mqOpenPiece({ id });
   if (go === 'plan') return void A.payPlan();
   if (isCoach() && bellOn()) A.bell();
 }

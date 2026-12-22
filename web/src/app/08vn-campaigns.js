@@ -132,6 +132,21 @@ function campStandRpc(st, name, a) {
     for (const p of rows(a.p_aud)) by[p.st] = (by[p.st] || 0) + 1;
     return { n: by.ok || 0, by, left: st.left ?? 200, cap: st.cap ?? 200, ready: st.ready || 'ok' };
   }
+  // posts that go out by themselves (08vz-mktnew.js): the server's row a piece, as coach_post_put answers
+  if (name === 'coach_posts_mine') return st.posts || { offered: false, connected: false, live: [], rows: [] };
+  if (name === 'coach_post_put') {
+    const at = Date.parse(a.p.at || '');
+    if (!st.posts) return { no: 'empty' };
+    if (!(at > Date.now())) return { no: 'past' };
+    st.posts.rows = st.posts.rows.filter(r => r.id !== a.p.id);
+    st.posts.rows.push({ id: a.p.id, state: 'queued', at: a.p.at });
+    st.posted = (st.posted || []).concat([a.p]);
+    return { ok: true, auto: a.p.k === 'post' && (a.p.to || []).includes('ig') && !!a.p.pic };
+  }
+  if (name === 'coach_post_drop') {
+    if (st.posts) st.posts.rows = st.posts.rows.filter(r => r.id !== a.p_piece);
+    return true;
+  }
   // Marketing's home (08vz-mkhome.js): the report, the strip and the admin's list, as the seed gives them
   if (name === 'mkt_sources') {
     const src = st.sources || { rows: [], total: { visits: 0, leads: 0, booked: 0, showed: 0, won: 0 }, role: 'owner' };

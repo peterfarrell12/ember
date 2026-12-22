@@ -44,6 +44,7 @@ const areaHead = (title, sub, right = '') =>
 /* ---------- Marketing: Your page, until the Marketing thread adds its other pages as chips ---------- */
 function mkPage() {
   bzPrep();
+  if (mnOn()) return mqPage();
   /* Email (contacts and campaigns, 08vn-campaigns.js) sits beside Your page behind a row of chips, with an account */
   const mail = typeof mkMailOn === 'function' && mkMailOn(),
     v = mail ? mkView() : 'page',

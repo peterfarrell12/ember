@@ -20,6 +20,7 @@ import { leadFindCheck, leadAskCheck, LEAD_FIELDS, LEAD_ASK } from "./ask.js";
 import { campaignDraftCheck } from "./campaign.js";
 import { contentDraftCheck } from "./content-draft.js";
 import { setDraftCheck } from "./set-draft.js";
+import { promoPlanCheck } from "./promo-plan.js";
 import { pageDraftCheck, pageRewriteCheck } from "./page-draft.js";
 import {
   numbersReadCheck,
@@ -757,6 +758,27 @@ Words the coach never uses, so leave them out: ${v.avoid}
 Each idea is {"title": a few words for the coach's own list, "platform": one of "ig", "tt", "fb", "yt", "li", "email", "hook": the first line someone sees, under 120 characters, "caption": 40 to 120 words, ending with one plain thing to do, with no link typed in}.
 Reply with only JSON: {"ideas": [the ideas]}
 What the coach asks for: ${v.ask}
+The words on the coach's page, for their voice and what they offer: ${v.page}`,
+  },
+  // A promotion planned (the simpler Marketing, 22 December 2026), only on a press: a few posts and, where the
+  // coach's email is on, one email. Sent: what is being promoted in the coach's words, how many places, where the
+  // link leads, the words on their page and the words they never use. Never a lead, a client or a figure from
+  // Sales. Checked by promo-plan.js on the server and again in the app; everything lands as a draft.
+  promo_plan: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    scope: "business",
+    check: promoPlanCheck,
+    vars: ["kind", "about", "places", "leads", "email", "page", "avoid", "tone"],
+    build: (v) =>
+      `You help a fitness and nutrition coach fill one thing they are promoting. Write the posts for about a week.
+What it is: ${v.kind}. In the coach's words: ${v.about}. ${v.places === "none" ? "" : `Places: ${v.places}.`}
+Every post leads to one link: ${v.leads}. The app adds the link, so never type one.
+Write exactly 3 posts in this order: a "story" (under 25 words, it goes on a picture), a "post" (50 to 120 words, starting with a line that makes someone stop, ending with one plain thing to do), and a second "story" that answers a question people ask first. With an email: ${v.email}.${v.email === "yes" ? ` The email is 80 to 150 words to people who asked to hear from the coach: start with "Hi {first_name}," and end by pointing to the button under it, which the app adds.` : ""}
+Rules: the coach's own voice, first person, plain, warm, short sentences. Write only what the coach's words and their page support: never invent a price, a date, a number of places, a result, a client, a testimonial or a qualification. Promise no results (no weight anyone will lose, no "guaranteed", no time by which anything happens) and make no medical or health claims; it is general guidance. No false hurry. Nothing that judges bodies or pushes eating very little. Never name a person. No emoji, no hashtags, no markdown, no capitals for emphasis.${v.tone}
+Words the coach never uses, so leave them out: ${v.avoid}
+Reply with only JSON: {"posts": [{"k": "story" or "post", "title": a few words for the coach's own list, "words": the words}], "email": ${v.email === "yes" ? '{"subject": under 50 characters, "preview": one short line, "words": the email, with a blank line between paragraphs}' : "null"}}
 The words on the coach's page, for their voice and what they offer: ${v.page}`,
   },
   // A follow-up set drafted (Marketing rethink, round 2): up to five emails in the coach's voice, for one of the

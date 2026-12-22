@@ -432,6 +432,9 @@ function asPaint() {
   }
   const up = $('#asUpd');
   if (up) up.hidden = AV.st !== 'draft';
+  // My page has the button that publishes them beside it, there only while something waits
+  const go = $('#wpGo[data-wait]');
+  if (go) go.hidden = AV.st !== 'draft';
 }
 
 /* ---------- Done ---------- */
@@ -465,6 +468,7 @@ A.asUpdate = () => (AV.n === 'menu' ? A.mpSave() : AV.n === 'pkg' ? A.pkgSave() 
   const toTab = A.tab;
   A.tab = (d, el, e) => {
     if (asOn()) asSaveNow();
+    mqLeave();
     return toTab(d, el, e);
   };
 }
