@@ -4,6 +4,22 @@
    (a programme's last week already has its own row, "Plan next"). Read from what the coach's app already holds:
    the client's status (where training is shared), the coach's own Library and what it sent. Nothing is stored,
    sent to the client or asked of Ember AI. A sample client has nothing dated, so is never said to have a gap. */
+/* the programme after this one is already set or sent (progLined in attention.js) */
+function progLinedFor(c) {
+  const r = (c && CO.clients[c.id]) || {},
+    p = S.progs[r.progId] || TEMPLATES.find(t => t.id === r.progId),
+    no = (c.resp || {}).prog;
+  return progLined(
+    {
+      now: (c.st || {}).progN,
+      next: p ? p.n : '',
+      on: r.progOn,
+      sent: r.progGave,
+      no: no && no.yes === false ? no.d : '',
+    },
+    today(),
+  );
+}
 function lineupOf(c) {
   if (!c || c.kind !== 'live' || !c.link || c.paused || c.self || !guided()) return [];
   const st = c.st || {},
@@ -21,7 +37,7 @@ function lineupOf(c) {
         : [];
   return lineupGaps(
     {
-      prog: st.progN ? { n: st.progN, wk: st.progWk, weeks: st.progWeeks } : null,
+      prog: st.progN && !progLinedFor(c) ? { n: st.progN, wk: st.progWk, weeks: st.progWeeks } : null,
       plans: plans.map(m => ({ title: m.title, from: m.from, to: m.to, state: m.state })),
       pkgs,
     },

@@ -1239,10 +1239,10 @@ function cgClientNote(c) {
     .filter(([k]) => k === 'prog' || k === 't' || k === 'rehab')
     .map(
       ([k, r]) =>
-        `${k === 'prog' ? 'The programme you sent' : k === 'rehab' ? 'The rehab plan you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
+        `${k === 'prog' ? 'The programme you sent' : k === 'rehab' ? 'The rehab plan you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${midDate(r.d)}.`,
     )
     .join(' ');
-  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length || !cyOf(c) ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
+  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${midDate(r.d)}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length || !cyOf(c) ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
 }
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */

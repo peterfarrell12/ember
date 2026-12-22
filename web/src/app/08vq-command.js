@@ -382,6 +382,45 @@ function cmNumsPhone(infos, day) {
 }
 
 /* ---------- the phone: Clients, the list ---------- */
+/* the phone's way to one person in a long list: a search over names, tags and programmes, and the ready views
+   the computer's table has (08va-peek.js). Kept for the visit only. */
+const CMF = { q: '', k: '' };
+const CM_FIND_FROM = 8;
+const cmFound = c => {
+  const q = CMF.q.trim().toLowerCase();
+  return (
+    (!CMF.k || readyIn(c, CMF.k)) &&
+    (!q || [c.name, (c.st || {}).progN || '', ...coTagsOf(c)].some(t => t.toLowerCase().includes(q)))
+  );
+};
+function cmFindHtml(cs) {
+  if (!guided() || cs.length < CM_FIND_FROM) {
+    CMF.q = CMF.k = '';
+    return '';
+  }
+  const chips = READY_VIEWS.map(([k, l]) => {
+    const n = cs.filter(c => readyIn(c, k)).length;
+    if (!n && CMF.k !== k) return '';
+    return `<button class="chip-b" data-act="cmReady" data-k="${k}" aria-pressed="${CMF.k === k}">${esc(l)} <span class="tn">${n}</span></button>`;
+  }).join('');
+  return `<div class="cm-find" id="cmFind"><input class="inp" type="search" data-on="cmQ" value="${esc(CMF.q)}" placeholder="Search clients and tags" autocomplete="off" aria-label="Search clients">${chips ? `<div class="cm-fc">${chips}</div>` : ''}</div>`;
+}
+/* only the list is drawn again, so the keyboard stays up while a name is typed */
+function cmListAgain() {
+  const old = $('#cmList');
+  if (!old) return;
+  const t = document.createElement('div');
+  t.innerHTML = cmClientsPhone();
+  old.replaceWith(t.querySelector('#cmList'));
+}
+I.cmQ = el => {
+  CMF.q = el.value;
+  cmListAgain();
+};
+A.cmReady = ({ k }) => {
+  CMF.k = CMF.k === k ? '' : k;
+  render();
+};
 function cmClientsPhone() {
   const shown = dhShown(),
     cs = shown.filter(c => !coArchived(c)),
@@ -392,20 +431,21 @@ function cmClientsPhone() {
       const a = adher(c.st),
         al = coArchived(c) ? [] : alertsFor(c.st, c),
         un = unreadFrom(c);
-      return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${guided() ? `<span class="row" style="gap:6px;flex-wrap:wrap">${lifePill(lifeFor(c))}${lifeQuiet(c) ? '' : lightPill(c)}</span>` : lightPill(c)}</span><span class="cr">${a != null ? (guided() ? `<span class="tiny muted cm-lab"><b class="tn">${a}%</b> of sessions</span>` : `<b class="tn" title="Sessions done, 7 days">${a}%</b>`) : ''}${al.length ? (guided() ? `<span class="pill bad cm-lab">${al.length} to look at</span>` : `<span class="pill bad">${al.length}</span>`) : ''}${un ? `<span class="pill ice">${ic('chat')} ${un}</span>` : ''}</span></button>`;
+      return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${guided() && c.kind === 'live' ? youPill(c) : kindPill(c)}${guided() ? '' : tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${guided() ? `<span class="row" style="gap:6px;flex-wrap:wrap">${lifePill(lifeFor(c))}${lifeQuiet(c) ? '' : lightPill(c)}</span>${cdTagLine(c)}` : lightPill(c)}</span><span class="cr">${a != null ? (guided() ? `<span class="tiny muted cm-lab"><b class="tn">${a}%</b> of sessions</span>` : `<b class="tn" title="Sessions done, 7 days">${a}%</b>`) : ''}${al.length ? (guided() ? `<span class="pill bad cm-lab">${al.length} to look at</span>` : `<span class="pill bad">${al.length}</span>`) : ''}${un ? `<span class="pill ice">${ic('chat')} ${un}</span>` : ''}</span></button>`;
     },
     light = c => (c.kind === 'me' || c.paused ? '' : cmInfo(c).light),
     sorted = cs
       .map(c => ({ c, l: light(c) }))
       .sort((a, b) => order[a.l] - order[b.l] || (a.c.name < b.c.name ? -1 : 1))
-      .map(x => x.c);
+      .map(x => x.c),
+    find = cmFindHtml(mine);
   return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px">${mine.length ? `<span class="muted small">${mine.length}</span>` : ''}${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
-  ${sorted.length ? `<section class="card" style="padding:4px 14px" id="cmList">${sorted.map(crow).join('')}</section>` : `<section class="card"><p class="empty">Nobody yet. Add a client to invite them, or to keep their record by hand.</p>${smpOffer()}</section>`}
+  ${find}${sorted.length ? `<section class="card" style="padding:4px 14px" id="cmList">${sorted.filter(cmFound).map(crow).join('') || '<p class="empty">No client matches that.</p>'}</section>` : `<section class="card"><p class="empty">Nobody yet. Add a client to invite them, or to keep their record by hand.</p>${smpOffer()}</section>`}
   ${cmInvitesPhone()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(crow).join('')}</section>` : ''}
   <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="coHeat">Everyone, day by day</button><button class="link" data-act="cdMany">Add several at once</button><button class="link" data-act="mvOpen">Moving from another app</button>${fmrLink()}</div>
   ${coachingOn() ? '' : shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
-  <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
+  <p class="tiny muted">${coachingOn() ? 'Clients who accepted your invitation chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
 
 /* ---------- the phone: More, every page that is not on the bar ---------- */

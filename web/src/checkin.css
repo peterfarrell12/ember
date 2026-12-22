@@ -1298,3 +1298,62 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/* on a computer what the reply is written from stays in sight while it is written: with three columns the week and
+   what stands out both hold, with two what stands out and the quick changes do */
+@media (min-width: 1380px) {
+  body.cow .cc-row:not(.cp-on) .rvw-mid,
+  body.cow .rvw-side {
+    position: sticky;
+    top: 60px; /* under the page's own tabs, which stay at the top */
+  }
+}
+@media (min-width: 1000px) and (max-width: 1379px) {
+  body.cow .cc-row:not(.cp-on) .rvw:not(.min) .rvw-side {
+    position: sticky;
+    top: 60px; /* under the page's own tabs, which stay at the top */
+  }
+}
+
+/* on a phone the week, what stands out and the quick changes stand between the answers and the reply, as parts of
+   the one card */
+.ckr-mid {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.rvw .ckr-mid .card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.ckr-mid .rvq {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.ckr-mid .rvq-r {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s1);
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.ckr-mid .rvq-f {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.ckr-mid .rvq-f .inp {
+  width: 100%;
+  height: 44px;
+  text-align: left;
+}
+
+.ckr-mid .rvq-s:empty {
+  display: none;
+}

@@ -456,6 +456,7 @@ declare global {
   const attnState: typeof m35.attnState;
   const attnLight: typeof m35.attnLight;
   const LINEUP_DAYS: typeof m35.LINEUP_DAYS;
+  const progLined: typeof m35.progLined;
   const lineupGaps: typeof m35.lineupGaps;
   const FIRST_DAYS: typeof m36.FIRST_DAYS;
   const firstDay: typeof m36.firstDay;

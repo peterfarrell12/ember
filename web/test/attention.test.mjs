@@ -11,6 +11,7 @@ import {
   attnState,
   attnLight,
   lineupGaps,
+  progLined,
   LINEUP_DAYS,
 } from '../src/app/attention.js';
 
@@ -144,6 +145,20 @@ test('nothing lined up: a programme in its last week, a plan or a package ending
   assert.deepEqual(lineupGaps({ pkgs: [pkg, { title: 'Build', start: '2027-01-17', len: 28 }] }, t), []);
   assert.deepEqual(lineupGaps({ pkgs: [{ ...pkg, paused: true }] }, t), [], 'a paused package says nothing');
   assert.equal(LINEUP_DAYS, 7);
+});
+
+test('a programme already on its way: nobody is told to plan the next one', () => {
+  const t = '2027-01-13';
+  assert.equal(progLined({ now: 'Base', next: 'Base' }, t), false, 'only the one they are on');
+  assert.equal(progLined({ now: 'Base', next: 'Base', on: '2027-01-18' }, t), true, 'starts on a later day');
+  assert.equal(progLined({ now: 'Base', next: 'Build', sent: '2027-01-12' }, t), true, 'sent, not yet accepted');
+  assert.equal(progLined({ now: 'Build', next: 'Build', sent: '2027-01-12' }, t), false, 'they are on it now');
+  assert.equal(progLined({ now: 'Base', next: 'Build', sent: '2026-12-01' }, t), false, 'too long ago to count');
+  assert.equal(
+    progLined({ now: 'Base', next: 'Build', sent: '2027-01-11', no: '2027-01-12' }, t),
+    false,
+    'they turned it down',
+  );
 });
 
 test('someone who joined this week is not behind on a week they were not here for', () => {

@@ -1302,8 +1302,14 @@ A.cgCkReply = async () => {
       k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
     );
     await cgCkLoad(c);
-    if (S.tab === 'forms' && !sheets.length) render(); // the Answers on the Forms page show it replied
-    toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
+    if (inPage || (S.tab === 'forms' && !sheets.length)) render(); // the counts, and the Answers on the Forms page
+    const more = rvNext(id, queue),
+      last = !more && queue.some(k => k.id === id);
+    toast(
+      (t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.') +
+        (last ? ' That was the last one waiting.' : ''),
+      'good',
+    );
     rvAfter(id, queue);
   } catch (e) {
     go.disabled = false;

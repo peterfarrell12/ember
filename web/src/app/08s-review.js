@@ -375,12 +375,14 @@ function fbCard(text, answers, id, th, noChg) {
 }
 
 /* ---------- review ---------- */
-const RVW = { q: [], targets: false };
+/* order: the ids as the Check-ins page listed them when the review was opened from there, so "next" is the next row */
+const RVW = { q: [], targets: false, order: [] };
+const rvAt = k => (i => (i < 0 ? 1e6 : i))(RVW.order.indexOf(k.id));
 const rvQueue = () =>
   ckInbox()
     .filter(k => ckWaits(k) && ckClient(k.link_id))
     // oldest first, and a real client's always before a sample's
-    .sort((a, b) => ckSample(a) - ckSample(b) || (a.created_at < b.created_at ? -1 : 1));
+    .sort((a, b) => rvAt(a) - rvAt(b) || ckSample(a) - ckSample(b) || (a.created_at < b.created_at ? -1 : 1));
 const spark = vals => {
   const vs = vals.filter(v => v != null);
   if (vs.length < 2) return '';
@@ -550,7 +552,7 @@ function rvOpen(id) {
         ? `<button class="chk" data-act="rvTargets" aria-pressed="false" id="rvTgOn" data-tour="ck.targets"><span class="tb"></span><span><b>Send new targets with this reply</b><small class="muted" style="display:block;font-weight:400">${esc(first)} is asked before anything changes</small></span></button><div class="grid2" id="rvTg" hidden><label class="f">Calories a day<input class="inp" id="rvK" inputmode="numeric" value="${tg.k || ''}"></label><label class="f">Protein, g<input class="inp" id="rvP" inputmode="numeric" value="${tg.p || ''}"></label></div>`
         : ''
     }
-    <button class="btn ember" data-act="cgCkReply" id="ckSend" data-tour="ck.send">${k.feedback ? 'Send the changed reply' : at >= 0 && at < q.length - 1 ? 'Send, and open the next' : 'Send reply'}</button><p class="tiny muted">Ctrl and Enter sends.</p></div></div>`,
+    <button class="btn ember" data-act="cgCkReply" id="ckSend" data-tour="ck.send">${k.feedback ? 'Send the changed reply' : rvNext(k.id, q) ? 'Send, and open the next' : 'Send reply'}</button><p class="tiny muted">Ctrl and Enter sends.</p></div></div>`,
     true,
   );
   box.parentElement.classList.add('rvw');
@@ -580,10 +582,13 @@ A.rvGo = ({ n }) => {
     k = RVW.q[at + +n];
   if (k) rvTo(k);
 };
-/* after a reply: the next one waiting, if this one was part of the queue */
+/* after a reply: the next one waiting, if this one was part of the queue; from the end, back to any passed over */
+const rvNext = (id, q = RVW.q) => {
+  const at = q.findIndex(x => x.id === id);
+  return at < 0 ? null : q[at + 1] || q.find(x => x.id !== id) || null;
+};
 function rvAfter(id, q = RVW.q) {
-  const at = q.findIndex(x => x.id === id),
-    next = at >= 0 ? q[at + 1] : null;
+  const next = rvNext(id, q);
   if (next) rvTo(next);
 }
 document.addEventListener('keydown', e => {

@@ -48,6 +48,7 @@ jobs:
           npm run test:add
           npm run test:photo
           npm run test:dash
+          npm run test:coachday
           npm run test:nav
           npm run test:kitchen
           npm run test:switch

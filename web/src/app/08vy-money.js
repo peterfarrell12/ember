@@ -514,7 +514,7 @@ function mnQueueRows() {
         tone: a.k === 'missed' || a.k === 'over' ? 'gold' : '',
         what: a.words,
         why: a.k === 'missed' ? 'Due ' + mnFmt(a.day) : 'Term ends ' + mnFmt(a.day),
-        go: a.k === 'missed' ? 'Money' : 'What happened?',
+        go: a.k === 'missed' ? 'Money' : a.k === 'over' ? 'What happened?' : 'Renewal',
         act: a.k === 'missed' ? `data-act="mnOpen"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
       };
     }),
