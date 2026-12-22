@@ -14,7 +14,7 @@ export default {
   sql: ['sales_'],
   tables: ['coach_leads', 'coach_lead_events', 'coach_lead_tasks', 'coach_calls', 'coach_sales', 'coach_sale_payments'],
   // the app's side (file names under web/src, matched from the start)
-  files: ['app/sales', 'app/08vz-sales', 'sales.css', 'lead.css', 'lead-page.js'],
+  files: ['app/sales', 'app/08vz-sales', 'app/connect', 'app/08vz-connect', 'sales.css', 'lead.css', 'lead-page.js'],
   // one area reading another: a word of the source must be in a file that reads it
   seams: [
     {
@@ -323,6 +323,24 @@ export default {
     ]),
     f('Telling', 'The tour shows what follows a yes on a won lead', ['src:sales\\.track', 'test:co-sales']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
+    f(
+      'Connections',
+      'New leads and bookings arrive by themselves from the tools a coach uses, each address shown once',
+      ['src:cnMake', 'sql:function public\\.coach_connect_take', 'test:cnOnce'],
+    ),
+    f('Connections', 'Calendly connected with a token used once, and calls already booked brought in', [
+      'src:cnCal',
+      'sql:connect_booked',
+      'test:cnCal',
+    ]),
+    f('Connections', 'A list read from HubSpot, GoHighLevel or Calendly into the check screen, all of it', [
+      'src:cnPull',
+      'test:importParts',
+    ]),
+    f('Connections', 'A call booked in another tool says it is moved there', [
+      'src:slcAway',
+      'test:Move or call off in',
+    ]),
     f('First week', 'After Showed, Today asks how the call ended and opens it at that question', [
       'src:slnEndCard',
       'test:endAsks',

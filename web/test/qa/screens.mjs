@@ -610,6 +610,14 @@ export const COACH_SCREENS = [
     files: ['08vf-settings.js'],
   })),
   {
+    id: 'settings.conn',
+    area: 'Settings',
+    name: 'Settings: Connections',
+    go: setting('conn'),
+    files: ['08vz-connect.js', 'connect.js', 'connect.css'],
+    acct: true,
+  },
+  {
     id: 'settings.mail',
     area: 'Settings',
     name: 'Settings: Email sender',

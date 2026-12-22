@@ -65,6 +65,7 @@ test('a file with headings: each column by its heading, nothing guessed, and wha
       country: '',
       handle: '',
       tz: '',
+      tags: [],
       row: 2,
       issues: undefined,
       same: '',

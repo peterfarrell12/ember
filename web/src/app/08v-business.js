@@ -663,15 +663,20 @@ async function slotsLoad() {
     return slotsLoad();
   }
   if ($('#slBody')) {
-    // the list arrives after the sheet opens: what the coach has already typed in the form stays
+    // the list arrives after the sheet opens: what the coach has already typed in the form stays, and so does
+    // the box they are typing in, or the rest of the word would go nowhere
     const ids = ['slD', 'slT', 'slM', 'slW', 'slL'],
-      was = ids.map(id => ($('#' + id) ? $('#' + id).value : null)),
-      at = (document.activeElement || {}).id;
+      on = document.activeElement && ids.includes(document.activeElement.id) ? document.activeElement : null,
+      sel = on && on.id === 'slL' ? [on.selectionStart, on.selectionEnd] : null,
+      was = ids.map(id => ($('#' + id) ? $('#' + id).value : null));
     $('#slBody').innerHTML = coSlotsHtml();
     ids.forEach((id, i) => {
       if (was[i] !== null && $('#' + id)) $('#' + id).value = was[i];
     });
-    if (ids.includes(at)) $('#' + at).focus(); // and so does the field they are typing in
+    if (on) {
+      $('#' + on.id).focus({ preventScroll: true });
+      if (sel) $('#slL').setSelectionRange(...sel);
+    }
   }
   if (isCoach() && !sheets.length) drawSoon();
   else if (isCoach() && $('#slBody')) render(); // the fortnight ahead, behind the sheet, shows a booking

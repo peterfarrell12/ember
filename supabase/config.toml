@@ -497,3 +497,8 @@ verify_jwt = false
 # Ember Call: a lead joins a Sales call with no account; the database decides who is in a call
 [functions.call]
 verify_jwt = false
+
+# what a coach's other tools send carries no sign-in: the key in its address lets it in, and a coach's own asks carry
+# their token, which the function checks
+[functions.connect]
+verify_jwt = false
