@@ -575,7 +575,7 @@ function cvTraining(c, D) {
                 .slice(0, 14)
                 .map(
                   (s, k) =>
-                    `<button class="entry" data-act="${D.me ? 'sessView' : D.own ? 'coSess' : 'cvSess'}" data-id="${D.me ? s.id : k}" data-i="${k}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur} min</span><span class="s">${niceDate(s.d)}${s.sets ? ' · ' + s.sets + ' sets' : ''}${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.rpe && s.kind !== 'rehab' ? ' · effort ' + s.rpe + '/10' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`,
+                    `<button class="entry" data-act="${D.me ? 'sessView' : D.own ? 'coSess' : 'cvSess'}" data-id="${D.me ? s.id : k}" data-i="${k}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur ? s.dur + ' min' : ''}</span><span class="s">${niceDate(s.d)}${s.sets ? ' · ' + s.sets + ' sets' : ''}${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.rpe && s.kind !== 'rehab' ? ' · effort ' + s.rpe + '/10' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`,
                 )
                 .join('')
             : `<p class="empty">No sessions logged yet.</p>`
@@ -633,9 +633,8 @@ function cvCalendar(c, D) {
           'check',
           s.kind === 'rehab' ? 'rehab' : 'train',
           esc(s.n),
-          s.dur +
-            ' min' +
-            (s.sets ? ', ' + s.sets + ' sets' : '') +
+          (s.dur ? s.dur + ' min' : '') +
+            (s.sets ? (s.dur ? ', ' : '') + s.sets + ' sets' : '') +
             (s.prs ? ', ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''),
           D.own || D.me ? '' : `data-act="cvSess" data-i="${D.sess.indexOf(s)}"`,
         ),

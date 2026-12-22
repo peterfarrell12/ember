@@ -433,9 +433,9 @@ export const ME_SCREENS = [
   {
     id: 'import',
     area: 'Nutrition',
-    name: 'Bring your diary with you',
+    name: 'Bring your history',
     go: on('nutrition', 'importDiary'),
-    files: ['05f-import.js'],
+    files: ['05f-import.js', '05m-bring.js', 'importer.js', 'mfpreport.js', 'liftimport.js'],
   },
   {
     id: 'sources',

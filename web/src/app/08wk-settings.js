@@ -63,7 +63,11 @@ function meSetSecs() {
         'Nutracheck',
         'Connections',
         'Import a file',
-        'Bring your diary from another app',
+        'Bring your history from another app',
+        'Hevy',
+        'Strong',
+        'Fitbod',
+        'FitNotes',
       ],
       body: meSetConn,
     },
@@ -249,8 +253,8 @@ function meSetConn() {
       stLink('openConnections', 'Import a file', 'Weight or workouts from a CSV, or an Apple Health export'),
       stLink(
         'importDiary',
-        'Bring your diary from another app',
-        'MyFitnessPal, Cronometer, Lose It! and others',
+        'Bring your history from another app',
+        'MyFitnessPal, Cronometer, Hevy, Strong and others',
         P.imp ? fmt(P.imp.days) + ' days' : '',
       ),
     ])

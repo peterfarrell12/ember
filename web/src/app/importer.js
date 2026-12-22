@@ -91,6 +91,9 @@ export function dateReader(samples) {
     if (m && MON.includes(m[2].toLowerCase())) return real(+m[3], MON.indexOf(m[2].toLowerCase()) + 1, +m[1]);
     m = s.match(/^(?:[A-Za-z]+,? )?([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/);
     if (m && MON.includes(m[1].toLowerCase())) return real(+m[3], MON.indexOf(m[1].toLowerCase()) + 1, +m[2]);
+    // a date cell of an Excel workbook is a count of days from the end of 1899
+    if (/^[345]\d{4}(\.\d+)?$/.test(s))
+      return new Date(Math.floor(+s) * 864e5 - 25569 * 864e5).toISOString().slice(0, 10);
     return '';
   };
   return { read, unsure: numeric > 0 && !dayFirst && !monthFirst };
@@ -125,6 +128,7 @@ const APPS = [
   ['Cronometer', hd => hd.includes('energy (kcal)') && (hd.includes('food name') || hd.includes('day'))],
   ['Ember', hd => hd.includes('kcal') && hd.includes('carbohydrate g') && hd.includes('source')],
   ['Lose It!', hd => hd.includes('name') && hd.includes('type') && hd.includes('units') && hd.includes('calories')],
+  ['MacroFactor', hd => hd.includes('food name') && hd.some(h => /^serving (qty|size|weight)/.test(h))],
   ['MyFitnessPal', hd => hd.includes('meal') && hd.includes('calories') && hd.some(h => /^fat \(g\)$/.test(h))],
 ];
 
@@ -254,13 +258,136 @@ export function mergeDiaries(readings, opts) {
   };
 }
 
+/** Sites of the body Ember keeps a line for, by what a heading or a row calls them.
+ * @type {[RegExp, string][]} */
+const SITES = [
+  [/^waist/, 'Waist'],
+  [/^hips?\b/, 'Hips'],
+  [/^chest/, 'Chest'],
+];
+/**
+ * Weigh-ins and measurements from a file with a column for each (MyFitnessPal's Progress file, Hevy's
+ * measurements) or a row for each (Cronometer's biometrics: a metric, a unit and an amount). Only a figure whose
+ * unit the file states is taken: `ask` says there were weights without one.
+ * @param {string[][]} rows
+ * @param {'kg' | 'lb' | ''} [unit] the unit the person chose, where the file states none
+ * @returns {{ wts: { d: string, kg: number }[], meas: { d: string, v: Record<string, number> }[], ask: boolean } | null}
+ */
+export function readBody(rows, unit = '') {
+  if (rows.length < 2) return null;
+  const hd = rows[0].map(h => h.trim().toLowerCase()),
+    iD = hd.findIndex(h => /^(date|day)\b/.test(h)),
+    body = rows.slice(1);
+  if (iD < 0) return null;
+  const dates = dateReader(body.map(r => r[iD])),
+    /** @type {{ d: string, kg: number }[]} */ wts = [],
+    /** @type {Record<string, Record<string, number>>} */ by = {};
+  let ask = false;
+  const put = (d, name, unitText, v) => {
+    if (!d || !(v > 0)) return;
+    const what = name.replace(/_/g, ' ');
+    if (/^(body ?)?weight/.test(what)) {
+      const u = /\blbs?\b|pound/.test(unitText)
+        ? 'lb'
+        : /\bkgs?\b|kilo/.test(unitText)
+          ? 'kg'
+          : /\bst\b|stone/.test(unitText)
+            ? 'st'
+            : unit;
+      if (!u) ask = true;
+      else wts.push({ d, kg: v * (u === 'lb' ? 0.45359237 : u === 'st' ? 6.35029 : 1) });
+      return;
+    }
+    if (/^(body ?)?fat\b/.test(what)) {
+      if (/%|percent/.test(unitText) && v >= 2 && v <= 70) (by[d] = by[d] || {})['Body fat'] = Math.round(v * 10) / 10;
+      return;
+    }
+    const site = SITES.find(([re]) => re.test(what)),
+      f = /\bcm\b|centim/.test(unitText) ? 1 : /\bin\b|inch/.test(unitText) ? 2.54 : 0;
+    if (site && f) (by[d] = by[d] || {})[site[1]] = Math.round(v * f * 10) / 10;
+  };
+  const iMetric = hd.indexOf('metric'),
+    iUnit = hd.indexOf('unit'),
+    iAmount = hd.indexOf('amount');
+  if (iMetric >= 0 && iAmount >= 0)
+    for (const r of body)
+      put(
+        dates.read(r[iD]),
+        String(r[iMetric] || '')
+          .trim()
+          .toLowerCase(),
+        String(r[iUnit] || '').toLowerCase(),
+        cellNum(r[iAmount]),
+      );
+  else
+    hd.forEach((h, i) => {
+      if (i === iD) return;
+      for (const r of body)
+        if (String(r[i] || '').trim()) put(dates.read(r[iD]), h, h.replace(/_/g, ' '), cellNum(r[i]));
+    });
+  const meas = Object.keys(by)
+    .sort()
+    .map(d => ({ d, v: by[d] }));
+  return wts.length || meas.length || ask ? { wts, meas, ask } : null;
+}
+
+/**
+ * The sheets of an Excel workbook, each as rows of cells. An empty cell is left out of the file altogether, so
+ * each cell goes by the column its own address names.
+ * @param {ArrayBuffer} buffer
+ * @returns {Promise<string[][][]>}
+ */
+export async function xlsxSheets(buffer) {
+  const files = await filesInZip(buffer, n => /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(n)),
+    text = (/** @type {string} */ s) =>
+      [...s.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*>([^<]*)<\/t>/g)]
+        .map(m => m[1])
+        .join('')
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&amp;/g, '&'),
+    shared = (
+      (files.find(f => /sharedStrings/.test(f.path)) || { text: '' }).text.match(/<si\b[\s\S]*?<\/si>/g) || []
+    ).map(text),
+    col = (/** @type {string} */ a) => [...a].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  return files
+    .filter(f => /worksheets/.test(f.path))
+    .sort((a, b) => +a.path.replace(/\D/g, '') - +b.path.replace(/\D/g, ''))
+    .map(f =>
+      (f.text.match(/<row\b[\s\S]*?<\/row>/g) || []).map(row => {
+        /** @type {string[]} */
+        const out = [];
+        for (const m of row.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+          const at = /\br="([A-Z]{1,3})\d+"/.exec(m[1]),
+            type = (/\bt="(\w+)"/.exec(m[1]) || [])[1],
+            v = (/<v>([^<]*)<\/v>/.exec(m[2] || '') || [])[1] || '',
+            i = at ? col(at[1]) : out.length;
+          while (out.length < i) out.push('');
+          out[i] = type === 's' ? shared[+v] || '' : type === 'inlineStr' ? text(m[2] || '') : text(`<t>${v}</t>`);
+        }
+        return out;
+      }),
+    )
+    .map(rows => rows.filter(r => r.some(c => c.trim())));
+}
+
 /**
  * The spreadsheets inside a zip file, as text. Most apps email an export as a zip of several CSV files.
- * Reads stored and deflated entries; anything else in the zip is passed over.
  * @param {ArrayBuffer} buffer
- * @returns {Promise<{ name: string, text: string }[]>}
+ * @returns {Promise<{ name: string, path: string, text: string }[]>}
  */
-export async function csvFilesInZip(buffer) {
+export const csvFilesInZip = buffer => filesInZip(buffer, n => /\.csv$/i.test(n));
+/**
+ * The files of a zip whose path `want` accepts, as text. Reads stored and deflated entries; anything else in the
+ * zip is passed over.
+ * @param {ArrayBuffer} buffer
+ * @param {(path: string) => boolean} want
+ * @returns {Promise<{ name: string, path: string, text: string }[]>}
+ */
+export async function filesInZip(buffer, want) {
   const v = new DataView(buffer),
     bytes = new Uint8Array(buffer);
   let end = -1;
@@ -284,8 +411,7 @@ export async function csvFilesInZip(buffer) {
       local = v.getUint32(at + 42, true);
     const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
     at += 46 + nameLen + extraLen + commentLen;
-    if (!/\.csv$/i.test(name) || /(^|\/)(\.|__MACOSX)/.test(name) || size > 30e6 || (method !== 0 && method !== 8))
-      continue;
+    if (!want(name) || /(^|\/)(\.|__MACOSX)/.test(name) || size > 30e6 || (method !== 0 && method !== 8)) continue;
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     const data = bytes.subarray(start, start + packed);
     let raw = data;
@@ -293,7 +419,7 @@ export async function csvFilesInZip(buffer) {
       const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
       raw = new Uint8Array(await new Response(stream).arrayBuffer());
     }
-    out.push({ name: name.replace(/^.*\//, ''), text: new TextDecoder().decode(raw) });
+    out.push({ name: name.replace(/^.*\//, ''), path: name, text: new TextDecoder().decode(raw) });
   }
   return out;
 }

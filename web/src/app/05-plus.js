@@ -845,8 +845,8 @@ function readCsv(text) {
     return { err: 'No date column found. Send the file to Ember AI in the assistant and it can be mapped by hand.' };
   const iW = find(/^weight/, /body ?mass/, /weight/),
     iK = find(/^calories/, /energy burned/, /kcal/, /calor/),
-    iDur = find(/^duration/, /elapsed time/, /moving time/, /^time$/, /duration/);
-  const iN = find(/activity type/, /^sport/, /activity name/, /^title$/, /^type$/, /name/),
+    iDur = find(/^duration/, /elapsed time/, /moving time/, /^time$/, /duration/, /^exercise minutes$/);
+  const iN = find(/activity type/, /^sport/, /activity name/, /^exercise$/, /^title$/, /^type$/, /name/),
     iKm = find(/^distance/);
   const body = rows.slice(1);
   if (iW >= 0 && iK < 0 && iDur < 0) {

@@ -71,9 +71,7 @@ function myEvents() {
       s:
         (s.kind === 'rehab' ? 'Rehab: ' : 'Finished ') +
         s.n +
-        ', ' +
-        s.dur +
-        ' min' +
+        (s.dur ? ', ' + s.dur + ' min' : '') +
         (s.prs ? ', ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : '') +
         (s.kind === 'rehab' && TR.rlog[s.d] ? ', pain ' + TR.rlog[s.d].pain + '/10' : ''),
     }));

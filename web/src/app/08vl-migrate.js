@@ -794,11 +794,11 @@ A.histOpen = () => {
     `${sh('Bring your history')}<div class="sheet-b">
     <p class="small">If you tracked your food, weight or training in another app, you can bring it into your Ember diary. It stays yours: ${who} sees it only through what you already share.</p>
     <div class="card stack"><h2>Get a copy from the other app</h2>
-      ${row('MyFitnessPal, Cronometer, Lose It!', 'Export your diary as a spreadsheet from the app’s settings.')}
+      ${row('MyFitnessPal, Cronometer, Hevy, Strong and more', 'The next page says how for each app.')}
       ${row('Kahunas', 'Ask your old coach or Kahunas for a copy of your data. It comes as a zip file by email.')}
       ${row('Trainerize, 1Fit and others', 'Ask the app’s support for a copy of your personal data. Under data protection law (GDPR) they have to give it to you, usually within a month.')}
     </div>
-    <div class="card stack"><h2>Bring it in</h2><p class="small muted">Ember reads the spreadsheets (CSV) in what you get: food diaries, weigh-ins and workouts. You see what it found before anything is added. Other files in the copy, such as PDFs or photos, are left out.</p><button class="btn" data-act="importDiary">${ic('upload')} Choose the file</button></div>
+    <div class="card stack"><h2>Bring it in</h2><p class="small muted">Ember reads the spreadsheets in what you get, and MyFitnessPal’s diary report as a PDF: food, weigh-ins and workouts, set by set. You see what it found before anything is added. Photos and other documents are left out.</p><button class="btn" data-act="importDiary">Next</button></div>
     <p class="tiny muted">The file is read on this device. Imported days are marked Imported and do not count towards your streak or XP.</p></div>`,
     true,
   );

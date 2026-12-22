@@ -63,7 +63,7 @@ function recentTraining() {
       .map(s =>
         s.act
           ? `<button class="entry" data-act="goDate" data-date="${s.d}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.min ? s.min + ' min' : ''}</span><span class="s">${niceDate(s.d)}${s.k ? ' · about ' + fmt(s.k) + ' kcal' : ''}</span></button>`
-          : `<button class="entry" data-act="sessView" data-id="${s.id}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur} min</span><span class="s">${niceDate(s.d)} · ${s.sets} sets${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`,
+          : `<button class="entry" data-act="sessView" data-id="${s.id}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur ? s.dur + ' min' : ''}</span><span class="s">${niceDate(s.d)} · ${s.sets} sets${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`,
       )
       .join('') +
     (all.length > 6 && !sessAll
@@ -93,7 +93,7 @@ function trainHero(tk, p) {
       nsets = day.items.reduce((s, it) => s + (it.sets || 0), 0),
       show = day.items.slice(0, 4),
       fit = navNew(); // with the new sections: letters, the block, and what follows (07f-fitness.js)
-    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}, ${did.dur} min</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${fit ? esc(progNow(p).words.replace(/^[A-Z]/, m => (hasBlocks(p) ? m : m.toLowerCase()))) : p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
+    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}${did.dur ? ', ' + did.dur + ' min' : ''}</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${fit ? esc(progNow(p).words.replace(/^[A-Z]/, m => (hasBlocks(p) ? m : m.toLowerCase()))) : p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
       <div class="th-meta"><span>${day.items.length} exercises</span><span>${nsets} sets</span><span>about ${estMin(day.items)} min</span></div>
       ${
         fit

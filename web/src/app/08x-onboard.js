@@ -177,7 +177,7 @@ function obAfterTargets() {
 }
 const obAddIntro = () => `<p class="small muted" id="obIntro">One thing is enough to start your streak.</p>`;
 const obAddLinks = () =>
-  `<div class="ob-links" id="obLinks"><button class="link" data-act="obImport">Switching from another app? Bring your diary</button>${
+  `<div class="ob-links" id="obLinks"><button class="link" data-act="obImport">Switching from another app? Bring your history</button>${
     // someone whose coach is setting them up is shown that, not asked to pick a programme of their own
     hasCoach()
       ? coBox()

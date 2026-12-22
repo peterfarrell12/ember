@@ -21,6 +21,7 @@ const ownFood = date => {
 const importedDays = () => Object.keys(P.hist).filter(k => P.hist[k].im);
 
 A.importDiary = () => {
+  if (guided()) return bhOpen(); // with an account: one page for every kind of file (05m-bring.js)
   DY = null;
   const had = importedDays().length;
   openSheet(
@@ -38,7 +39,7 @@ A.pickDiary = () => $('#fileDiary').click();
 $('#fileDiary').addEventListener('change', e => {
   const fs = [...e.target.files];
   e.target.value = '';
-  if (fs.length) onDiary(fs);
+  if (fs.length) BH && bhEl() ? bhRead(null, fs) : onDiary(fs);
 });
 
 async function onDiary(files) {
@@ -144,6 +145,24 @@ async function dyStored(dates) {
   for (const date of dates) if (!by[date] && P.hist[date]) by[date] = await Store.get('days', date);
   return by;
 }
+/* Put a food diary's days in, leaving alone any day with food logged in Ember. `on(days, of, entries)` hears how far
+   it has got, so that what went in is known even when the connection drops part way. */
+async function dyPut(m, on) {
+  const todo = m.days.filter(d => !ownFood(d.date)),
+    stored = await dyStored(todo.map(d => d.date));
+  let entries = 0;
+  for (const [i, day] of todo.entries()) {
+    const d = { ...newDay(day.date), ...(stored[day.date] || {}) };
+    d.e = d.e.filter(e => e.src !== 'IM').concat(day.entries.map(dyEntry)); // the same file again replaces what it brought
+    S.days[d.date] = d;
+    setHist(d);
+    Store.put('days', d.date, d);
+    entries += day.entries.length;
+    on(i + 1, todo.length, entries);
+    if (i % 6 === 5) await dyBreathe();
+  }
+  P.imp = { at: today(), app: m.app, days: todo.length };
+}
 A.diaryImport = async () => {
   if (!DY) return;
   if (DEMO) return toast('Leave the preview first: this would change your own diary.');
@@ -155,25 +174,13 @@ A.diaryImport = async () => {
   let days = 0,
     entries = 0;
   try {
-    if (m) {
-      const todo = m.days.filter(d => !ownFood(d.date));
-      const stored = await dyStored(todo.map(d => d.date));
-      for (const [i, day] of todo.entries()) {
-        const d = { ...newDay(day.date), ...(stored[day.date] || {}) };
-        d.e = d.e.filter(e => e.src !== 'IM').concat(day.entries.map(dyEntry)); // the same file again replaces what it brought
-        S.days[d.date] = d;
-        setHist(d);
-        Store.put('days', d.date, d);
-        days++;
-        entries += day.entries.length;
-        if (i % 6 === 5) {
-          await dyBreathe();
-          const b = $('#dyBar');
-          if (b) b.style.width = Math.round(((i + 1) / todo.length) * 100) + '%';
-        }
-      }
-      P.imp = { at: today(), app: m.app, days };
-    }
+    if (m)
+      await dyPut(m, (done, all, n) => {
+        days = done;
+        entries = n;
+        const b = $('#dyBar');
+        if (b) b.style.width = Math.round((done / all) * 100) + '%';
+      });
     const { nw, nx } = await applyImport(extra, 'csv'); // saves the profile and redraws
     dyOut(
       `<div class="banner">${ic('check')}<span>${[days ? `${fmt(days)} day${days === 1 ? '' : 's'} and ${fmt(entries)} entr${entries === 1 ? 'y' : 'ies'} brought in` : '', nw ? `${nw} weigh-in${nw === 1 ? '' : 's'} added` : '', nx ? `${nx} workout${nx === 1 ? '' : 's'} added` : ''].filter(Boolean).join(', ') || 'Nothing new was found'}. ${days ? 'Find them on the calendar and in your charts.' : ''}</span></div>`,
