@@ -57,6 +57,7 @@ const world = {
       lastAt: ago(2),
       lastDir: 'us',
       lastLine: 'Have a think and let me know',
+      _calls: [{ id: 'k2', at: ago(-1), n: 'Intro call' }],
       next: { id: 't1', what: 'Ask about the call', due: day(2), who: 'me' },
     },
     {
@@ -70,6 +71,8 @@ const world = {
       at: ago(200),
       lastAt: ago(20),
       value: 540,
+      // the call went well and nobody has said how it ended
+      _calls: [{ id: 'k1', at: ago(20), n: 'Intro call', outcome: 'showed' }],
     },
     { id: 'e', first: 'Eve', last: 'Moran', kind: 'won', stage: 'won', stageAt: ago(30), at: ago(400), value: 540 },
     {
@@ -128,9 +131,9 @@ await open(desk);
 await step('Leads opens as a table, whoever needs the coach first, and the lost left out', async () => {
   await desk.waitForSelector('#snTable');
   const n = await names(desk);
-  assert.deepEqual(n.slice(0, 3).sort(), ['Aoife Byrne', 'Brian Walsh', 'Dara Flynn']);
+  assert.deepEqual(n.slice(0, 4).sort(), ['Aoife Byrne', 'Brian Walsh', 'Ciara Daly', 'Dara Flynn']);
   assert.ok(!n.includes('Finn Shea'));
-  assert.match(await desk.innerText('#snBar'), /Needs you\s*3/);
+  assert.match(await desk.innerText('#snBar'), /Needs you\s*4/);
   assert.deepEqual(await wide(desk), []);
   await shot(desk, 'salesnew-table-1440');
 });
@@ -272,6 +275,87 @@ await step('a joined person shows what follows and their sale', async () => {
   await desk.waitForSelector('#snTable');
 });
 
+await step('someone opened from Calls opens there, and going back is to Calls', async () => {
+  await desk.click('#snTabs [data-v="calls"]');
+  await desk.waitForSelector('.sn-calls');
+  await act(desk, 'slLeadOpen', { id: 'c' });
+  await desk.waitForSelector('#slOne[data-id="c"]');
+  assert.match(await desk.innerText('.sn-back'), /Back to Calls/);
+  await desk.click('.sn-back');
+  await desk.waitForSelector('.sn-calls');
+  await desk.click('#snTabs [data-v="leads"]');
+});
+
+await step('a call that went well is ended from the list, and its yes is the same Said yes', async () => {
+  await desk.click('#snBar .sn-as [data-v="board"]');
+  await desk.click('.sn-c[data-id="d"] [data-act="slCallOpen"]');
+  await desk.waitForSelector('#slxNotes');
+  await desk.fill('#slxNotes', 'Wants to start in January');
+  await desk.click('#slxRes [data-r="won"]');
+  await desk.waitForSelector('#syB');
+  // the package that comes to what they were expected to be worth is the one picked
+  assert.equal(await desk.getAttribute('.sy-o[data-id="twelve"]', 'aria-pressed'), 'true');
+  await desk.click('#syB [data-act="syHow"][data-k="link"], #syB [data-v="link"]');
+  assert.match(await desk.innerText('#syLink'), /no payment link yet/);
+  await desk.click('#syGo');
+  await desk.waitForFunction(() => window.__salesStand._db.leads.find(l => l.id === 'd').stage === 'won');
+  await settle(desk, 1200);
+  const at = await db(desk),
+    call = at.calls.find(c => c.id === 'k1');
+  assert.equal(call.result, 'won');
+  assert.match(call.notes || (call.body && call.body.notes) || '', /January/);
+  await act(desk, 'close');
+  await settle(desk, 400);
+  await desk.click('#snBar .sn-as [data-v="today"]');
+});
+
+await step('nobody out of sight stays chosen, and the lost can be shown', async () => {
+  await act(desk, 'snChip', { k: 'all' });
+  await desk.check('#snTable input[data-id="a"]');
+  await desk.fill('#slQ', 'ciar');
+  await desk.waitForFunction(() => document.querySelectorAll('#snTable tbody tr').length === 1);
+  assert.equal(await desk.locator('#snMany').count(), 0);
+  await act(desk, 'snChip', { k: 'all' });
+  assert.equal(await desk.locator('#snMany').count(), 0);
+  assert.match(await desk.innerText('#snRestN'), /1 more is/);
+  await desk.click('#snRestN .link');
+  assert.ok((await names(desk)).includes('Finn Shea'));
+  await act(desk, 'snChip', { k: 'all' });
+});
+
+await step('bring in a list sits beside Add a lead, and the menu sorts, filters and exports', async () => {
+  assert.ok(await desk.isVisible('#slImportBtn'));
+  await desk.click('#snFilters');
+  assert.match(await desk.innerText('.menu'), /Newest first[\s\S]*Going quiet[\s\S]*Export this list/);
+  await shot(desk, 'salesnew-menu-1440');
+  await desk.click('.menu [data-act="snSort"][data-k="at"]');
+  assert.ok(/Finn|Aoife/.test((await names(desk))[0]));
+  await act(desk, 'snSort', { k: 'need', top: 1 });
+});
+
+await step('where it was said is chosen, and kept with the words', async () => {
+  await act(desk, 'slLeadOpen', { id: 'a' });
+  await desk.waitForSelector('#slOne[data-id="a"] #snCh');
+  assert.equal(await desk.inputValue('#snCh'), 'ig');
+  await desk.selectOption('#snCh', 'phone');
+  await desk.fill('#slText', 'Talked for ten minutes');
+  await desk.click('#snGo');
+  await desk.waitForFunction(() => /ten minutes/.test(document.querySelector('#slTl').innerText));
+  assert.match(await desk.innerText('#slTl'), /phone/i);
+  await desk.click('.sn-back');
+});
+
+await step('the list gone through one by one', async () => {
+  await act(desk, 'snChip', { k: 'need' });
+  const n = await desk.locator('#snTable tbody tr').count();
+  if (n > 1) {
+    await desk.click('#snWork');
+    await desk.waitForSelector('#slWorkBar');
+    await act(desk, 'slHome');
+  }
+  await act(desk, 'snChip', { k: 'all' });
+});
+
 await step('Calls has the booking link at the top', async () => {
   await desk.click('#snTabs [data-v="calls"]');
   await desk.waitForSelector('.sn-calls');
@@ -310,6 +394,30 @@ await step('another page still opens the list it asks for', async () => {
   assert.deepEqual(await names(desk), ['Finn Shea']);
 });
 
+await step('people ticked are emailed as exactly those people', async () => {
+  const pg = await coachPage(br, s.url, {
+    width: 1440,
+    init: {
+      content:
+        seed(world).content +
+        `window.__campStand = { people: [{ k: 'e:dara@example.com', n: 'Dara', who: 'lead', st: 'ok' }, { k: 'e:x@example.com', n: 'Xena', who: 'lead', st: 'ok' }], camps: [], ready: 'ok', fields: { coach: 'Dara Coach', slug: 'dara', book: '' } };`,
+    },
+  });
+  await open(pg);
+  await pg.check('#snTable input[data-id="a"]');
+  await pg.check('#snTable input[data-id="d"]');
+  await pg.click('#snMany [data-k="mail"]');
+  await pg.waitForSelector('#mkOnly');
+  assert.match(await pg.innerText('#mkOnly'), /The one person you chose in Sales/);
+  await pg.waitForFunction(() => /\b1\b/.test((document.querySelector('#mkCount') || {}).innerText || ''));
+  assert.match(await pg.innerText('body'), /1 has no email address, so is left out/);
+  await shot(pg, 'salesnew-email-1440');
+  await pg.click('#mkOnly .link');
+  await pg.waitForSelector('.mk-who');
+  assert.deepEqual(pg.qaErrors, []);
+  await pg.context().close();
+});
+
 const small = async ([w, theme]) => {
   const pg = await coachPage(br, s.url, { width: w, height: w > 800 ? 900 : 800, theme, init: seed(world) });
   const tag = `${w}-${theme}`;
@@ -318,6 +426,14 @@ const small = async ([w, theme]) => {
     await pg.waitForSelector(w > 800 ? '#snTable' : '#snList');
     assert.deepEqual(await wide(pg), []);
     await shot(pg, `salesnew-list-${tag}`);
+    if (w < 800) {
+      await act(pg, 'snPickOn');
+      await pg.check('#snList input[data-id="a"]');
+      assert.match(await pg.innerText('#snMany'), /1 chosen/);
+      assert.deepEqual(await wide(pg), []);
+      await shot(pg, `salesnew-choose-${tag}`);
+      await act(pg, 'snPickOn');
+    }
     await pg.click('#snBar [data-v="board"]');
     await pg.waitForSelector('#snBoard');
     assert.deepEqual(await wide(pg), []);
@@ -327,12 +443,14 @@ const small = async ([w, theme]) => {
     await settle(pg, 300);
     assert.deepEqual(await wide(pg), []);
     await shot(pg, `salesnew-person-${tag}`);
+    if (w < 800) assert.ok(await pg.isVisible('#slActBar'));
     await pg.click('#snYes');
     await pg.waitForSelector('#syB');
     await settle(pg, 300);
     assert.deepEqual(await wide(pg), []);
     await shot(pg, `salesnew-yes-${tag}`);
     await act(pg, 'close');
+    await act(pg, 'slHome');
     for (const v of ['calls', 'report']) {
       await act(pg, 'snTab', { v });
       await settle(pg, 500);

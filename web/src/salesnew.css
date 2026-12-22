@@ -476,6 +476,64 @@
   text-align: left;
 }
 
+/* sitting on its own line under the list, or a choice in it */
+.sn-only {
+  margin: 0;
+  color: var(--muted);
+}
+.sn-work {
+  align-self: flex-start;
+  width: auto;
+}
+.sn-r input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--s3);
+  align-self: center;
+  accent-color: var(--primary);
+}
+.sn-allp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+}
+.sn-allp input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--primary);
+}
+.sn-many .link {
+  margin-left: auto;
+}
+.sn-r-b .between {
+  gap: var(--s2);
+}
+.sn-r-b .ell {
+  min-width: 0;
+}
+.sn-r-b .small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sn-c-t b,
+.sn-nm {
+  overflow-wrap: anywhere;
+}
+.sn-ch {
+  max-width: 150px;
+}
+.sn-t .c-at {
+  white-space: nowrap;
+}
+.sn-t .sl-pin {
+  display: block;
+}
+.sy-link {
+  width: auto;
+}
+
 /* Said yes */
 .sy-os {
   display: flex;

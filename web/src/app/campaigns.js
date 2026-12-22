@@ -335,7 +335,7 @@ export const AUD_READY = [
   ['past', 'Past clients', 'People whose coaching with you ended'],
 ];
 export const audReadyName = k => (AUD_READY.find(r => r[0] === k) || ['', ''])[1];
-/** @param {any} a @returns {{ who: string, stages: string[], src: string[], tags: string[], days: number, ready?: string }} */
+/** @param {any} a @returns {{ who: string, stages: string[], src: string[], tags: string[], days: number, ready?: string, only?: string[] }} */
 export function audClean(a) {
   const arr = (v, n) => (Array.isArray(v) ? [...new Set(v.map(x => String(x)).filter(Boolean))].slice(0, n) : []);
   const x = a && typeof a === 'object' ? a : {};
@@ -346,6 +346,8 @@ export function audClean(a) {
     tags: arr(x.tags, 50),
     days: AUD_DAYS.some(d => d[0] === +x.days) ? +x.days : 0,
     ...(AUD_READY.some(r => r[0] === x.ready) ? { ready: x.ready } : {}),
+    // people ticked one by one in Sales, by the key a contact has here
+    ...(arr(x.only, 2000).length ? { only: arr(x.only, 2000) } : {}),
   };
 }
 /**
@@ -354,8 +356,10 @@ export function audClean(a) {
  * @param {{ stages?: Array<{ k: string, n: string }>, srcWords?: (k: string) => string }} [names]
  */
 export function mkAudWords(aud, names) {
-  const a = audClean(aud),
-    st = (names && names.stages) || [],
+  const a = audClean(aud);
+  if (a.only)
+    return a.only.length === 1 ? 'The one person you chose in Sales' : `The ${a.only.length} people you chose in Sales`;
+  const st = (names && names.stages) || [],
     sw = (names && names.srcWords) || (k => k),
     who =
       {

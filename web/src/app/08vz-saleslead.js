@@ -29,6 +29,7 @@ async function slOneLoad(id, quiet) {
 A.slLeadOpen = ({ id }) => {
   if (!slLead(id)) return;
   closeAll();
+  if (!SLS.open) SNW.back = S.tab === 'biz' ? window.scrollY : 0;
   SLS.open = id;
   SLO.tab = 'talk';
   SLO.words = '';

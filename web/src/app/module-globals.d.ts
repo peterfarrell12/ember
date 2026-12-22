@@ -1911,15 +1911,18 @@ declare global {
   const SETUP_GROUPS: typeof m118.SETUP_GROUPS;
   const SN_GROUPS: typeof m119.SN_GROUPS;
   const plainStages: typeof m119.plainStages;
+  const ownStages: typeof m119.ownStages;
   const snGroupOf: typeof m119.snGroupOf;
   const SN_WON_DAYS: typeof m119.SN_WON_DAYS;
   const joinedLately: typeof m119.joinedLately;
   const agoShort: typeof m119.agoShort;
+  const movedOn: typeof m119.movedOn;
   const leadStands: typeof m119.leadStands;
   const SN_COLS: typeof m119.SN_COLS;
   const sortLeads: typeof m119.sortLeads;
   const fiveCols: typeof m119.fiveCols;
   const yesMoney: typeof m119.yesMoney;
+  const likelyOffer: typeof m119.likelyOffer;
   const resultsLine: typeof m119.resultsLine;
   const SOCIAL: typeof m120.SOCIAL;
   const socialWord: typeof m120.socialWord;

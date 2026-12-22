@@ -138,6 +138,7 @@ async function slLoad(force) {
     SLS.ws = mine.ws;
     SLS.role = mine.role;
     SLS.stages = mine.stages && mine.stages.length ? mine.stages : SL_STAGES;
+    SLS.saved = SLS.stages;
     if (snOn()) SLS.stages = plainStages(SLS.stages);
     SLS.settings = mine.settings || {};
     SLS.people = mine.people || [];
@@ -293,10 +294,11 @@ A.slRetry = () => {
   render();
 };
 A.slHome = () => {
+  const back = snOn() && SLS.open ? SNW.back : 0;
   SLS.open = '';
   if (['page', 'money', 'setup'].includes(SLS.view)) SLS.view = '';
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, back);
 };
 A.slView = ({ v }) => {
   SLS.view = v;
@@ -320,7 +322,7 @@ A.slNineAdd = async (d, el) => {
   if (!stages || !slOwner()) return;
   if (el) el.disabled = true;
   try {
-    await (await slApi()).salesSettingsSave({ ...SLS.settings, stages });
+    await (await slApi()).salesSettingsSave({ ...SLS.settings, stages: ownStages(stages, SLS.saved) });
     LS.set(slNineKey(), 1);
     await slLoad(true);
     render();
@@ -1098,7 +1100,7 @@ A.slEdSave = async (d, el) => {
       await slApi()
     ).salesSettingsSave({
       ...SLS.settings,
-      stages,
+      stages: ownStages(stages, SLS.saved),
       quiet: ed.quiet,
       cur: ed.cur,
       seatMoney: ed.seatMoney,

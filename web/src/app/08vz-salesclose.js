@@ -209,7 +209,16 @@ A.slxObj = ({ k }) => {
   if (again) again.focus();
   slxNoteSoon();
 };
-A.slxRes = ({ r }) => {
+A.slxRes = async ({ r }) => {
+  const l = SLX.call && slLead(SLX.call.lead),
+    won = r === 'won' && snOn() && l && l.kind !== 'won' && stageForKind(SLS.stages, 'won');
+  if (won) {
+    // one way to say yes, wherever it is said (08vz-salesnew.js)
+    const id = SLX.call.id;
+    await slxNoteNow();
+    closeAll();
+    return snYes(l, won, id);
+  }
   SLX.res = SLX.res === r ? '' : r;
   slxEndDraw();
   const f = $('#slxMore input, #slxMore select');

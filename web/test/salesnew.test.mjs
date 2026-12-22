@@ -30,10 +30,23 @@ test('five columns over any set of stages, with nobody lost from the board', () 
       cols = sn.fiveCols(sn.plainStages(stages), leads);
     assert.deepEqual(
       cols.map(c => c.k),
-      ['new', 'talk', 'booked', 'decide', 'won'],
+      ['new', 'talk', 'booked', 'decide', 'won', 'later', 'lost'],
     );
     const shown = cols.flatMap(c => c.rows).length;
-    assert.equal(shown, leads.filter(l => !['lost', 'nurture'].includes(l.kind)).length);
+    assert.equal(shown, leads.length);
+    // Not now and Lost only while someone is in them; narrowed to a stage, only that one's column
+    const open = leads.filter(l => !['lost', 'nurture'].includes(l.kind));
+    assert.equal(sn.fiveCols(sn.plainStages(stages), open).length, 5);
+    assert.deepEqual(
+      sn
+        .fiveCols(
+          sn.plainStages(stages),
+          leads.filter(l => l.kind === 'lost'),
+          true,
+        )
+        .map(c => c.k),
+      ['lost'],
+    );
   }
   assert.equal(sn.snGroupOf('lost'), '');
 });
@@ -77,20 +90,72 @@ test('Said yes: what goes in Money', () => {
   assert.deepEqual(sn.yesMoney({ fee: 180, every: 'month', months: 3 }, ''), {
     first: 180,
     value: 540,
-    gen: { value: 540, n: 3 },
+    gen: { value: 540, n: 3, every: 'month' },
   });
   assert.deepEqual(sn.yesMoney({ fee: 180, every: 'month' }, '150'), {
     first: 150,
     value: 150,
-    gen: { value: 150, n: 1 },
+    gen: { value: 150, n: 1, every: 'month' },
   });
   assert.deepEqual(sn.yesMoney({ value: 900, dep: 100, inst: 4 }, ''), {
     first: 100,
     value: 900,
-    gen: { value: 900, dep: 100, n: 4 },
+    gen: { value: 900, dep: 100, n: 4, every: 'month' },
   });
   assert.deepEqual(sn.yesMoney({}, ''), { first: null, value: null, gen: null });
   assert.equal(sn.yesMoney({}, '-5').gen, null);
+});
+
+test('Said yes: a fee over its own total or its length, however often it is paid', () => {
+  const n = (offer, typed = '') => {
+    const m = sn.yesMoney(offer, typed);
+    return [m.first, m.value, m.gen.n, m.gen.every];
+  };
+  // the package's own total decides how many payments there are
+  assert.deepEqual(n({ fee: 180, every: 'month', value: 540 }), [180, 540, 3, 'month']);
+  assert.deepEqual(n({ fee: 50, every: 'week', months: 3 }), [50, 650, 13, 'week']);
+  assert.deepEqual(n({ fee: 200, every: '4wk', months: 3 }), [200, 600, 3, '4wk']);
+  assert.deepEqual(n({ fee: 400, every: '3mo', months: 12 }), [400, 1600, 4, '3mo']);
+  assert.deepEqual(n({ fee: 900, every: '12mo', months: 6 }), [900, 900, 1, '12mo']);
+  assert.deepEqual(n({ fee: 900, every: 'full', months: 6 }), [900, 900, 1, 'month']);
+  // a price agreed for this person changes each payment and the total with it
+  assert.deepEqual(n({ fee: 180, every: 'month', value: 540 }, '150'), [150, 450, 3, 'month']);
+  // a total that is not a number of payments leaves the length to say
+  assert.deepEqual(n({ fee: 180, every: 'month', value: 500, months: 3 }), [180, 500, 3, 'month']);
+  // more than a plan can hold: the first is owed now and the total is still what was agreed
+  const year = sn.yesMoney({ fee: 40, every: 'week', months: 12 }, '');
+  assert.deepEqual([year.value, year.gen.n, year.gen.value], [2080, 1, 40]);
+});
+
+test('the package they most likely bought, or asked when it cannot be told', () => {
+  const offers = [
+    { id: 'a', n: 'Twelve weeks', fee: 180, every: 'month', months: 3 },
+    { id: 'b', n: 'Six months', value: 900 },
+  ];
+  assert.equal(sn.likelyOffer(offers, { offer: 'Six months', value: 540 }), 'b');
+  assert.equal(sn.likelyOffer(offers, { value: 540 }), 'a');
+  assert.equal(sn.likelyOffer(offers, { value: 100 }), '');
+  assert.equal(sn.likelyOffer(offers, {}), '');
+  assert.equal(sn.likelyOffer(offers.slice(1), {}), 'b');
+});
+
+test('a plainer name is never saved over the owner\u2019s own', () => {
+  const saved = [
+      { k: 'talk', n: 'In conversation', kind: 'working' },
+      { k: 'won', n: 'Signed', kind: 'won' },
+    ],
+    shown = sn.plainStages(saved);
+  assert.deepEqual(sn.ownStages(shown, saved), saved);
+  const renamed = shown.map(s => (s.k === 'talk' ? { ...s, n: 'Chatting' } : s));
+  assert.equal(sn.ownStages(renamed, saved)[0].n, 'Chatting');
+  assert.equal(sn.ownStages([...shown, { k: 'x', n: 'Offer made', kind: 'offer' }], saved)[2].n, 'Offer made');
+});
+
+test('a call that has started asks whether they showed, on the list and on their page alike', () => {
+  const call = { at: new Date(NOW - 12 * 6e4).toISOString() };
+  assert.equal(sn.movedOn({ k: 'prep', call }, NOW).k, 'outcome');
+  assert.equal(sn.movedOn({ k: 'prep', call: { at: new Date(NOW - 5 * 6e4).toISOString() } }, NOW).k, 'prep');
+  assert.equal(sn.movedOn({ k: 'reply' }, NOW).k, 'reply');
 });
 
 test('Results in one line', () => {

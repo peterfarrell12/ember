@@ -372,7 +372,8 @@ function slStepBtns(l) {
 /* Work my list: Today's people, one after another */
 A.slWork = () => {
   const g = todayGroups(SLS.leads, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
-    ids = workList(g);
+    // the simpler Sales goes down its own list, in the order it is showing
+    ids = snOn() ? snRows().map(l => l.id) : workList(g);
   if (!ids.length) return toast('Nobody is waiting on you.');
   Object.assign(SLW, { ids, i: 0, on: true });
   A.slLeadOpen({ id: ids[0] });
