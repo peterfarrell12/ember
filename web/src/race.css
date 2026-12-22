@@ -97,7 +97,7 @@
 }
 .rx-w small {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -137,7 +137,7 @@
 }
 .rx-kg i {
   font-style: normal;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 .rx-t {
@@ -191,7 +191,7 @@
 .rx-figs span,
 .rx-figs small {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -214,7 +214,7 @@
   border-top: 1px solid var(--line);
 }
 .rx-tr .rx-w b {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 600;
 }
 .rx-tr i {
@@ -292,7 +292,7 @@
 }
 .rx-big span {
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .rx-sub {
@@ -304,7 +304,7 @@
   line-height: 1.4;
 }
 .rx-sub span {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--muted);
 }
 .rx-tr-l {
@@ -491,7 +491,7 @@
   gap: var(--s3);
   padding: var(--s2) 0;
   border-top: 1px solid var(--line);
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .rx-wt > div:first-child {
   border-top: 0;
@@ -508,7 +508,7 @@
 }
 .rx-wt small {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -528,7 +528,7 @@
   border-radius: 10px;
   background: var(--ember-soft);
   color: var(--ember-ink);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -544,5 +544,5 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--ember);
+  accent-color: var(--primary);
 }

@@ -240,7 +240,11 @@ function coSetMail() {
   const s = ML.s;
   if (s.err)
     return stGroup('', [
-      stRowHtml('Email sender', 'That did not load. Check your connection.', stBtn('mlAgain', 'Try again')),
+      stRowHtml(
+        'Email sender',
+        'That did not load. Check your connection and try again.',
+        stBtn('mlAgain', 'Try again'),
+      ),
     ]);
   const st = senderState(s),
     own = (s.mode || 'shared') === 'own',

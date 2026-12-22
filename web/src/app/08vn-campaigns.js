@@ -303,9 +303,9 @@ function mkMail() {
   if (MK.people === undefined || Date.now() - MK.at > 20000) mkLoad();
   // eslint-disable-next-line no-undef
   if (typeof slLoad === 'function' && typeof SLS !== 'undefined' && SLS.home === undefined) slLoad();
-  if (MK.people === undefined) return `<section class="card"><p class="empty">Opening your contacts.</p></section>`;
+  if (MK.people === undefined) return `<section class="card"><p class="empty">Opening your contacts</p></section>`;
   if (MK.people === null)
-    return `<section class="card stack"><p class="empty">Your contacts could not be opened. Check your connection.</p><button class="btn ghost" data-act="mkRetry" style="align-self:center">Try again</button></section>`;
+    return `<section class="card stack"><p class="empty">Your contacts could not be opened. Check your connection and try again.</p><button class="btn ghost" data-act="mkRetry" style="align-self:center">Try again</button></section>`;
   if (MK.ed) return mkEditor();
   if (MK.rep) return mkReport();
   const sub = (v, l, n) =>
@@ -421,14 +421,15 @@ const mkSayRead = () =>
 A.mkPerson = async ({ k }) => {
   const p = (MK.people || []).find(x => x.k === k);
   if (!p) return;
-  openSheet(`${sh(personName(p))}<div class="sheet-b stack" id="mkOne"><p class="empty">Opening.</p></div>`);
+  openSheet(`${sh(personName(p))}<div class="sheet-b stack" id="mkOne"><p class="empty">Opening</p></div>`);
   let one = null;
   try {
     one = await mkRpc('mkt_contact', { p_k: k });
   } catch (e) {}
   const box = $('#mkOne');
   if (!box) return;
-  if (!one) return void (box.innerHTML = `<p class="empty">This could not be opened. Check your connection.</p>`);
+  if (!one)
+    return void (box.innerHTML = `<p class="empty">This could not be opened. Check your connection and try again.</p>`);
   const s = standing({ st: one.st, why: one.never && one.never.why }),
     client = p.kind === 'client',
     can = !client && ['none', 'wait'].includes(one.st);
@@ -923,7 +924,8 @@ async function mkEdFlush() {
   return mkSaving;
 }
 const mkStWords = () =>
-  ({ saving: 'Saving…', saved: 'Saved', err: 'Not saved. Check your connection.' })[MK.ed.st] || '';
+  ({ saving: 'Saving…', saved: 'Saved', err: 'That did not save. Check your connection and try again.' })[MK.ed.st] ||
+  '';
 function mkStPaint() {
   const el = $('#mkSt');
   if (el && MK.ed) {
@@ -1094,7 +1096,7 @@ I.mkAudDays = el => {
 };
 A.mkListSave = () => {
   openSheet(
-    `${sh('Save this group')}<div class="sheet-b stack"><p class="small muted">${esc(mkAudWords(MK.ed.c.aud, { stages: mkStages(), srcWords: mkSrcName }))}. A saved group is the choices, not the people: it is counted again each time you use it.</p><label class="f">A name for it<input class="inp" id="mkListN" maxlength="40" autocomplete="off"></label></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="mkListSaveGo">Save</button></div>`,
+    `${sh('Save this group')}<div class="sheet-b stack"><p class="small muted">${esc(mkAudWords(MK.ed.c.aud, { stages: mkStages(), srcWords: mkSrcName }))}. A saved group is the choices, not the people: it is counted again each time you use it.</p><label class="f">A name for it<input class="inp" id="mkListN" maxlength="40" autocomplete="off"></label></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="mkListSaveGo">Save</button></div>`,
   );
   setTimeout(() => $('#mkListN') && $('#mkListN').focus(), 50);
 };
@@ -1264,7 +1266,7 @@ A.mkBPic = async ({ i }) => {
   try {
     blob = await mkShrink(f);
   } catch (e) {}
-  if (!blob) return toast('That picture could not be read here. Try a JPEG or PNG.');
+  if (!blob) return toast('That picture could not be read here. Try a JPEG or a PNG.');
   if (blob.size > CAMP_PIC_MAX) return toast('That picture is too large, even made smaller.');
   const st = campStand(),
     path = (st ? '00000000-0000-4000-8000-000000000000' : Store.uid) + '/' + picName();
@@ -1325,7 +1327,7 @@ A.mkDupe = async () => {
 };
 A.mkDelAsk = () =>
   openSheet(
-    `${sh('Delete this draft?')}<div class="sheet-b"><p class="small">It has not been sent to anyone, and it cannot be brought back.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn ember" data-act="mkDelGo" id="mkDelGo">Delete</button></div>`,
+    `${sh('Delete this draft?')}<div class="sheet-b"><p class="small">It has not been sent to anyone, and it cannot be brought back.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn" data-act="mkDelGo" id="mkDelGo">Delete</button></div>`,
   );
 A.mkDelGo = async () => {
   const id = (MK.ed || MK.rep).c.id;
@@ -1460,7 +1462,7 @@ function mkReport() {
         ? ''
         : `<section class="card stack" id="mkLog"><div class="between"><h2>Who got it</h2></div><div class="mk-chips" role="group" aria-label="Show">${LOG_F.map(([v, w]) => `<button type="button" class="mk-chip" data-act="mkLogF" data-v="${v}" aria-pressed="${rep.f === v}">${w}</button>`).join('')}</div>${
             log === null
-              ? `<p class="empty">Opening.</p>`
+              ? `<p class="empty">Opening</p>`
               : !rows.length
                 ? `<p class="empty">Nobody here.</p>`
                 : `<ul class="mk-log">${rows

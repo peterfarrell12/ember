@@ -70,12 +70,12 @@
   --dot: var(--muted);
 }
 @media (prefers-color-scheme: dark) {
-  .k-offer {
+  :root:not([data-theme='light']) .k-offer {
     --dot: var(--hero-good);
   }
-  .k-lost {
-    --dot: var(--muted);
-  }
+}
+:root[data-theme='dark'] .k-offer {
+  --dot: var(--hero-good);
 }
 
 /* the views, the search and the filters */
@@ -251,7 +251,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .sl-smp {
   flex: none;
@@ -402,7 +402,7 @@
 }
 .sl-col-m {
   align-self: flex-start;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 0 var(--s1);
 }
 /* on a phone: a strip of stages with their counts, then the one that is open */
@@ -429,7 +429,7 @@
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -509,7 +509,7 @@
 .sl-tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .sl-tbl th {
   text-align: left;
@@ -574,7 +574,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -807,7 +807,7 @@ a.sl-r-a {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px var(--s2);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .sl-ev.sys .sl-ev-h b {
   font-weight: 600;
@@ -1375,7 +1375,7 @@ a.sl-r-a {
   gap: var(--s1);
 }
 .slx-past .link {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
   text-align: left;
 }
@@ -1488,7 +1488,7 @@ a.sl-r-a {
   display: inline-flex;
   justify-content: center;
   min-width: 56px;
-  color: var(--good);
+  color: var(--good-ink);
 }
 .slx-st.s-paid {
   background: var(--good-soft);
@@ -1755,7 +1755,7 @@ button.slx-off > .ic {
 }
 .slf-m {
   font-style: normal;
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .slf-go {
   color: var(--muted);
@@ -2365,7 +2365,7 @@ button.sl-jr-s:focus-visible {
   padding: 9px 13px;
   border-radius: 16px 16px 16px 4px;
   background: var(--surface-2);
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2683,7 +2683,7 @@ button.sl-jr-s:focus-visible {
 .sl-in-to small {
   display: block;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .sl-in-to[aria-checked='true'] {
   border-color: var(--primary);

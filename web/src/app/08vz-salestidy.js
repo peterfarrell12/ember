@@ -43,7 +43,7 @@ function slToolsRow() {
 }
 A.slViewSave = () => {
   openSheet(
-    `${sh('Save this view')}<div class="sheet-b stack"><label class="f">A name for it<input class="inp" id="slViewN" maxlength="30" placeholder="Such as: Instagram, going quiet"></label><p class="tiny muted">It keeps the filters and the search, never the people, on this device.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slViewSaveGo" id="slViewSaveGo">Save</button></div>`,
+    `${sh('Save this view')}<div class="sheet-b stack"><label class="f">A name for it<input class="inp" id="slViewN" maxlength="30" placeholder="Such as: Instagram, going quiet"></label><p class="tiny muted">It keeps the filters and the search, never the people, on this device.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="slViewSaveGo" id="slViewSaveGo">Save</button></div>`,
   );
   setTimeout(() => $('#slViewN') && $('#slViewN').focus(), 50);
 };

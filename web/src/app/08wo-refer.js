@@ -74,7 +74,7 @@ A.rfMake = async () => {
     const api = await cgApi();
     RF.r = referState(await api.refOn());
   } catch (e) {
-    return toast('Your link could not be made just now. Check your connection.');
+    return toast('Your link could not be made just now. Check your connection and try again.');
   }
   if (S.tab === 'hub') render();
   const b = $('#rfBody');
@@ -93,7 +93,7 @@ A.rfOff = async () => {
     const api = await cgApi();
     await api.refOff();
   } catch (e) {
-    return toast('That could not be done just now. Check your connection.');
+    return toast('That could not be done just now. Check your connection and try again.');
   }
   toast('Your link is switched off.');
   await rfLoad();

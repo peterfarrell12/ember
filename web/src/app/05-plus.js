@@ -195,7 +195,7 @@ A.addExercise = () => {
     )}</div>
     <label class="f">Active calories<input class="inp" id="exK" inputmode="numeric" data-on="exK"></label>
     <p class="small muted">Worked out from the activity, your weight and the time. These are calories on top of what you burn at rest. Type over the number if your watch says otherwise.</p>
-  </div><div class="sheet-f"><button class="btn ember" data-act="saveExercise">Save workout</button></div>`);
+  </div><div class="sheet-f"><button class="btn" data-act="saveExercise">Save workout</button></div>`);
   SEG.exInt = v => {
     EX.mult = +v;
     exUpdate();
@@ -594,7 +594,7 @@ function viewProgress() {
   // with an account the page opens on a summary and has a section switcher (prPage, 08wp-myprogress.js)
   if (mineOn() && navNew()) return prPage();
   const v = S.pv === 'sum' || !S.pv ? 'food' : S.pv;
-  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
+  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h pg-t">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],
@@ -713,7 +713,7 @@ function viewWeight(days) {
     <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p>${cyBandNote()}</section>
   ${goal}
   <div class="stat4"><div class="stat"><div class="num">${sg(c7)}</div><span>Last 7 days</span></div><div class="stat"><div class="num">${sg(c30)}</div><span>Last 30 days</span></div><div class="stat"><div class="num">${pace == null ? 'n/a' : (pace > 0 ? '+' : '') + r1(pace) + ' kg'}</div><span>Pace per week</span></div><div class="stat"><div class="num">${bmi}</div><span>BMI</span></div></div>
-  <section class="card stack"><h2>What you really burn</h2>${td}</section>
+  <section class="card stack"><h2>What you burn</h2>${td}</section>
   <section class="card"><div class="between"><h2>Weigh-ins</h2><button class="link" data-act="openConnections">Import</button></div>
     <div>${ts
       .slice(-8)

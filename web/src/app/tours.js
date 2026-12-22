@@ -770,7 +770,7 @@ export const TOURS = {
       id: 'co-community',
       v: 1,
       t: 'Your community',
-      s: 'Group chats and journeys, and who in them is waiting on you.',
+      s: 'Group chats and challenges, and who in them is waiting on you.',
       mins: 1,
       needs: 'samples',
       steps: [
@@ -778,7 +778,7 @@ export const TOURS = {
           at: 'cmy.home',
           go: 'co.cmy',
           t: 'Community in one place',
-          s: 'The Overview first, then your group chats and your challenges. What you are looking at is a sample chat and journey of your Sample clients: invented, and never sent.',
+          s: 'The Overview first, then your group chats and your challenges. What you are looking at is a sample chat and challenge of your Sample clients: invented, and never sent.',
         },
         {
           at: 'cmy.needs',
@@ -790,13 +790,13 @@ export const TOURS = {
           at: 'cmy.week',
           go: 'co.cmy',
           t: 'This week',
-          s: 'Four counts: who is in your chats, who wrote or reacted, your own posts and who is on a journey now. Counted from what people did, never from what they shared with you alone.',
+          s: 'Four counts: who is in your chats, who wrote or reacted, your own posts and who is on a challenge now. Counted from what people did, never from what they shared with you alone.',
         },
         {
           at: 'cmy.groups',
           go: 'co.cmy',
           t: 'Your groups',
-          s: 'A line a chat and a journey, counted by Ember: how many took part and when you last posted. Tap one to open it.',
+          s: 'A line a chat and a challenge, counted by Ember: how many took part and when you last posted. Tap one to open it.',
         },
         {
           at: 'cmy.chats',

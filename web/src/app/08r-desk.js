@@ -925,7 +925,7 @@ A.mxAskUse = ({ i }) => {
 function coMessagesPhone() {
   const rows = mxThreads(),
     un = rows.filter(x => x.n).length;
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Messages</h2><span class="muted small">${un ? un + ' unread' : 'All read'}</span></div>
+  return `<div class="between"><h2 class="sec-h pg-t">Messages</h2><span class="muted small">${un ? un + ' unread' : 'All read'}</span></div>
     <div class="row" style="gap:18px;flex-wrap:wrap">${coachingOn() ? `<button class="link" data-act="coAll">Message everyone</button>` : ''}<button class="link" data-act="mxSet" data-tour="msgs.set">${ic('sliders')} Settings</button></div>
     ${
       rows.length
@@ -976,13 +976,13 @@ const CK_GO = [
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
-  ['learn', 'Learning: phases and the vault', 'book'],
-  ['vault', 'Vault', 'db'],
+  ['learn', 'Learning: phases, guides and files', 'book'],
+  ['vault', 'Guides and files', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Phases', 'cal'],
   ['community', 'Community overview: who is waiting on you in your groups', 'grid'],
   ['groups', 'Group chats', 'users'],
-  ['journeys', 'Journeys', 'flag'],
+  ['journeys', 'Challenges', 'flag'],
   ['hbs', 'Habits', 'check'],
   ['biz', 'Sales: leads, pipeline, follow-ups', 'flag'],
   ['mkt', 'Marketing: your page, links and sources, email campaigns, contacts', 'flag'],
@@ -1014,10 +1014,10 @@ const CK_DO = [
   ['lbNewWo', 'Write a workout', 'dumbbell'],
   ['cgInvite', 'Invite a client', 'link'],
   ['cfNew', 'Write a new form', 'pen'],
-  ['coVault', 'Vault', 'db'],
+  ['coVault', 'Guides and files', 'db'],
   ['ktNewRecipe', 'Write a recipe', 'fork'],
   ['ktUpload', 'Upload a file', 'upload'],
-  ['pkgNew', 'Build a package', 'cal'],
+  ['pkgNew', 'Build a phase', 'cal'],
   ['vidUpload', 'Upload a video', 'upload'],
   ['cgPage', 'Your page', 'flag'],
   ['pbOpen', 'Build a programme by body part', 'bolt'],
@@ -1030,7 +1030,7 @@ const CK_DO = [
   ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
   ['grNew', 'New group chat', 'users'],
-  ['jrNew', 'New journey', 'flag'],
+  ['jrNew', 'New challenge', 'flag'],
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],

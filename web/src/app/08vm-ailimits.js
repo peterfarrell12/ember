@@ -204,7 +204,7 @@ const aiAdmTiers = a =>
 const usd = v => '$' + (Number(v) || 0).toFixed(2);
 function aiAdmHtml() {
   const a = AIL.adm;
-  if (!a) return '<p class="empty">Loading today’s figures.</p>';
+  if (!a) return '<p class="empty">Loading today’s figures</p>';
   const L = a.limits;
   const bar = side => {
     const of = L.ceiling[side],

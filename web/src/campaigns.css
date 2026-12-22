@@ -61,7 +61,7 @@
   text-overflow: ellipsis;
 }
 .mk-st.t-good {
-  color: var(--good);
+  color: var(--good-ink);
   background: color-mix(in srgb, var(--good) 12%, var(--surface));
 }
 .mk-st.t-wait {
@@ -661,7 +661,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  color: var(--good);
+  color: var(--good-ink);
   margin: 0;
 }
 .mk-ok svg {

@@ -98,7 +98,7 @@ async function calEdDraw() {
         ? `<button class="cal-kind" data-act="hbFromDay" data-date="${ed.d}"><span class="cal-ic">${ic('flame')}</span><span class="grow"><b>A habit, from this day</b><small class="muted">From your habits, on the days and times a week you choose</small></span></button>`
         : '',
       D.live && c.link && typeof A.pkgStartFor === 'function'
-        ? `<button class="cal-kind" data-act="pkgStartFor" data-date="${ed.d}" data-c="${esc(c.link)}"><span class="cal-ic">${ic('star')}</span><span class="grow"><b>A package, from this day</b><small class="muted">Lessons, habits and forms on the days it sets</small></span></button>`
+        ? `<button class="cal-kind" data-act="pkgStartFor" data-date="${ed.d}" data-c="${esc(c.link)}"><span class="cal-ic">${ic('star')}</span><span class="grow"><b>A phase, from this day</b><small class="muted">Lessons, habits and forms on the days it sets</small></span></button>`
         : '',
     ].join('');
     const html = `${sh('Add to ' + when)}<div class="sheet-b"><p class="small muted">For ${first}. ${c.kind === 'sample' ? 'A sample client: kept on this device and sent to nobody.' : c.kind === 'live' ? 'It goes straight onto their calendar and their Today. They can say they can’t do it.' : 'Kept in your record of them.'}</p><div class="cal-kinds">${CAL_ORDER.map(k => `<button class="cal-kind" data-act="calKind" data-k="${k}"><span class="cal-ic">${ic(CAL_KINDS[k].ic)}</span><span class="grow"><b>${CAL_KINDS[k].n}</b><small class="muted">${CAL_HINT[k]}</small></span></button>`).join('')}${more}</div></div>`;

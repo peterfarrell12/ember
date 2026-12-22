@@ -146,7 +146,7 @@ function audDraw() {
       a.all
         ? ''
         : `${tags.length ? `<div class="f">By tag<div class="chips">${tags.map(t => `<button class="chip-b" data-act="audTag" data-t="${esc(t)}" aria-pressed="${(a.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>` : ''}
-      <div class="f">By name<div class="stack" style="gap:6px;margin-top:6px">${cs.map(c => `<button class="chk" data-act="audOne" data-l="${c.link}" aria-pressed="${(a.ids || []).includes(c.link) ? 'true' : 'false'}"><span class="tb"></span><span>${esc(c.name)}</span></button>`).join('') || '<p class="small muted">No clients with their own account yet.</p>'}</div></div>
+      <div class="f">By name<div class="stack" style="gap:6px">${cs.map(c => `<button class="chk" data-act="audOne" data-l="${c.link}" aria-pressed="${(a.ids || []).includes(c.link) ? 'true' : 'false'}"><span class="tb"></span><span>${esc(c.name)}</span></button>`).join('') || '<p class="small muted">No clients with their own account yet.</p>'}</div></div>
       <p class="small muted" id="audN">${audWords(a)}</p>`
     }
     <p class="tiny muted">Tags are yours: a client never sees them. ${AUD.opts.once ? '' : 'Someone given a tag later gets what was sent to that tag.'}</p>`;
@@ -912,7 +912,7 @@ function libCastsPage() {
       <label class="f"><span class="between"><span>Your message</span><button class="link" type="button" data-act="castTpl">Templates</button></span><textarea class="inp" id="caT" rows="5" maxlength="2000" autocapitalize="sentences" data-on="castPrev" placeholder="Morning {name}. No sessions on the bank holiday Monday, back as normal on Tuesday.">${esc(CAST.text || '')}</textarea><small class="muted">{name} becomes each client's first name.</small></label>
       ${AI.sample ? `<button class="btn sm ghost" data-act="castDraft" style="align-self:flex-start">${ic('spark')} Draft it with Ember AI</button>` : ''}
       <div class="between"><span><b class="small">Who gets it</b><span class="small muted" style="display:block" id="castAud">${esc(audWords(CAST.aud))}</span></span><button class="link" data-act="castAud">Change</button></div>
-      ${items.length ? `<label class="f">Send something from your vault with it, optional<select class="inp" id="caI" data-on="castKeep"><option value="">Nothing</option>${items.map(it => `<option value="${it.id}" ${CAST.item === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label>` : ''}
+      ${items.length ? `<label class="f">Send something from your guides and files with it, optional<select class="inp" id="caI" data-on="castKeep"><option value="">Nothing</option>${items.map(it => `<option value="${it.id}" ${CAST.item === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label>` : ''}
       ${
         ed
           ? ''
@@ -952,7 +952,7 @@ function libCastsPage() {
     <div class="grp">What you have sent</div>
     ${
       CSB.list === null
-        ? `<p class="empty">Loading…</p>`
+        ? `<p class="empty">Loading</p>`
         : log.length
           ? `<section class="card" style="padding:4px 14px" id="castLog">${log
               .slice(0, CAST.more ? 200 : 30)

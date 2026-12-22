@@ -110,7 +110,7 @@ function slComposer(l) {
       )}</div></div>`
         : ''
     }
-    <textarea class="inp" id="slText" rows="${talk ? 3 : 2}" maxlength="${talk ? 4000 : 2000}" data-on="slText" placeholder="${talk ? 'What was said. Paste the messages, or write the gist of a call.' : 'Something worth remembering about them. ' + (slTeam() ? 'Only your team sees notes.' : 'Only you see notes.')}">${esc(SLO.words)}</textarea>
+    <textarea class="inp" id="slText" aria-label="What was said" rows="${talk ? 3 : 2}" maxlength="${talk ? 4000 : 2000}" data-on="slText" placeholder="${talk ? 'What was said. Paste the messages, or write the gist of a call.' : 'Something worth remembering about them. ' + (slTeam() ? 'Only your team sees notes.' : 'Only you see notes.')}">${esc(SLO.words)}</textarea>
     ${talk ? `<div id="slSplitBox">${slnSplitHtml(l)}</div>` : ''}
     <div class="between"><span class="tiny muted">${talk ? 'Your own record of a conversation had outside Ember.' : 'A note never moves them along the pipeline.'}</span><button class="btn sm ember" data-act="slLogGo" id="slLogGo">${talk ? 'Add to the timeline' : 'Save the note'}</button></div></section>`;
 }
@@ -163,7 +163,7 @@ A.slLogGo = async (d, el) => {
 
 /* ---------- the timeline ---------- */
 function slTimeline(l, one) {
-  if (!one) return `<section class="card" id="slTl"><p class="empty">Opening their history.</p></section>`;
+  if (!one) return `<section class="card" id="slTl"><p class="empty">Opening their history</p></section>`;
   const ctx = { stages: SLS.stages, names: slNames(), me: slMe(), tz: slcMyTz() },
     day = at => inDate(leadDay(at)),
     tm = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -219,7 +219,7 @@ A.slEvEdit = ({ ev }) => {
     e = one && one.events.find(x => String(x.id) === String(ev));
   if (!e) return;
   openSheet(
-    `${sh(e.kind === 'note' ? 'Change the note' : 'Change what was said')}<div class="sheet-b stack"><textarea class="inp" id="slEvText" rows="6" maxlength="${e.kind === 'note' ? 2000 : 4000}">${esc(e.body.t || '')}</textarea><p class="tiny muted">The timeline will say it was changed.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slEvSave" data-ev="${e.id}">Save</button></div>`,
+    `${sh(e.kind === 'note' ? 'Change the note' : 'Change what was said')}<div class="sheet-b stack"><textarea class="inp" id="slEvText" rows="6" maxlength="${e.kind === 'note' ? 2000 : 4000}">${esc(e.body.t || '')}</textarea><p class="tiny muted">The timeline will say it was changed.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="slEvSave" data-ev="${e.id}">Save</button></div>`,
   );
 };
 A.slEvSave = async ({ ev }, el) => {
@@ -442,7 +442,7 @@ A.slDelAsk = ({ id }) => {
   const l = slLead(id);
   if (!l || !slOwner()) return;
   openSheet(
-    `${sh('Delete ' + leadName(l) + '?')}<div class="sheet-b"><p>Their details, the timeline, the follow-ups and anything recorded about a call or a sale are deleted for good. This cannot be undone.</p>${l.link ? '<p class="small muted">They stay your client: only this sales record goes.</p>' : ''}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep them</button><button class="btn ember" data-act="slDelGo" data-id="${esc(l.id)}">Delete</button></div>`,
+    `${sh('Delete ' + leadName(l) + '?')}<div class="sheet-b"><p>Their details, the timeline, the follow-ups and anything recorded about a call or a sale are deleted for good. This cannot be undone.</p>${l.link ? '<p class="small muted">They stay your client: only this sales record goes.</p>' : ''}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep them</button><button class="btn" data-act="slDelGo" data-id="${esc(l.id)}">Delete</button></div>`,
   );
 };
 A.slDelGo = async ({ id }, el) => {

@@ -97,7 +97,7 @@ A.slgSetup = () => {
       <p class="tiny muted">It needs a professional (business or creator) Instagram account. Instagram asks you to allow three things: reading your profile, your messages and your comments. Comments come in only while the account is public.</p>
     </div><div class="sheet-f">${
       s.connected
-        ? `<button class="btn ghost" data-act="slgOff" id="slgOff">Disconnect</button><button class="btn ember" data-act="close">Done</button>`
+        ? `<button class="btn ghost" data-act="slgOff" id="slgOff">Disconnect</button><button class="btn" data-act="close">Done</button>`
         : `<button class="btn ghost" data-act="close">Not now</button><button class="btn ember" data-act="slgConnect" id="slgConnect">Connect Instagram</button>`
     }</div>`,
   );
@@ -180,7 +180,7 @@ A.slgOpen = async () => {
   // it opens on what is new: comments first only when no message is waiting
   const { m, c } = slgNew();
   SLG.view = !m && c ? 'coms' : 'msgs';
-  openSheet(`${sh('Instagram')}<div class="sheet-b stack" id="slgBox"><p class="empty">Loading.</p></div>`);
+  openSheet(`${sh('Instagram')}<div class="sheet-b stack" id="slgBox"><p class="empty">Loading</p></div>`);
   await slgFetch();
   slgDraw();
 };

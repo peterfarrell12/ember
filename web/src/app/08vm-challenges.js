@@ -914,7 +914,7 @@ A.ecAdmin = () => {
   ecAdmLoad();
 };
 function ecAdmHtml() {
-  if (!EC.adm) return '<p class="empty">Loading the challenges.</p>';
+  if (!EC.adm) return '<p class="empty">Loading the challenges</p>';
   const card = c => {
     const r = c.raw || {},
       st = challengeState(c, today()),
@@ -959,7 +959,7 @@ A.ecAdmEdit = ({ id } = {}) => {
         auto: true,
       };
   openSheet(
-    `${sh(c ? 'Change the challenge' : 'New challenge')}<div class="sheet-b stack" id="ecEdB">${ecEdHtml()}</div><div class="sheet-f"><button class="btn ember" data-act="ecAdmSave" id="ecAdmSave">Save</button></div>`,
+    `${sh(c ? 'Change the challenge' : 'New challenge')}<div class="sheet-b stack" id="ecEdB">${ecEdHtml()}</div><div class="sheet-f"><button class="btn" data-act="ecAdmSave" id="ecAdmSave">Save</button></div>`,
     true,
   );
 };
@@ -1063,7 +1063,11 @@ A.ecAdmDel = async ({ id }, el) => {
     toast('Deleted');
   } catch (e) {
     el.disabled = false;
-    toast(e && e.code === 'has_members' ? 'People have joined it. Close it instead.' : 'That did not go through.');
+    toast(
+      e && e.code === 'has_members'
+        ? 'People have joined it. Close it instead.'
+        : 'That did not go through. Try again.',
+    );
   }
 };
 A.ecAdmName = async ({ id, n, keep }, el) => {
@@ -1075,6 +1079,6 @@ A.ecAdmName = async ({ id, n, keep }, el) => {
     toast(keep ? 'Kept, and shown again' : 'Taken off. They travel on unseen until they choose another.');
   } catch (e) {
     el.disabled = false;
-    toast('That did not go through.');
+    toast('That did not go through. Try again.');
   }
 };

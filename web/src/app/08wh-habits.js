@@ -1615,7 +1615,7 @@ function hfLinkHtml(h) {
       log: 'the food diary: breakfast, lunch and dinner each with something in them',
       weigh: 'a weigh-in logged that day',
       photo: 'a progress photo saved that day. The photo stays private',
-      ready: "the Train tab's recovery check-in",
+      ready: 'the recovery check-in under Fitness',
     }[l.k];
   return `<div class="tiny muted" style="margin-top:8px">Linked to</div><div class="chips" id="hfLk">${LINKS.map(x => `<button type="button" class="chip-b" data-act="hbLink" data-k="${x.k}" aria-pressed="${x.k === l.k ? 'true' : 'false'}">${x.label}</button>`).join('')}</div>${
     l.max
