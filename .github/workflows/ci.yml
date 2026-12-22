@@ -6,7 +6,8 @@ jobs:
   prototype-tests:
     name: Build and core browser tests (prototype and web)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # about 33 minutes with every browser test below; a job over its limit is cancelled and says nothing
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
