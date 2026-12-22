@@ -15,8 +15,8 @@
 
 /* ---------- weekly summaries: written by the client's app ---------- */
 async function cgWeeksSend() {
-  const l = CG.coach;
-  if (!coached() || DEMO) return;
+  const l = cgSure();
+  if (!l || !coached() || DEMO) return;
   CG.wkSent = CG.wkSent || {};
   const p = activeProg(),
     api = await cgApi(),

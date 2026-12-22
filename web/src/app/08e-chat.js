@@ -357,7 +357,12 @@ document.addEventListener('pointerdown', e => {
   if (!b || e.button || t.closest('.rx-menu, button, a')) return;
   chAt = [e.clientX, e.clientY];
   clearTimeout(chHold);
-  chHold = setTimeout(() => chMenuOpen(b), 450);
+  // the conversation may have been drawn again under the finger (a message sent or arriving): the one held is found again
+  const id = b.dataset.id;
+  chHold = setTimeout(() => {
+    const now = b.isConnected ? b : $('#chBody .bub[data-id="' + id + '"]');
+    if (now) chMenuOpen(now);
+  }, 450);
 });
 for (const ev of ['pointerup', 'pointercancel', 'pointermove'])
   document.addEventListener(ev, e => {

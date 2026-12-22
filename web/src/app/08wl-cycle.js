@@ -623,13 +623,15 @@ const cyMine = () => (cyOn() ? CY : null);
 const cyShareLv = () => (cyOn() && hasCoach() && CG.coach ? cyLevel((CG.coach.share || {}).cycle) : 0);
 /* write the level to the link, and send my coach a fresh copy cut to it */
 async function cyShareSet(lv) {
-  const l = typeof hasCoach === 'function' && hasCoach() ? CG.coach : null;
+  const l = typeof hasCoach === 'function' && hasCoach() ? await cgSureNow() : null;
+  if (!l && CG.coach) return false; // the account could not be asked, and that was said
   if (!l || cyLevel((l.share || {}).cycle) === cyLevel(lv)) return true;
   const share = { ...l.share, cycle: cyLevel(lv) };
   if (!share.cycle) delete share.cycle;
   try {
     await (await cgApi()).setShare(l.id, share);
     l.share = share;
+    cgLinkKeep(l);
     CG.sent = '';
     CG.wkSent = {}; // the weekly summaries are removed with any change to what is shared: send them again
     lastPub = 0;

@@ -612,7 +612,12 @@ document.addEventListener('pointerdown', e => {
   if (!b || e.button || t.closest('.rx-menu, button, a')) return;
   gcAt = [e.clientX, e.clientY];
   clearTimeout(gcHold);
-  gcHold = setTimeout(() => gcMenuOpen(b), 450);
+  // the chat may have been drawn again under the finger (a message sent or arriving): the one held is found again
+  const id = b.dataset.id;
+  gcHold = setTimeout(() => {
+    const now = b.isConnected ? b : $('#gcBody .bub[data-id="' + id + '"]');
+    if (now) gcMenuOpen(now);
+  }, 450);
 });
 for (const ev of ['pointerup', 'pointercancel', 'pointermove'])
   document.addEventListener(ev, e => {

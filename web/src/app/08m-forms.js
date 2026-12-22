@@ -722,7 +722,7 @@ function formsDue() {
 }
 /* the week's figures, cut to what is shared, as label and value pairs */
 function ckFigures() {
-  const st = sharedCopy({ st: myStatus() }, CG.coach ? CG.coach.share : {}).st,
+  const st = sharedCopy({ st: myStatus() }, (cgSure() || {}).share || {}).st,
     out = [['Streak', st.streak + (st.streak === 1 ? ' day' : ' days')]];
   if (st.logged7 != null)
     out.push(

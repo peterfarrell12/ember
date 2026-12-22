@@ -501,7 +501,7 @@ function cgAskCard() {
 }
 async function cgAskAnswer(yes) {
   const a = P.offer && P.offer.ask,
-    l = CG.coach;
+    l = yes ? await cgSureNow() : CG.coach;
   if (!a || !l) return;
   if (yes) {
     const share = { ...l.share };
@@ -509,6 +509,7 @@ async function cgAskAnswer(yes) {
     try {
       await (await cgApi()).setShare(l.id, share);
       l.share = share;
+      cgLinkKeep(l);
       CG.sent = '';
       CG.wkSent = {};
     } catch (e) {
