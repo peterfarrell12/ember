@@ -41,6 +41,14 @@ test('neither part uses a name that is not there', () => {
     );
 });
 
+test('the first part answers a tap and a letter', () => {
+  for (const [ev, fn] of [
+    ['click', 'onTap'],
+    ['input', 'onInput'],
+  ])
+    assert.ok(first.code.includes(`\ndocument.addEventListener('${ev}', ${fn});\n`), ev);
+});
+
 test('the first part stays small', () => {
   // 0.7 MB of 4.7 when this was written. Over the line, something the first screen draws has begun to use a large
   // part of the app: find it (a coach's page is the usual one) and add where the trail should stop to split.js

@@ -38,25 +38,40 @@ export const VIEWS = [
 ];
 export const DOES = [
   'asSend',
+  'bellChip',
   'calfSync',
   'cdRedrawRows',
   'coachSetupOffer',
   'coachSpaceRedraw',
+  'ecRedraw',
   'openPlayer',
+  'payBack',
   'pushGo',
+  'renderAddList',
   'renderCal',
   'renderClient',
   'renderPlayer',
   'rsDrain',
   'rsStart',
   'rvOpen',
+  'rvRedraw',
   'trmRedraw',
   'wgGo',
   'wgSync',
+  'whBack',
 ];
 /* the same for an action the first part calls by name: A.x(...) there waits for the second part */
-export const ACTS = ['A.cgJoin', 'A.ckFb', 'A.coachSpace', 'A.ecOpen', 'A.grClient', 'A.mpOpen'];
-const ROOTS = ['boot', 'render', 'runAct', 'onInput']; // what opens the app, draws it, and answers a tap or a letter
+export const ACTS = [
+  'A.cgJoin',
+  'A.ckFb',
+  'A.coachSpace',
+  'A.ecOpen',
+  'A.grClient',
+  'A.mpMine',
+  'A.mpOpen',
+  'A.payHome',
+];
+const ROOTS = ['boot', 'render', 'onTap', 'onInput']; // what opens the app, draws it, and answers a tap or a letter
 const LIGHT = 2000; // characters: what is small enough for a button of the first screen to bring with it
 const HARMLESS = ['A.tab']; // wrapped by the coach's builders, to put away what is open: nothing is, that early
 const LAST = 'boot();'; // the line that opens the app: the first part's last word

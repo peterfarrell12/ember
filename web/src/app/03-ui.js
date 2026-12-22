@@ -282,7 +282,9 @@ function render() {
         : slSeatMode() && ['biz', 'slmore'].includes(S.tab)
           ? viewSeat()
           : S.tab === 'today'
-            ? viewToday()
+            ? navNew()
+              ? viewOverview()
+              : viewToday()
             : S.tab === 'hub' && navNew()
               ? viewHub()
               : S.tab === 'you' && navNew()

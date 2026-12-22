@@ -502,6 +502,7 @@ function coBox() {
     ].join('');
   return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox" data-tour="coach.box">${parts}</div>` : '';
 }
+/* the home screen without an account; with one it is Overview, in tiles (viewOverview in 08wo-frame.js) */
 function viewToday() {
   const d = day(),
     t = totals(d),
@@ -547,8 +548,6 @@ function viewToday() {
   const dates = `<div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
   <div class="week" data-tour="today.week">${week}</div>`;
-  // with an account the home screen is Overview, in tiles (08wo-frame.js)
-  if (navNew()) return viewOverview();
   return `
   ${banner}
   ${dates}

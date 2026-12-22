@@ -2,7 +2,8 @@
 /* ---------- actions ---------- */
 const A = {},
   I = {};
-document.addEventListener('click', e => {
+let taps = 0;
+const onTap = e => {
   const el = /** @type {HTMLButtonElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-act]'));
   if (!el || el.disabled) return;
   const act = el.dataset.act,
@@ -14,8 +15,8 @@ document.addEventListener('click', e => {
       () => n === taps && A[act] && runAct(el, e),
       err => rpFailed(act, err),
     );
-});
-let taps = 0;
+};
+document.addEventListener('click', onTap);
 function runAct(el, e) {
   usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
   rpTap(el.dataset.act); // where the person was, should they report a problem (08wr-report.js)
