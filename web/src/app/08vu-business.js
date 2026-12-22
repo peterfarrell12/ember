@@ -67,7 +67,7 @@ function bzPage() {
           : 'Your page, the people asking about coaching, and money',
         `<button class="btn sm ember" data-act="leadEdit">${ic('plus')} Add someone</button>`,
       )
-    : `<div class="between"><h2 class="sec-h" style="font-size:22px">${guided() ? 'Sales' : 'Business'}</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
+    : `<div class="between"><h2 class="sec-h pg-t">${guided() ? 'Sales' : 'Business'}</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
   // with an account Your page is under Marketing and Money is a page of its own (08vz-areas.js)
   if (guided()) return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzEnquiries()}</div>`;
   return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzPageCard()}${bzEnquiries()}${isNative() ? '' : bzMoney()}</div>`;

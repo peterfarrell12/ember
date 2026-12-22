@@ -243,7 +243,7 @@ export function moveWords(w) {
       w.to +
       ' instead, except a cycle you share, which you can choose again for ' +
       w.to +
-      '. Your programme, targets and habits come with you; guides, files, meal plans and packages from ' +
+      '. Your programme, targets and habits come with you; guides, files, meal plans and phases from ' +
       (w.from || 'your coach') +
       ' do not. ' +
       (w.from || 'Your coach') +

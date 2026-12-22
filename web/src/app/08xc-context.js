@@ -452,7 +452,7 @@ function ctxFoundHtml() {
     }).join('')}
     ${CX.missed.length ? `<p class="tiny muted">Also in your material, and left out because it fits nothing above: ${esc(CX.missed.join('; '))}.</p>` : ''}
     <button class="link" data-act="ctxMore" style="align-self:flex-start">${ic('plus')} Add more material</button></div>
-    <div class="sheet-f stack"><button class="btn ember" data-act="ctxSave" id="cxSave" ${kept ? '' : 'disabled'}>Save the ${kept} ticked as my own</button><p class="tiny muted" style="text-align:center">Nothing reaches a client: what you keep is what each new client gets once they accept.</p></div>`;
+    <div class="sheet-f stack"><button class="btn" data-act="ctxSave" id="cxSave" ${kept ? '' : 'disabled'}>Save the ${kept} ticked as my own</button><p class="tiny muted" style="text-align:center">Nothing reaches a client: what you keep is what each new client gets once they accept.</p></div>`;
 }
 A.ctxKeep = ({ id }) => {
   if (CX.keep.has(id)) CX.keep.delete(id);

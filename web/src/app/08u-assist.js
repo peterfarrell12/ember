@@ -633,7 +633,7 @@ A.runDone = async ({ id }) => {
     try {
       r.state = await (await cgApi()).runSend(r.id);
     } catch (e) {
-      return toast('That could not be changed. Check your connection.');
+      return toast('That could not be changed. Check your connection and try again.');
     }
   toast('Marked done.');
   auRedraw();
@@ -657,7 +657,7 @@ A.runSend = async ({ id }) => {
       }
       if (c && c.link) cgMsgs().catch(() => {});
     } catch (e) {
-      return toast('That could not be sent. Check your connection.');
+      return toast('That did not send. Check your connection and try again.');
     }
   toast(
     state === 'sent'
@@ -682,7 +682,7 @@ A.runSkip = async ({ id }) => {
       await (await cgApi()).runMark(r.id, 'skipped');
       r.state = 'skipped';
     } catch (e) {
-      return toast('That could not be changed. Check your connection.');
+      return toast('That could not be changed. Check your connection and try again.');
     }
   auRedraw();
 };
@@ -700,7 +700,7 @@ A.runEdit = async ({ id }) => {
       await (await cgApi()).runMark(r.id, 'edited');
       r.state = 'edited';
     } catch (e) {
-      return toast('That could not be opened. Check your connection.');
+      return toast('That could not be opened. Check your connection and try again.');
     }
   const text = String(r.body || ''),
     ckId = r.kind === 'answered' && /^a/.test(r.occ) ? r.occ.slice(1) : '';
@@ -751,7 +751,7 @@ function auBody() {
     log = runs.filter(r => r.state !== 'pending' && r.state !== 'drafting').slice(0, 15),
     off = new Set(auOffAll()),
     people = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (c.kind !== 'live' || c.link || !srv));
-  return `<p class="small">${srv ? 'Your rules run on Ember every fifteen minutes, whether or not you have Ember open.' : 'Your rules are checked whenever you have Ember open.'} With "Ask me first" on, what a rule prepares waits in your To do list for you to send, change or skip. Ember AI's drafts always wait for you.</p>
+  return `<p class="small">${srv ? 'Your rules run on Ember every fifteen minutes, whether or not you have Ember open.' : 'Your rules are checked whenever you have Ember open.'} With "Ask me first" on, what a rule prepares waits under Needs you list for you to send, change or skip. Ember AI's drafts always wait for you.</p>
     ${auChk('auPause', '', auPaused(), 'Pause every rule', 'Nothing new is prepared or sent until you turn this off')}
     ${rules.length ? `<div class="grp">Your rules</div>${rules.map(auRuleCard).join('')}` : ''}
     <button class="btn" data-act="auEdit">${ic('plus')} Add a rule</button>
@@ -841,7 +841,7 @@ A.auFlip = async ({ id, k }) => {
   try {
     await auSave({ ...r, [k]: !r[k] });
   } catch (e) {
-    return toast('That could not be saved. Check your connection.');
+    return toast('That did not save. Check your connection and try again.');
   }
   auRedraw();
   if (k === 'ask' && r.ask)
@@ -862,7 +862,7 @@ A.auDel = async ({ id }) => {
       saveCO();
     }
   } catch (e) {
-    return toast('That could not be removed. Check your connection.');
+    return toast('That could not be removed. Check your connection and try again.');
   }
   auRedraw();
 };
@@ -877,7 +877,7 @@ A.auPause = async () => {
       saveCO();
     }
   } catch (e) {
-    return toast('That could not be saved. Check your connection.');
+    return toast('That did not save. Check your connection and try again.');
   }
   auRedraw();
   toast(on ? 'Every rule is paused.' : 'Your rules are running again.');
@@ -896,7 +896,7 @@ A.auOffFlip = async ({ key }) => {
     } else CO.autoOff = [...off];
     saveCO();
   } catch (e) {
-    return toast('That could not be saved. Check your connection.');
+    return toast('That did not save. Check your connection and try again.');
   }
   auRedraw();
 };
@@ -924,7 +924,7 @@ A.auSet = async ({ id, noWelcome }) => {
         ask: true,
       });
   } catch (e) {
-    return toast('That could not be saved. Check your connection.');
+    return toast('That did not save. Check your connection and try again.');
   }
   auRedraw();
   toast(add.length + ' rule' + (add.length === 1 ? '' : 's') + ' added, each asking you first.');
@@ -978,11 +978,11 @@ function auEditBody() {
     }
     ${
       ai
-        ? `<p class="small">Ember AI writes a draft in the style you describe under How you write, from what this client shares. It waits in your To do list: nothing Ember AI writes is sent by itself.</p>`
+        ? `<p class="small">Ember AI writes a draft in the style you describe under How you write, from what this client shares. It waits under Needs you: nothing Ember AI writes is sent by itself.</p>`
         : `<label class="f">${e.act === 'coach' ? 'Your note to yourself' : e.act === 'msg' || e.act === 'remind' ? 'Your message' : 'A line to go with it (optional)'}<span class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="aueT" rows="4" maxlength="1200">${esc(e.body || '')}</textarea>${dictBtn('#aueT')}</span></label>
-      <p class="tiny muted">${e.act === 'coach' ? "Write {name} where the client's first name goes. It shows in your To do list on the day, and they never see it." : "Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing."}</p>`
+      <p class="tiny muted">${e.act === 'coach' ? "Write {name} where the client's first name goes. It shows under Needs you on the day, and they never see it." : "Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing."}</p>`
     }
-    ${e.act === 'coach' ? '' : auChk('aueAsk', '', ai || e.ask, 'Ask me first', ai ? 'Always, for Ember AI' : 'It waits in your To do list until you send it', ai)}`;
+    ${e.act === 'coach' ? '' : auChk('aueAsk', '', ai || e.ask, 'Ask me first', ai ? 'Always, for Ember AI' : 'It waits under Needs you until you send it', ai)}`;
 }
 /* keep what was typed when the editor is drawn again */
 function auEditKeep() {
@@ -1055,7 +1055,7 @@ A.auEditSave = async () => {
   try {
     await auSave({ ...e, body, arg, ask: e.act === 'coach' ? true : e.ask });
   } catch (x) {
-    return toast('That could not be saved. Check your connection.');
+    return toast('That did not save. Check your connection and try again.');
   }
   closeSheet();
   auRedraw();

@@ -72,7 +72,7 @@ function aiMemoryGroup() {
 function memBodyHtml() {
   if (!MEMO.rows)
     return MEMO.failed
-      ? `<p class="empty">What is saved could not be read. Check your connection.</p><button class="btn ghost" data-act="memRetry" style="align-self:center">Try again</button>`
+      ? `<p class="empty">What is saved could not be read. Check your connection and try again.</p><button class="btn ghost" data-act="memRetry" style="align-self:center">Try again</button>`
       : `<div class="busy"><div class="spinner"></div>Reading what is saved</div>`;
   const facts = MEMO.rows.filter(r => r.kind === 'fact'),
     avoid = MEMO.rows.filter(r => r.kind === 'avoid'),
@@ -134,7 +134,7 @@ async function memSave(line) {
     return true;
   } catch (e) {
     const m = String((e && e.message) || '');
-    toast(MEM_WHY[Object.keys(MEM_WHY).find(k => m.includes(k)) || ''] || 'That could not be saved. Try again.');
+    toast(MEM_WHY[Object.keys(MEM_WHY).find(k => m.includes(k)) || ''] || 'That did not save. Try again.');
     return false;
   }
 }
@@ -201,7 +201,7 @@ A.memOffer = ({ t }) => {
     `${sh('Remember this')}<div class="sheet-b stack" id="memOffer"><p class="small muted">Ember AI remembers only what you save here. Write it as a fact about your business or how you write, not about a person.</p>
       <div class="seg" role="group" aria-label="What it is"><button data-act="memOfferKind" data-kind="fact" aria-pressed="${o.kind === 'fact'}">A fact about my business</button><button data-act="memOfferKind" data-kind="avoid" aria-pressed="${o.kind === 'avoid'}">A word I never use</button></div>
       <label class="f">What to remember<textarea class="inp" id="memOfferT" rows="3" maxlength="${MEM_MAX.fact}">${esc(o.t)}</textarea></label></div>
-    <div class="sheet-f stack"><button class="btn ember" data-act="memOfferGo" id="memOfferGo">Save</button><button class="btn ghost" data-act="close">Not now</button></div>`,
+    <div class="sheet-f stack"><button class="btn" data-act="memOfferGo" id="memOfferGo">Save</button><button class="btn ghost" data-act="close">Not now</button></div>`,
   );
 };
 A.memOfferKind = ({ kind }) =>

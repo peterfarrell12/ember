@@ -22,7 +22,7 @@ async function rmLoad() {
     RM.list = await (await rmApi()).board();
     RM.err = '';
   } catch (e) {
-    RM.err = 'The list could not be loaded. Check your connection.';
+    RM.err = 'The list could not be loaded. Check your connection and try again.';
   }
   RM.busy = false;
   rmRender();

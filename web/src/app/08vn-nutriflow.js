@@ -214,7 +214,7 @@ function nfPlanDraw() {
   }
   if (LIB.items === null) {
     libLoad().then(() => $('#nfPlan') && nfPlanDraw());
-    box.innerHTML = `${head}<p class="small muted">Loading your meal plans…</p>`;
+    box.innerHTML = `${head}<p class="small muted">Loading your meal plans</p>`;
     return;
   }
   const cur = mpOfClient(c),
@@ -559,7 +559,7 @@ A.skAssignGo = async ({ sid }) => {
   if (lbIsTab(S.tab)) render();
   if ($('#ccBody')) renderClient();
   toast(
-    n ? `${t.n} assigned to ${ktPlural(n, 'client')}.` : 'Nothing was sent. Check your connection.',
+    n ? `${t.n} assigned to ${ktPlural(n, 'client')}.` : 'Nothing was sent. Check your connection and try again.',
     n ? 'good' : '',
   );
 };

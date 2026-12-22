@@ -153,7 +153,7 @@ const tmHead = (title, sub, right = '') => {
   return (
     (coDesk()
       ? cdHead(title, sub, r)
-      : `<div class="between tm-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${r}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`) +
+      : `<div class="between tm-h"><h2 class="sec-h pg-t">${title}</h2><div class="row" style="gap:8px">${r}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`) +
     ahWelcome('team')
   );
 };
@@ -401,7 +401,7 @@ A.tmRoleAsk = ({ id }) => {
   const m = tmOwner() && TM.mine.members.find(x => x.id === id && x.status === 'active');
   if (!m) return;
   openSheet(
-    `${sh('What ' + (m.name || 'they') + ' does')}<div class="sheet-b">${tmRoleChecks(rolesOf(m))}<p class="tiny muted">Someone who still has clients stays a coach: move their clients first, from Moves.</p></div><div class="sheet-f"><button class="btn ember" data-act="tmRoleGo" data-id="${esc(m.id)}">Save</button></div>`,
+    `${sh('What ' + (m.name || 'they') + ' does')}<div class="sheet-b">${tmRoleChecks(rolesOf(m))}<p class="tiny muted">Someone who still has clients stays a coach: move their clients first, from Moves.</p></div><div class="sheet-f"><button class="btn" data-act="tmRoleGo" data-id="${esc(m.id)}">Save</button></div>`,
   );
 };
 A.tmRoleGo = async ({ id }, el) => {
@@ -653,7 +653,7 @@ A.tmEdit = () => {
   if (!tmOwner()) return;
   const t = TM.mine;
   openSheet(
-    `${sh('Your team')}<div class="sheet-b"><label class="f">The team’s name<input class="inp" id="tmName" maxlength="40" value="${esc(t.name)}"></label><label class="f">Your name, as coaches and clients read it<input class="inp" id="tmMe" maxlength="40" value="${esc(t.owner_name)}"></label><button class="link" data-act="tmDropAsk" style="align-self:flex-start;color:var(--bad)">Close the team</button></div><div class="sheet-f"><button class="btn ember" data-act="tmSave">Save</button></div>`,
+    `${sh('Your team')}<div class="sheet-b"><label class="f">The team’s name<input class="inp" id="tmName" maxlength="40" value="${esc(t.name)}"></label><label class="f">Your name, as coaches and clients read it<input class="inp" id="tmMe" maxlength="40" value="${esc(t.owner_name)}"></label><button class="link" data-act="tmDropAsk" style="align-self:flex-start;color:var(--bad)">Close the team</button></div><div class="sheet-f"><button class="btn" data-act="tmSave">Save</button></div>`,
   );
 };
 A.tmSave = async (d, el) => {
@@ -866,7 +866,7 @@ function tmChat(c) {
 }
 function tmChatRows(c) {
   const th = TM.th[c.link];
-  if (!th) return `<p class="empty">Fetching the conversation.</p>`;
+  if (!th) return `<p class="empty">Fetching the conversation</p>`;
   if (!th.length) return `<p class="empty">Nothing said yet.</p>`;
   return msgRuns(th.slice(-80), {
     mine: 'o',

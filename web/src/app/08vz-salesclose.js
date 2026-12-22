@@ -328,7 +328,7 @@ function slxSaleCard(l) {
   if (l.kind !== 'won') return '';
   if (!(l.id in SLX.sale)) {
     slxSaleLoad(l.id).then(() => SLS.open === l.id && slRedraw());
-    return `<section class="card stack" id="slxSale"><h2>The sale</h2><p class="small muted">Opening it.</p></section>`;
+    return `<section class="card stack" id="slxSale"><h2>The sale</h2><p class="small muted">Opening it</p></section>`;
   }
   const s = SLX.sale[l.id];
   if (!s) return '';
@@ -902,7 +902,7 @@ A.slOffers = () => {
       .then(() => $('#slxOff') && slxOffDraw())
       .catch(() => {});
   openSheet(
-    `${sh('Your packages')}<div class="sheet-b stack" id="slxOff"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slxOffSave" id="slxOffSave">Save</button></div>`,
+    `${sh('Your packages')}<div class="sheet-b stack" id="slxOff"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="slxOffSave" id="slxOffSave">Save</button></div>`,
   );
   slxOffDraw();
 };

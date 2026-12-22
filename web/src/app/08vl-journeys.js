@@ -9,7 +9,7 @@
 const JR_SUB =
   'A route to travel together. Each habit kept takes a client further; everyone can reach the finish and nobody is ranked.';
 const jrNewBtn = () =>
-  grOn() ? `<button class="btn sm ember" data-act="jrNew" data-tour="jr.new">${ic('plus')} New journey</button>` : '';
+  grOn() ? `<button class="btn sm ember" data-act="jrNew" data-tour="jr.new">${ic('plus')} New challenge</button>` : '';
 
 /* where a journey is, in a line */
 function jrWhen(j) {
@@ -46,7 +46,7 @@ function jrState(j) {
 
 function jrPage() {
   if (!grOn() && !grSampleJ())
-    return `${libHead('Journeys', '', '')}<p class="empty">Journeys work between real accounts: sign in, and invite a client.</p>`;
+    return `${libHead('Challenges', '', '')}<p class="empty">Challenges work between real accounts: sign in, and invite a client.</p>`;
   if (grOn() && GR.list === null) grLoad();
   const j = GR.jopen && grFind(GR.jopen);
   if (j && grIsJ(j)) return jrOne(j);
@@ -61,16 +61,16 @@ function jrList() {
     sorted = js
       .map(j => ({ j, s: challengeState(cleanChallenge(j.challenge), today()) }))
       .sort((a, b) => order[a.s] - order[b.s]);
-  const head = coDesk() ? cdHead('Journeys', JR_SUB, jrNewBtn()) : libHead('Journeys', JR_SUB, jrNewBtn());
+  const head = coDesk() ? cdHead('Challenges', JR_SUB, jrNewBtn()) : libHead('Challenges', JR_SUB, jrNewBtn());
   if (!js.length)
     return `${head}${
       grOn() && GR.list === null
-        ? '<p class="empty">Loading your journeys.</p>'
-        : `<section class="card stack"><h2>Start your first journey</h2><p class="small muted">Pick a route, the dates and which habits count, then who it is for: chosen clients, a tag, everyone or a group chat's members. Each client says yes first and chooses the name others see.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="jrNew">${ic('flag')} New journey</button></div>` : ''}</section>`
+        ? '<p class="empty">Loading your challenges</p>'
+        : `<section class="card stack"><h2>Start your first challenge</h2><p class="small muted">Pick a route, the dates and which habits count, then who it is for: chosen clients, a tag, everyone or a group chat's members. Each client says yes first and chooses the name others see.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="jrNew">${ic('flag')} New challenge</button></div>` : ''}</section>`
     }${echCoachCard()}${jrFoot}`;
   return `${head}<div class="jr-list" data-tour="jr.list">${sorted.map(({ j }) => jrCard(j)).join('')}</div>${echCoachCard()}${jrFoot}`;
 }
-const jrFoot = `<p class="tiny muted">A journey counts behaviours only: never weight lost or calories under a target. Strava never counts, and a workout only WHOOP recorded does not count as movement. Nobody is ranked.</p>`;
+const jrFoot = `<p class="tiny muted">A challenge counts behaviours only: never weight lost or calories under a target. Strava never counts, and a workout only WHOOP recorded does not count as movement. Nobody is ranked.</p>`;
 function jrCard(j) {
   if (!j.sample && !GR.one[j.id]) grLoadOne(j).catch(() => {});
   const s = jrState(j),
@@ -96,13 +96,13 @@ function jrOne(j) {
     btns = `${chat ? `<button class="btn sm ghost" data-act="grOpen" data-id="${chat.id}">${ic('chat')} Open the group chat</button>` : ''}${
       j.sample
         ? ''
-        : `<button class="btn sm ghost" data-act="grCh" data-id="${j.id}">${ic('edit')} Change</button><button class="btn sm ghost" data-act="grAsk" data-id="${j.id}">${ic('users')} Ask clients</button><button class="btn sm ghost" data-act="grClose" data-id="${j.id}">${j.closed ? 'Open again' : 'Close'}</button><button class="icon-btn" data-act="grDel" data-id="${j.id}" aria-label="Delete the journey">${ic('trash')}</button>`
+        : `<button class="btn sm ghost" data-act="grCh" data-id="${j.id}">${ic('edit')} Change</button><button class="btn sm ghost" data-act="grAsk" data-id="${j.id}">${ic('users')} Ask clients</button><button class="btn sm ghost" data-act="grClose" data-id="${j.id}">${j.closed ? 'Open again' : 'Close'}</button><button class="icon-btn" data-act="grDel" data-id="${j.id}" aria-label="Delete the challenge">${ic('trash')}</button>`
     }`,
-    back = `<button class="link jr-back" data-act="jrBack">${ic('chev-l')} Journeys</button>`,
+    back = `<button class="link jr-back" data-act="jrBack">${ic('chev-l')} Challenges</button>`,
     head = `<div class="jr-h">${back}<div class="between" style="gap:10px;flex-wrap:wrap;align-items:flex-start"><span style="min-width:0"><span class="row" style="gap:6px;flex-wrap:wrap"><h1 class="jr-n">${esc(j.name)}</h1>${j.sample ? '<span class="pill gold">Sample</span>' : ''}</span><span class="small muted" style="display:block">${esc(jrWhen(j))} · finish at ${fmt(s.finish)} km${s.ch.mode === 'together' ? ', travelled together' : ''} · for ${esc(jrFor(j))}</span></span><span class="row jr-btns" style="gap:6px;flex-wrap:wrap">${btns}</span></div></div>`,
-    banners = `${j.sample ? `<div class="banner">${ic('flag')}<span>A sample journey of your sample clients, with invented days. Nothing here is stored or sent.</span></div>` : ''}${j.closed ? `<div class="banner">${ic('lock')}<span>This journey is closed: members can still see it and no day is counted.</span></div>` : ''}`,
+    banners = `${j.sample ? `<div class="banner">${ic('flag')}<span>A sample challenge of your sample clients, with invented days. Nothing here is stored or sent.</span></div>` : ''}${j.closed ? `<div class="banner">${ic('lock')}<span>This challenge is closed: members can still see it and no day is counted.</span></div>` : ''}`,
     stats = `<div class="dash-stats gr-stats jr-stats" data-tour="jr.stats"><div class="stat"><div class="num">${s.joined.length}</div><span>Travelling</span></div><div class="stat"><div class="num">${s.quiet.length}</div><span>Gone quiet</span></div><div class="stat"><div class="num">${s.ch.mode === 'together' ? fmt(s.total) + ' km' : s.done.length}</div><span>${s.ch.mode === 'together' ? 'Together so far' : 'Reached the finish'}</span></div><div class="stat"><div class="num">${s.so}</div><span>Days in, of ${s.ch.days}</span></div></div>`,
-    map = `<section class="card stack" data-tour="jr.map"><h2>The map</h2>${grMap(s.ch, s.finish, s.ch.mode === 'together' ? [{ name: 'Everyone', km: s.total, way: 0, me: true }] : people, { label: 'Where each member is on the route' })}${grLegend(s.ch.counts)}${s.ch.mode === 'together' ? '' : `<div class="jr-team"><span class="small muted">Team total</span><b>${fmt(s.total)} km</b><small class="muted">Everyone on the journey, added up. Members see it too once three or more are on the map, leaving out anyone who travels privately.</small></div>`}<p class="tiny muted">Members see the map with each other's chosen names and how they travel this week, never each other's figures. Those who travel privately are on your map only.</p></section>`,
+    map = `<section class="card stack" data-tour="jr.map"><h2>The map</h2>${grMap(s.ch, s.finish, s.ch.mode === 'together' ? [{ name: 'Everyone', km: s.total, way: 0, me: true }] : people, { label: 'Where each member is on the route' })}${grLegend(s.ch.counts)}${s.ch.mode === 'together' ? '' : `<div class="jr-team"><span class="small muted">Team total</span><b>${fmt(s.total)} km</b><small class="muted">Everyone on the challenge, added up. Members see it too once three or more are on the map, leaving out anyone who travels privately.</small></div>`}<p class="tiny muted">Members see the map with each other's chosen names and how they travel this week, never each other's figures. Those who travel privately are on your map only.</p></section>`,
     quiet =
       s.st === 'on'
         ? `<section class="card stack" data-tour="jr.quiet"><h2>Gone quiet</h2>${
@@ -114,7 +114,7 @@ function jrOne(j) {
                   )
                   .join('')
               : '<p class="small muted">Everyone has counted something in the last three days.</p>'
-          }<p class="tiny muted">Nothing counted for three days. A message goes to them on their own, never to the journey.</p></section>`
+          }<p class="tiny muted">Nothing counted for three days. A message goes to them on their own, never to the challenge.</p></section>`
         : '',
     asked = s.asked.length
       ? `<section class="card stack"><h2>Asked, no answer yet</h2><p class="small">${s.asked.map(m => esc(real(m))).join(', ')}</p><p class="tiny muted">They see the invitation in their Coach space until they answer.</p></section>`
@@ -124,7 +124,7 @@ function jrOne(j) {
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       .map(m => {
         const t = s.t(m);
-        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${stampsOf(s.ch, s.finish, t.km, [], s.st !== 'soon').filter(x => x.got).length} of ${routeOf(s.ch.route).marks.length}</td><td>${t.week ? wayIcon(wayOf(t.week).key) : '-'}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the journey">${ic('x')}</button>` : ''}</td></tr>`;
+        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${stampsOf(s.ch, s.finish, t.km, [], s.st !== 'soon').filter(x => x.got).length} of ${routeOf(s.ch.route).marks.length}</td><td>${t.week ? wayIcon(wayOf(t.week).key) : '-'}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the challenge">${ic('x')}</button>` : ''}</td></tr>`;
       })
       .join(''),
     table = `<section class="card stack jr-who"><h2>Everyone on it</h2>${
@@ -200,14 +200,14 @@ function jrStepHtml() {
     )}</div><div id="grPick">${jrPickHtml()}</div><p class="tiny muted">Each client is asked first and joins under a name they choose. They can travel privately, on your map only.</p>`;
   }
   const last = w.step === JR_STEPS.length;
-  return `${sh('New journey')}<div class="sheet-b stack" id="jrB">${rail}${body}</div><div class="sheet-f">${w.step > 1 ? `<button class="btn ghost" data-act="jrStep" data-d="-1">Back</button>` : ''}<button class="btn ember" data-act="${last ? 'jrSave' : 'jrStep'}" data-d="1">${last ? 'Start the journey' : 'Next'}</button></div>`;
+  return `${sh('New challenge')}<div class="sheet-b stack" id="jrB">${rail}${body}</div><div class="sheet-f">${w.step > 1 ? `<button class="btn ghost" data-act="jrStep" data-d="-1">Back</button>` : ''}<button class="btn ember" data-act="${last ? 'jrSave' : 'jrStep'}" data-d="1">${last ? 'Start the challenge' : 'Next'}</button></div>`;
 }
 function jrPickHtml() {
   const w = GR.jr;
   if (w.who === 'all') return `<p class="small muted">Every client you have now, and each new one, is asked.</p>`;
   if (w.who === 'chat') {
     const chats = grChats().filter(g => !g.sample);
-    return `<div class="stack">${chats.map(g => `<button class="chk" data-act="jrChat" data-id="${g.id}" aria-pressed="${w.chat === g.id}"><span class="tb"></span><span>${esc(g.name)}<small class="muted" style="display:block;font-weight:400">${grJoined(g).length} joined</small></span></button>`).join('')}</div><p class="tiny muted">Its members are asked; anyone who joins the chat later can be asked from the journey.</p>`;
+    return `<div class="stack">${chats.map(g => `<button class="chk" data-act="jrChat" data-id="${g.id}" aria-pressed="${w.chat === g.id}"><span class="tb"></span><span>${esc(g.name)}<small class="muted" style="display:block;font-weight:400">${grJoined(g).length} joined</small></span></button>`).join('')}</div><p class="tiny muted">Its members are asked; anyone who joins the chat later can be asked from the challenge.</p>`;
   }
   return grPickHtml(libClients(), new Set(), w);
 }
@@ -301,7 +301,7 @@ A.jrSave = async (_, el) => {
     await grLoad(true);
     A.jrOpen({ id: j.id });
     grLoadOne(grFind(j.id)).catch(() => {});
-    toast('Journey started, and your clients asked', 'good');
+    toast('Challenge started, and your clients asked', 'good');
   } catch (e) {
     el.disabled = false;
     toast('That did not save. Check your connection and try again.');

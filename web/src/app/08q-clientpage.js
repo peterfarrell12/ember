@@ -117,7 +117,7 @@ const CV_PART = {
   tasks: 'Set daily tasks',
   habits: 'Changed their habits',
   supps: 'Changed their supplements',
-  extras: 'Changed their own vault',
+  extras: 'Changed their own guides and files',
   steps: 'Set steps and cardio',
   mealplan: 'Sent a meal plan',
   phases: 'Changed the phases',
@@ -733,7 +733,7 @@ function cvHabits(c, D) {
   }`;
 }
 function cvFiles(c) {
-  return `${cvPackages(c)}${cvCourses(c)}${cgListCard(c, 'extras')}<section class="card stack"><h2>Your vault</h2><p class="small muted">What every client of yours gets: links and notes in the folders you name.</p><button class="btn sm ghost" data-act="coVault" style="align-self:flex-start">${ic('db')} Open the vault</button></section>`;
+  return `${cvPackages(c)}${cvCourses(c)}${cgListCard(c, 'extras')}<section class="card stack"><h2>Your guides and files</h2><p class="small muted">What every client of yours gets: links and notes in the folders you name.</p><button class="btn sm ghost" data-act="coVault" style="align-self:flex-start">${ic('db')} Open Guides and files</button></section>`;
 }
 /* a client's phone number: the coach's own note of it, brought over with their list or typed here; never sent */
 function cvContact(c, D) {
@@ -768,7 +768,7 @@ function cvNotes(c, D) {
   return `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(D.first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : D.first + ': ') + lm.t) : 'Start the thread with ' + esc(D.me ? 'yourself' : D.first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
       ${cvContact(c, D)}
       ${/^u:/.test(c.id) ? callWordsCard('client', c.id.slice(2)) : ''}
-      <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" style="min-height:72px" placeholder="Only you see these"></textarea>
+      <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" aria-label="A note only you see" style="min-height:72px" placeholder="Only you see these"></textarea>
         <div class="row" style="gap:8px"><button class="btn sm" data-act="coSend" data-as="note">Save note</button>${dictBtn('#ccMsg')}</div>
         ${notes.map((m, i) => `<div class="entry" style="cursor:default"><span class="n" style="white-space:pre-wrap;font-weight:500">${esc(m.t)}</span><span class="k">${D.me ? '' : `<button class="link" data-act="cvPin" data-i="${i}">${D.rec.pin === m.t ? 'Pinned' : 'Pin'}</button>`}</span><span class="s">${niceDate(m.d)}</span></div>`).join('')}</section>
       ${

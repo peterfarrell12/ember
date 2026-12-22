@@ -340,7 +340,7 @@ export const CALL_TR_MIN = 200;
 /** Every sentence on these screens, in one place, drafted for the owner and Cillian to check. */
 export const AIDAY_WORDS = {
   dayHow:
-    'Your jobs for today, worked out from your To do: check-ins first, then messages, then leads. Ember AI drafts on a press; nothing is sent until you send it.',
+    'Your jobs for today, worked out from Needs you: check-ins first, then messages, then leads. Ember AI drafts on a press; nothing is sent until you send it.',
   draftKept: 'Drafted by Ember AI · not sent. Kept for 14 days, or until the job is done.',
   numbersHow:
     'Counted by Ember from your own records, as on Coach Command. Ember AI’s read uses only these figures: a line with any other number is taken out.',

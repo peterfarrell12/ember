@@ -21,7 +21,7 @@ function openAdd(ctx = {}) {
   openSheet(
     `${sh(ctx.title || 'Add', ADD.pick || ctx.first ? '' : `<span class="pill" id="addLeft"></span>`)}<div class="sheet-b" id="addBody">
     ${ctx.first ? obAddIntro() : ''}${ADD.pick ? '' : segHtml('addMeal', Object.entries(MEALS), ADD.meal)}
-    <div class="searchbar">${ic('search')}<input id="q" type="text" enterkeyhint="search" placeholder="${ADD.pick ? 'Search foods and brands' : 'Search a food, or type a whole meal'}" autocomplete="off" autocapitalize="off" spellcheck="false" data-on="q" value="${esc(ADD.q)}"><button class="icon-btn hide" id="qx" data-act="clearQ" aria-label="Clear search">${ic('x')}</button></div>
+    <div class="searchbar">${ic('search')}<input id="q" type="text" aria-label="Search foods" enterkeyhint="search" placeholder="${ADD.pick ? 'Search foods and brands' : 'Search a food, or type a whole meal'}" autocomplete="off" autocapitalize="off" spellcheck="false" data-on="q" value="${esc(ADD.q)}"><button class="icon-btn hide" id="qx" data-act="clearQ" aria-label="Clear search">${ic('x')}</button></div>
     ${
       ADD.pick
         ? ''

@@ -62,7 +62,7 @@ function mhkBodyHtml() {
     : '';
   const rows =
     list === null
-      ? `<p class="tiny muted">Reading…</p>`
+      ? `<p class="tiny muted">Reading</p>`
       : list.length
         ? list
             .map(

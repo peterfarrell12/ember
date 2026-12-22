@@ -228,7 +228,7 @@ test('the client is told who asks, who takes them on, what comes with them, and 
   assert.match(w.ckSub, /Off unless you tick it/);
   // a cycle is never passed on, and Library items from the old coach are not said to come along
   assert.match(w.keeps, /except a cycle you share/);
-  assert.match(w.keeps, /guides, files, meal plans and packages from Johnny do not/);
+  assert.match(w.keeps, /guides, files, meal plans and phases from Johnny do not/);
   assert.equal(w.note, 'A note for Liam from Cillian');
   assert.match(w.no, /take back a yes until the day/);
   assert.match(

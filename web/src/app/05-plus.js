@@ -191,7 +191,7 @@ A.addExercise = () => {
     )}</div>
     <label class="f">Active calories<input class="inp" id="exK" inputmode="numeric" data-on="exK"></label>
     <p class="small muted">Worked out from the activity, your weight and the time. These are calories on top of what you burn at rest. Type over the number if your watch says otherwise.</p>
-  </div><div class="sheet-f"><button class="btn ember" data-act="saveExercise">Save workout</button></div>`);
+  </div><div class="sheet-f"><button class="btn" data-act="saveExercise">Save workout</button></div>`);
   SEG.exInt = v => {
     EX.mult = +v;
     exUpdate();
@@ -589,7 +589,7 @@ function viewProgress() {
   // with an account the page opens on a summary and has a section switcher (prPage, 08wp-myprogress.js)
   if (mineOn() && navNew()) return prPage();
   const v = S.pv === 'sum' || !S.pv ? 'food' : S.pv;
-  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
+  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h pg-t">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],
@@ -708,7 +708,7 @@ function viewWeight(days) {
     <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p>${cyBandNote()}</section>
   ${goal}
   <div class="stat4"><div class="stat"><div class="num">${sg(c7)}</div><span>Last 7 days</span></div><div class="stat"><div class="num">${sg(c30)}</div><span>Last 30 days</span></div><div class="stat"><div class="num">${pace == null ? 'n/a' : (pace > 0 ? '+' : '') + r1(pace) + ' kg'}</div><span>Pace per week</span></div><div class="stat"><div class="num">${bmi}</div><span>BMI</span></div></div>
-  <section class="card stack"><h2>What you really burn</h2>${td}</section>
+  <section class="card stack"><h2>What you burn</h2>${td}</section>
   <section class="card"><div class="between"><h2>Weigh-ins</h2><button class="link" data-act="openConnections">Import</button></div>
     <div>${ts
       .slice(-8)
@@ -1440,7 +1440,7 @@ function ideasShow(busy, err) {
       return `<div class="card idea"><div class="between"><h2>${esc(x.title || 'Option ' + (i + 1))}</h2><span class="pill">${fmt(k)} kcal · ${r0(p)} g protein</span></div><p class="small fit ${fits ? 'ok' : 'no'}">${ic(fits ? 'check' : 'alert')}<span>${fits ? 'Fits. Leaves ' + fmt(Math.max(0, b.l.k - k)) + ' kcal for today' : 'Over ' + (IDEAS.menu ? 'what you have left' : 'the size you asked for') + ' by ' + fmt(over) + ' kcal'} · ${r0(sum('c100'))} g carbs, ${r0(sum('f100'))} g fat</span></p><p class="small muted">${esc(x.why || '')}</p><p class="small">${esc(x.items.map(it => (it.amount || r0(num(it.grams)) + ' g') + ' ' + it.name).join(', '))}</p><div class="row" style="gap:8px;flex-wrap:wrap">${num(x.mins) > 0 ? `<span class="pill">${ic('clock')} ${r0(num(x.mins))} min</span>` : ''}<span class="grow"></span>${IDEAS.menu ? '' : `<button class="btn sm ghost" data-act="ideaCook" data-i="${i}">${ic('book')} Recipe</button>`}<button class="btn sm" data-act="ideaLog" data-i="${i}">${ic('plus')} Log this</button></div></div>`;
     })
     .join('');
-  o.innerHTML = `<div class="stack">${cards}${busy ? `<div class="busy"><div class="spinner"></div>${IDEAS.opts.length ? 'Working on the next one' : busy}</div>` : ''}${err ? `<div class="card stack"><b>${IDEAS.opts.length ? 'That is all that came back.' : 'That did not work.'}</b><p class="small muted">${esc(err)}</p><button class="btn sm" data-act="ideasRetry" style="align-self:flex-start">Try again</button></div>` : ''}${IDEAS.opts.length && !busy && !IDEAS.menu ? `<button class="btn ghost" data-act="ideasGo">${ic('spark')} Three different ones</button>` : ''}${IDEAS.opts.length && !busy ? `<p class="tiny muted">Calories are estimates until you log a dish; each ingredient is then matched to the database where it can be.</p>` : ''}</div>`;
+  o.innerHTML = `<div class="stack">${cards}${busy ? `<div class="busy"><div class="spinner"></div>${IDEAS.opts.length ? 'Working on the next one' : busy}</div>` : ''}${err ? `<div class="card stack"><b>${IDEAS.opts.length ? 'That is all that came back.' : 'That did not work. Try again.'}</b><p class="small muted">${esc(err)}</p><button class="btn sm" data-act="ideasRetry" style="align-self:flex-start">Try again</button></div>` : ''}${IDEAS.opts.length && !busy && !IDEAS.menu ? `<button class="btn ghost" data-act="ideasGo">${ic('spark')} Three different ones</button>` : ''}${IDEAS.opts.length && !busy ? `<p class="tiny muted">Calories are estimates until you log a dish; each ingredient is then matched to the database where it can be.</p>` : ''}</div>`;
 }
 async function ideasRun(prompt, files) {
   if (!AI.sample) return toast('This needs Ember AI, which is not available in this view.');

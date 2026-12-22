@@ -314,7 +314,7 @@ function coSetSecs() {
 function coSettings() {
   const head = coDesk()
     ? cdHead('Settings', 'Your profile, what new clients get, and your account')
-    : `<h2 class="sec-h st-title">Settings</h2>`;
+    : `<h2 class="sec-h pg-t st-title">Settings</h2>`;
   return stPage(coSetSecs(), head);
 }
 
@@ -407,7 +407,7 @@ function coSetNew() {
       stLink(
         'coachSetup',
         CO.starter ? 'Run the set-up again' : 'Run the set-up',
-        'Describe your coaching and Ember AI drafts your welcome, forms and a first package for you to check',
+        'Describe your coaching and Ember AI drafts your welcome, forms and a first phase for you to check',
       ),
       AI.sample
         ? stLink(

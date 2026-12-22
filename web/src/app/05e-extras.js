@@ -243,7 +243,7 @@ A.weekReview = () => {
         ? `<p class="empty">Nothing was logged last week, so there is nothing to review yet. Log a few days this week and it will be here on Monday.</p>`
         : `<div class="stat4">${stat(r.logged.length + ' of 7', 'Days logged')}${stat(r.logged.length ? fmt(r.avg('k')) : '–', 'Average kcal, target ' + fmt(P.t.k))}${stat(r.inZone, 'Days in your zone')}${stat(r.logged.length ? r0(r.avg('p')) + ' g' : '–', 'Average protein, target ' + P.t.p + ' g')}</div>
     <div class="stat4">${stat(r.sess.length, 'Strength sessions')}${stat(r.mins, 'Active minutes')}${stat(dw == null ? '–' : (dw > 0 ? '+' : '') + dw + ' kg', 'Trend weight change')}${stat(r.w1 == null ? '–' : r1(r.w1) + ' kg', 'Trend weight now')}</div>
-    <div class="card" style="padding:4px 14px"><div class="list">${r.keys
+    <div><div class="list">${r.keys
       .map((k, i) => {
         const h = r.hs[i];
         return `<div class="res" style="cursor:default"><span class="n">${WD[i]} ${pdate(k).getDate()}</span><span class="k tn">${h && h.n ? fmt(h.k) + '<small> kcal</small>' : '<span class="muted">not logged</span>'}</span><span class="s">${h && h.n ? 'protein ' + r0(h.p) + ' g · carbs ' + r0(h.c) + ' g · fat ' + r0(h.f) + ' g' + (h.xm ? ' · ' + h.xm + ' min active' : '') : breakOn(k) ? 'on a break' : ''}</span></div>`;

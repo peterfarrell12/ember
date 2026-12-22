@@ -1569,8 +1569,8 @@ A.ready = () => {
   }
   const hn = heartNudge(P.hist, tk, addDays),
     filled = Object.keys(RD_SRCS).length;
-  openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${filled ? `<p class="small muted">${'Sleep filled in from ' + RD_SRC[Object.values(RD_SRCS)[0]] + '. Move a slider if it is not right, then add how you feel.'}</p>` : ''}${RD_F.map(([k, l, mn, mx, st]) => `<label class="f">${l}: <span><b id="rdV-${k}" style="color:var(--ink)"></b> <span class="tiny muted" id="rdS-${k}"></span></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
-    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn ember" data-act="readySave">Save check-in</button></div>`);
+  openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${filled ? `<p class="small muted">${'Sleep filled in from ' + RD_SRC[Object.values(RD_SRCS)[0]] + '. Move a slider if it is not right, then add how you feel.'}</p>` : ''}${RD_F.map(([k, l, mn, mx, st]) => `<label class="f"><span class="row" style="gap:5px">${l}: <span><b id="rdV-${k}" style="color:var(--ink)"></b> <span class="tiny muted" id="rdS-${k}"></span></span></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
+    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn" data-act="readySave">Save check-in</button></div>`);
   rdUpdate();
 };
 function rdUpdate() {

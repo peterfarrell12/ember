@@ -222,10 +222,10 @@ function slPage() {
   const desk = slDesk(),
     wrap = inner => `<div class="sl ${desk ? 'sl-desk' : ''}" id="slPage" data-tour="sales.page">${inner}</div>`;
   if (SLS.home === undefined)
-    return wrap(`${slHead('Sales', '')}<section class="card"><p class="empty">Opening your pipeline.</p></section>`);
+    return wrap(`${slHead('Sales', '')}<section class="card"><p class="empty">Opening your pipeline</p></section>`);
   if (SLS.home === null)
     return wrap(
-      `${slHead('Sales', '')}<section class="card stack"><p class="empty">Your pipeline could not be opened. Check your connection.</p><button class="btn ghost" data-act="slRetry" style="align-self:center">Try again</button></section>`,
+      `${slHead('Sales', '')}<section class="card stack"><p class="empty">Your pipeline could not be opened. Check your connection and try again.</p><button class="btn ghost" data-act="slRetry" style="align-self:center">Try again</button></section>`,
     );
   if (SLS.open && slLead(SLS.open)) return wrap(slOnePage());
   const view = slView();
@@ -281,7 +281,7 @@ function slPage() {
 const slHead = (title, sub, right = '') =>
   slDesk()
     ? cdHead(title, sub, right)
-    : `<div class="between sl-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${right}</div></div>${sub ? `<p class="small muted sl-sub">${sub}</p>` : ''}`;
+    : `<div class="between sl-h"><h2 class="sec-h pg-t">${title}</h2><div class="row" style="gap:8px">${right}</div></div>${sub ? `<p class="small muted sl-sub">${sub}</p>` : ''}`;
 const slBack = label => `<button class="link sl-back" data-act="slHome">${ic('chev-l')} ${esc(label)}</button>`;
 A.slRetry = () => {
   SLS.home = undefined;
@@ -980,7 +980,7 @@ A.slStages = () => {
     seatMoney: !!SLS.settings.seatMoney,
   };
   openSheet(
-    `${sh('Stages and settings')}<div class="sheet-b stack" id="slEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slEdSave" id="slEdSave">Save</button></div>`,
+    `${sh('Stages and settings')}<div class="sheet-b stack" id="slEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="slEdSave" id="slEdSave">Save</button></div>`,
   );
   slEdDraw();
 };
