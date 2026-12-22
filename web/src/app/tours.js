@@ -641,7 +641,7 @@ export const TOURS = {
             at: 'mkt.live',
             go: 'co.mktNew',
             t: 'What it brings',
-            s: 'On a sample, so nothing here is saved. What goes out in the next nine days, the leads that came from it, and how many places are filled.',
+            s: 'On a sample, so nothing here is saved. What is planned for the next nine days, the leads that came from it, and how many places are filled.',
           },
         },
         {

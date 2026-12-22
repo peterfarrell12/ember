@@ -61,7 +61,8 @@ as $$
     'offered', public.coach_post_offered((select auth.uid())),
     'connected', exists (select 1 from public.ig_links l where l.ws = (select auth.uid())),
     'live', case when public.coach_post_auto((select auth.uid())) then '["ig"]'::jsonb else '[]'::jsonb end,
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', p.piece, 'state', p.state, 'at', p.at, 'why', p.why))
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', p.piece, 'state', p.state, 'at', p.at, 'why', p.why)
+                          || case when p.state = 'queued' then jsonb_build_object('words', p.words) else '{}'::jsonb end)
                         from public.coach_posts p
                        where p.coach_id = (select auth.uid()) and p.at > now() - interval '120 days'), '[]'::jsonb));
 $$;
@@ -204,6 +205,8 @@ begin
     if c.at <= now() - interval '6 hours' then
       update public.coach_posts set state = 'failed', why = 'late', done_at = now(), updated_at = now()
        where coach_id = c.coach_id and piece = c.piece;
+      perform public.push_add(c.coach_id, 'post', 'post:late:' || c.piece || ':' || to_char(c.at, 'YYYYMMDDHH24MI'),
+        'Marketing', 'A post did not go out', 'post:' || c.piece, 'post:' || c.piece);
     else
       update public.coach_posts set state = 'told', done_at = now(), updated_at = now()
        where coach_id = c.coach_id and piece = c.piece;

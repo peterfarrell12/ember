@@ -282,6 +282,7 @@ A.mcWeek = async (d, el) => {
   if (!got || !got.ideas.length) return toast('Nothing usable came back. Try again.');
   got.days = weekDays(mcToday(), got.ideas.length);
   MC.ideas = got;
+  if (d && d.over) closeSheet(); // asked from a sheet of its own, which the ideas take the place of
   mcIdeasSheet();
 };
 A.mcWeekAll = () => {

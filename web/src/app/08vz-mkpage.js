@@ -214,12 +214,19 @@ A.mkpPublish = async () => {
   );
 };
 A.mkpPublishGo = async () => {
+  const open = WEB.pub !== undefined ? WEB.pub : !!(MH.live && MH.live.page === 'live');
   const b = $('#mkpPubGo');
   if (b) b.disabled = true;
   closeSheet();
   await A.wpPublish({ to: 'published' });
   MH.live = undefined;
   mhLoad(true);
+  // published while Ember's public pages are not open: what already works is said, with the way to share it
+  const slug = CG.page && CG.page.slug;
+  if (mnOn() && CG.page && CG.page.state === 'published' && !open && mqLeadOk())
+    openSheet(
+      `${sh('Your page is ready')}<div class="sheet-b stack" id="mqReady"><p>It opens to everyone once Ember switches public pages on. There is nothing more for you to do.</p><p>Your booking link works now, so people can pick a time for a free call today. Each one lands in Sales.</p><div class="bz-link"><span class="ell small">${esc(bookLink(slcBase(), slug, '').replace(/^https?:\/\//, ''))}</span></div></div><div class="sheet-f"><button class="btn" data-act="slcLinkCopy" data-u="${esc(bookLink(slcBase(), slug, ''))}" id="mqBkCopy">${ic('copy')} Copy booking link</button></div>`,
+    );
 };
 
 /* ---------- sharing: only once the page is live ---------- */

@@ -135,15 +135,17 @@ function campStandRpc(st, name, a) {
   // posts that go out by themselves (08vz-mktnew.js): the server's row a piece, as coach_post_put answers
   if (name === 'coach_posts_mine') return st.posts || { offered: false, connected: false, live: [], rows: [] };
   if (name === 'coach_post_put') {
+    if (st.posts && st.posts.lost) throw new Error('Failed to fetch');
     const at = Date.parse(a.p.at || '');
     if (!st.posts) return { no: 'empty' };
     if (!(at > Date.now())) return { no: 'past' };
     st.posts.rows = st.posts.rows.filter(r => r.id !== a.p.id);
-    st.posts.rows.push({ id: a.p.id, state: 'queued', at: a.p.at });
+    st.posts.rows.push({ id: a.p.id, state: 'queued', at: a.p.at, words: a.p.words });
     st.posted = (st.posted || []).concat([a.p]);
     return { ok: true, auto: a.p.k === 'post' && (a.p.to || []).includes('ig') && !!a.p.pic };
   }
   if (name === 'coach_post_drop') {
+    if (st.posts && st.posts.lost) throw new Error('Failed to fetch');
     if (st.posts) st.posts.rows = st.posts.rows.filter(r => r.id !== a.p_piece);
     return true;
   }
@@ -247,6 +249,7 @@ async function mkLoad(force) {
   if (MK.loading || !campAcct()) return;
   if (!force && MK.people !== undefined && Date.now() - MK.at < 20000) return;
   MK.loading = true;
+  const asked = Date.now();
   try {
     const [people, camps, fields, aud] = await Promise.all([
       mkRpc('mkt_contacts'),
@@ -256,6 +259,7 @@ async function mkLoad(force) {
     ]);
     MK.people = Array.isArray(people) ? people : [];
     MK.camps = Array.isArray(camps) ? camps : [];
+    MK.campsAt = Array.isArray(camps) ? asked : 0;
     MK.fields = fields || {};
     MK.ready = (aud && aud.ready) || '';
     MK.all = aud || null;

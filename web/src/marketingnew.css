@@ -352,8 +352,15 @@
     display: none;
   }
 }
-.mq-figs .card {
+.mq-figs .card,
+.mq.mq .mq-figs .card + .card {
   margin: 0;
+}
+@media (min-width: 640px) {
+  .mq-top > .btn {
+    width: auto;
+    flex: none;
+  }
 }
 .mq-two > .f,
 .mq-two .inp {
@@ -409,5 +416,21 @@
   .mq-bar-a .btn {
     width: auto;
     flex: none;
+  }
+}
+/* a post's or an email's buttons wrap on a narrow phone, with the main one the width of the sheet */
+@media (max-width: 480px) {
+  #mqEd ~ .sheet-f,
+  #mqMail ~ .sheet-f {
+    flex-wrap: wrap;
+  }
+  #mqEd ~ .sheet-f .btn,
+  #mqMail ~ .sheet-f .btn {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  #mqEd ~ .sheet-f .btn.ember,
+  #mqMail ~ .sheet-f .btn.ember {
+    flex-basis: 100%;
   }
 }

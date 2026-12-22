@@ -221,7 +221,7 @@ A.wpPreview = async () => {
 };
 async function wpSave(patch, said) {
   const api = await cgApi();
-  await api.savePage({ ...CG.page, ...patch });
+  await api.savePage({ ...((await api.myPage()) || CG.page), ...patch });
   CG.page = await api.myPage();
   render();
   if (said) toast(said, 'good');
@@ -305,18 +305,46 @@ function wpPatch() {
   out.look = WP_LOOKS.some(l => l[0] === v.look) ? v.look : 'clean';
   out.peek = v.peek !== false;
   if (WPE.inl) {
-    const book = t('book');
     out.name = t('name') || p.name || '';
     out.photo = photoOk(v.photo) ? v.photo : '';
     out.brand = v.brand || p.brand || '';
-    out.book = !book || /^https:\/\/[^\s<>"']{4,290}$/.test(book) ? book : p.book || '';
+    out.book = bookUrl(v.book) ?? (p.book || '');
     out.hid = v.hid || [];
   }
   return out;
 }
+/** a booking link as it was meant: `calendly.com/ann` has https:// put before it; null when it is no web address.
+ *  @param {unknown} x */
+function bookUrl(x) {
+  const t = String(x || '').trim(),
+    u = !t || /^https:\/\//i.test(t) ? t : 'https://' + t.replace(/^http:\/\//i, '');
+  return !u || /^https:\/\/[^\s<>"'/]+\.[^\s<>"']{2,280}$/i.test(u) ? u : null;
+}
+/* What was changed, and nothing else. `WPE.base` is the page as the editor opened on it, so a save never puts back
+   what another device, or another screen, has changed since. */
+const wpDiff = (now, base) =>
+  Object.fromEntries(
+    Object.entries(now).filter(([k, v]) => k !== '_b' && (!base || JSON.stringify(v) !== JSON.stringify(base[k]))),
+  );
+const wpDirty = () => Object.keys(wpDiff(wpPatch(), WPE.base)).length > 0;
+/* a draft of a published page's changes, laid over the page as it is now: only what the coach had changed */
+function wpRebase() {
+  const key = asKey('page', 'me'),
+    d = AS_DRAFTS && AS_DRAFTS[key];
+  if (!d) return;
+  try {
+    const was = JSON.parse(d.snap),
+      ch = wpDiff(was, was._b);
+    if (Object.keys(wpDiff({ ...WPE.base, ...ch }, WPE.base)).length)
+      d.snap = JSON.stringify({ ...WPE.base, ...ch, _b: WPE.base });
+    else asDraftDrop(key);
+  } catch (e) {
+    asDraftDrop(key);
+  }
+}
 /* a draft kept in the coach's account, laid back into the editor */
 function wpTake(d) {
-  for (const k of Object.keys(d)) if (!['ord', 'plans', 'faqs'].includes(k)) WPE.v[k] = d[k];
+  for (const k of Object.keys(d)) if (!['ord', 'plans', 'faqs', '_b'].includes(k)) WPE.v[k] = d[k];
   if (Array.isArray(d.ord)) WPE.ord = wpOrder(d.ord);
   if (Array.isArray(d.plans)) WPE.plans = cleanPlans(d.plans);
   if (Array.isArray(d.faqs)) WPE.faqs = cleanFaqs(d.faqs);
@@ -324,13 +352,18 @@ function wpTake(d) {
 }
 /* the page's record written as the coach works: no toast, and the page behind the sheet is drawn on closing */
 async function wpWrite(patch) {
+  const ed = WPE,
+    ch = wpDiff(patch, ed.base);
+  if (!Object.keys(ch).length) return;
   const api = await cgApi(),
-    was = CG.page || {},
+    was = (await api.myPage()) || CG.page || {},
     old = was.cover || '';
-  await api.savePage({ ...CG.page, ...patch });
-  CG.page = { ...CG.page, ...patch, cover: patch.cover || null };
-  if (old && old !== (patch.cover || '')) api.pageCoverDrop(old);
-  if (patch.name !== undefined && ['name', 'photo', 'brand'].some(k => (was[k] || '') !== (patch[k] || '')))
+  await api.savePage({ ...was, ...ch });
+  CG.page = { ...was, ...ch };
+  CG.page.cover = CG.page.cover || null;
+  ed.base = { ...ed.base, ...ch };
+  if (old && old !== (CG.page.cover || '')) api.pageCoverDrop(old);
+  if (['name', 'photo', 'brand'].some(k => ch[k] !== undefined && (was[k] || '') !== (ch[k] || '')))
     mqTellClients(CG.page);
 }
 /* one line under a card's name: what it holds now */
@@ -450,7 +483,10 @@ function wpEdStart(draft) {
     faqs: cleanFaqs(p.faqs),
     v: { ...p },
     open: { head: 1 },
+    inl: mnOn(), // on My page, or in a sheet of its own
   };
+  WPE.base = wpPatch();
+  if (asOn() && wpEdLive()) wpRebase();
   // a published page with changes waiting: the coach's own draft is what opens
   if (asOn() && wpEdLive()) asDraftInto('page', WPE);
   else if (asOn()) asDraftDrop(asKey('page', 'me'));

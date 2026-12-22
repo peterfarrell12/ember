@@ -159,6 +159,49 @@ try {
     await settle(pg, 500);
     assert.equal(await pg.locator('#wpGo:not([hidden])').count(), 0);
   });
+  await step('what another device changed meanwhile is kept, and only what was typed here is sent', async () => {
+    await open('about');
+    await admin.from('coach_pages').update({ offers: 'Changed on the phone.', open: false }).eq('coach_id', me.id);
+    await pg.fill('#wpS-about', 'I coach parents with one hour a week.');
+    await pg.waitForSelector('#wpGo:not([hidden])', { timeout: 8000 });
+    await pg.click('#wpGo');
+    await until('the change', async () => (await row()).about === 'I coach parents with one hour a week.');
+    assert.equal((await row()).offers, 'Changed on the phone.');
+    assert.equal((await row()).open, false);
+    // a draft waiting here is laid over a newer page, not in place of it
+    await pg.fill('#wpS-about', 'I coach busy parents.');
+    await pg.waitForSelector('#wpGo:not([hidden])', { timeout: 8000 });
+    await settle(pg, 1500);
+    await admin.from('coach_pages').update({ offers: 'Changed again.', open: true }).eq('coach_id', me.id);
+    await again();
+    await open('about');
+    assert.equal(await pg.inputValue('#wpS-about'), 'I coach busy parents.');
+    await open('offers');
+    assert.equal(await pg.inputValue('#wpS-offers'), 'Changed again.');
+    await pg.click('#wpGo');
+    await until('both', async () => (await row()).about === 'I coach busy parents.');
+    assert.equal((await row()).offers, 'Changed again.');
+  });
+  await step('coming back to My page shows what another device changed', async () => {
+    await pg.click('#mqTabs [data-v="promote"]');
+    await admin.from('coach_pages').update({ headline: 'A new line from the phone' }).eq('coach_id', me.id);
+    await pg.click('#mqTabs [data-v="page"]');
+    await until('the new line', async () => (await pg.inputValue('#wpH')) === 'A new line from the phone');
+    assert.equal(await pg.locator('#wpGo:not([hidden])').count(), 0, 'and nothing here says it is waiting');
+  });
+  await step('a booking link typed without https:// is mended, and what is no address is said', async () => {
+    await open('booking');
+    if (!(await pg.locator('#mqBook').count())) return console.log('      (Ember’s own booking is on)');
+    await pg.fill('#mqBook', 'calendly.com/aoife');
+    await pg.press('#mqBook', 'Tab');
+    assert.equal(await pg.inputValue('#mqBook'), 'https://calendly.com/aoife');
+    await pg.fill('#mqBook', 'ask me');
+    await pg.press('#mqBook', 'Tab');
+    assert.match(await pg.innerText('body'), /not a web address/);
+    await pg.fill('#mqBook', '');
+    await pg.press('#mqBook', 'Tab');
+    await settle(pg, 1500);
+  });
   await step('leaving and coming back keeps what is typed, and the old address leads to the new', async () => {
     await pg.click('#mqTabs [data-v="promote"]');
     await pg.waitForSelector('#mqStart');
@@ -208,6 +251,34 @@ try {
     await pg.waitForSelector('#snTable tbody tr');
     assert.match(await pg.innerText('#snTable'), /Orla/);
     await shot('sales-1440');
+  });
+  await step('a post waiting to go gets its link once the page has one to give', async () => {
+    await act(pg, 'tab', { tab: 'mkt' });
+    if (!(await pg.locator('#mqOne').count())) await pg.click('#mqWhat .mq-pm');
+    const piece = await pg.$eval('.mq-row .mq-what[data-act="mqOpen"]', e => e.dataset.id);
+    await pg.click('.mq-row .mq-what[data-act="mqOpen"]');
+    await pg.waitForSelector('#mqEd');
+    const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    await pg.fill('#mqW', 'Places are open.');
+    await pg.fill('#mqD', day);
+    await pg.click('#mqKeep');
+    await settle(pg, 900);
+    const { error } = await admin.from('coach_posts').insert({
+      coach_id: me.id,
+      piece,
+      k: 'post',
+      at: new Date(Date.now() + 3 * 864e5).toISOString(),
+      words: 'Places are open.',
+    });
+    if (error) throw error;
+    await L.fresh(pg, true);
+    await L.coachView(pg);
+    await act(pg, 'tab', { tab: 'mkt' });
+    await until('its link', async () =>
+      /^Places are open\.\n\nhttps?:/.test(
+        (await admin.from('coach_posts').select('words').eq('coach_id', me.id).single()).data.words,
+      ),
+    );
   });
   for (const [w, theme] of [
     [320, 'light'],

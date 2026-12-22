@@ -333,6 +333,14 @@ test("a post that does not go says why, and one that may have gone is not tried 
   });
   assert.equal(lost.why, "unsure");
   assert.equal(lost.calls.filter(c => c.url.includes("media_publish")).length, 1);
+  const says = async (status, out) =>
+    (await run({ status_code: () => [200, { status_code: "FINISHED" }], media_publish: () => [status, out], "/media": () => [200, { id: "box-1" }] })).why;
+  // only a plain refusal is a post that did not go: anything else may be up, and is never called a failure
+  assert.equal(await says(500, { error: { code: 2 } }), "unsure");
+  assert.equal(await says(400, { error: { code: 1 } }), "unsure");
+  assert.equal(await says(502, null), "unsure");
+  assert.equal(await says(200, {}), "unsure");
+  assert.equal(await says(403, { error: { code: 10 } }), "not_allowed");
 });
 
 test("posting is asked for only where it is offered, and is on only where Instagram named it", async () => {

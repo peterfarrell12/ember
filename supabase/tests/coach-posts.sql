@@ -69,6 +69,7 @@ begin
   r := public.coach_post_put(jsonb_build_object('id', 'p1', 'k', 'post', 'to', '["ig"]'::jsonb, 'at', now() + interval '1 day', 'words', 'Six places', 'pic', pic));
   assert (r ->> 'auto')::boolean, 'put back on the clock, and by itself';
   assert not (public.coach_post_put(jsonb_build_object('id', 'p2', 'k', 'post', 'to', '["ig"]'::jsonb, 'at', now() + interval '1 day', 'words', 'No picture')) ->> 'auto')::boolean, 'Instagram needs a picture';
+  assert (select x ->> 'words' from jsonb_array_elements(public.coach_posts_mine() -> 'rows') x where x ->> 'id' = 'p2') = 'No picture', 'the coach reads back what is waiting';
   reset role;
   update public.coach_posts set at = now() - interval '1 minute' where coach_id = me and piece = 'p1';
   perform public.coach_post_tick();
@@ -92,7 +93,9 @@ begin
   perform public.coach_post_tick();
   assert (select why from public.coach_posts where coach_id = me and piece = 'p3') = 'unsure', 'unsure';
   assert (select why from public.coach_posts where coach_id = me and piece = 'p4') = 'late', 'too late to send';
-  assert (select count(*) from public.push_queue where user_id = me and body = 'A post did not go out') = 1, 'the coach is told once';
+  assert (select count(*) from public.push_queue where user_id = me and body = 'A post did not go out') = 2, 'the coach is told of each, once';
+  perform public.coach_post_tick();
+  assert (select count(*) from public.push_queue where user_id = me and body = 'A post did not go out') = 2, 'and not again';
 
   -- another coach sees none of it
   perform pg_temp.as_user(other::text);

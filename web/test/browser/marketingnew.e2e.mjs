@@ -207,6 +207,48 @@ await step('all of it goes on the clock in one press', async () => {
   assert.equal(await pg.locator('.mq-row[data-st="draft"]').count(), 1);
   assert.equal((await pg.locator('.mq-row[data-st="draft"] [data-act="mqRead"]').count()) > 0, true);
 });
+const rows = () => pg.evaluate(() => window.__campStand.posts.rows.map(r => ({ id: r.id, words: r.words, at: r.at })));
+const lose = on => pg.evaluate(v => (window.__campStand.posts.lost = v), on);
+await step('a change to a post on the clock changes what goes out, and says so when it cannot', async () => {
+  const had = await rows();
+  await pg.click('.mq-row[data-st="sched"]:has-text("Three places for the new year") .mq-what');
+  await pg.fill('#mqW', 'Two places left now.');
+  await lose(true);
+  await pg.click('#mqKeep');
+  await settle(pg, 500);
+  assert.ok(await pg.locator('#mqEd').count(), 'the sheet stays, with the words in it');
+  assert.deepEqual(await rows(), had, 'the server still has the old one');
+  await lose(false);
+  await pg.click('#mqKeep');
+  await settle(pg, 500);
+  assert.ok((await rows()).some(r => /^Two places left now/.test(r.words)));
+  assert.equal((await rows()).length, had.length);
+});
+await step('no day, and it comes off the clock instead of going out as it was', async () => {
+  const had = (await rows()).length;
+  await pg.click('.mq-row[data-st="sched"]:has-text("Three places for the new year") .mq-what');
+  await pg.fill('#mqD', '');
+  await pg.click('#mqKeep');
+  await settle(pg, 500);
+  assert.equal((await rows()).length, had - 1);
+  await pg.click('.mq-row:has-text("Three places for the new year") .mq-what');
+  await pg.fill('#mqD', iso(3));
+  await pg.click('#mqSch');
+  await settle(pg, 700);
+  await shut(pg);
+  assert.equal((await rows()).length, had);
+});
+await step('finishing with no connection stops nothing and finishes nothing', async () => {
+  const had = (await rows()).length;
+  await lose(true);
+  await pg.click('#mqMenu');
+  await pg.click('.menu [data-act="mqEnd"]');
+  await settle(pg, 600);
+  assert.equal((await rows()).length, had);
+  assert.doesNotMatch(await text(pg, '#mqOne'), /Finished/);
+  assert.match(await pg.evaluate(() => document.body.innerText), /could not be stopped/);
+  await lose(false);
+});
 await step('the email opens to read, says who gets it, and cannot go before a test', async () => {
   await pg.click('.mq-row .btn[data-act="mqRead"]');
   await pg.waitForSelector('#mqMail');
@@ -219,7 +261,7 @@ await step('the email opens to read, says who gets it, and cannot go before a te
 await step('Promote lists what goes out next and what is being promoted, with figures over them', async () => {
   await pg.click('#mqBack');
   await pg.waitForSelector('#mqFigs');
-  assert.match(await text(pg, '#mqFigs'), /going out in the next nine days/);
+  assert.match(await text(pg, '#mqFigs'), /planned for the next nine days/);
   assert.match(await text(pg, '#mqFigs'), /0 of 3 ?places filled/);
   assert.match(await text(pg, '#mqWhat'), /places/);
   assert.ok((await pg.$$('#mqNext .mq-row')).length <= 4);

@@ -1338,6 +1338,13 @@ function cgLeaveLens(o) {
    to share, exactly as with a code. The page's colour also marks the coach's name in their clients' apps. */
 const cgPageLink = slug => siteBase() + '#c=' + slug;
 A.cgPage = () => {
+  // My page holds every part of it (08vz-mktpage.js), so there is one place to change it
+  if (mnOn() && guided()) {
+    closeAll();
+    if (CG.page && CG.page.slug) return mqPgEdit();
+    MK.v = 'page';
+    return A.tab({ tab: 'mkt' });
+  }
   const p = CG.page || {
     slug: '',
     name: P.coachName || '',

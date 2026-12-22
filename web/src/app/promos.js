@@ -86,6 +86,9 @@ export const toWords = (/** @type {string[]} */ to) => to.map(x => TO_NAMES[/** 
 /** where it goes, in words: the places it names, else the platform it was written for. @param {any} p */
 const whereTo = p => toWords(pieceTo(p)) || (p.pf && p.pf !== 'other' ? contentPf(p.pf) : 'Post');
 
+/** whether a post is on the server's clock, by its own mark or the server's row. @param {any} p @param {any} [row] */
+export const onClock = (p, row) => !!p.sch || !!(row && ['queued', 'sending'].includes(row.state));
+
 /**
  * Where one piece stands, from the piece itself, the server's row for it and its email.
  * done (posted), sent, sched (goes by itself), remind (the coach is reminded), draft (to write or to check), copy (the
@@ -107,7 +110,8 @@ export function pieceState(p, x = {}) {
   if (row && row.state === 'failed') return 'fail';
   const auto = k === 'post' && pieceTo(p, x.live || []).length > 0,
     has = !!(p.cap || p.hook);
-  if (p.sch) {
+  // the server's word counts too: an answer lost on the way back still leaves the post on its clock
+  if (onClock(p, row)) {
     if (auto) return Number.isFinite(at) && at < now - 36e5 ? 'missed' : 'sched';
     // one the coach posts by hand: a reminder until its time comes, then ready to copy for a day
     return at > now ? 'remind' : at > now - 864e5 ? 'copy' : 'missed';
@@ -124,10 +128,10 @@ export function pieceWhere(p, st) {
   if (st === 'missed') return 'Its time went by';
   if (k === 'story')
     return st === 'remind'
-      ? `Instagram story, ${t}. Your phone reminds you`
+      ? `Instagram story, ${t}. Ember reminds you`
       : ['Instagram story', t].filter(Boolean).join(', ');
   if (st === 'fail') return `${whereTo(p)}. It did not go out`;
-  if (st === 'remind') return `${whereTo(p)}, ${t}. Your phone reminds you`;
+  if (st === 'remind') return `${whereTo(p)}, ${t}. Ember reminds you`;
   return [whereTo(p), t].filter(Boolean).join(', ');
 }
 /** a day as it is read in a list. @param {string} d @param {string} today */
@@ -158,6 +162,91 @@ export const looseOf = (list, today, x) =>
   contentClean(list)
     .filter(p => !['done', 'sent'].includes(pieceState(p, x)) && (!p.d || p.d < today || p.d > dayOn(today, 9)))
     .sort(byDay);
+
+/** what has gone out, the newest first, for as long as it is worth looking back at. @param {unknown} list @param {string} today @param {any} x */
+export const goneOf = (list, today, x) =>
+  contentClean(list)
+    .filter(p => ['done', 'sent'].includes(pieceState(p, x)) && (!p.d || p.d >= dayOn(today, -60)))
+    .sort((a, b) => byDay(b, a));
+
+/* ---------- its emails, which can also be moved, stopped or deleted among all the emails ---------- */
+const p2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+const whenOf = (/** @type {unknown} */ iso) => {
+  const t = new Date(String(iso || ''));
+  return isNaN(+t)
+    ? null
+    : {
+        d: `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`,
+        tm: `${p2(t.getHours())}:${p2(t.getMinutes())}`,
+      };
+};
+/**
+ * The plan's emails brought to what the emails themselves say: the day and time one is set for, and gone once it is
+ * deleted. Answers the pieces to keep, or null when nothing changed.
+ * @param {unknown} list @param {any[]} camps every campaign the coach has, just read @param {number} [at] when they were read
+ */
+export function mailSync(list, camps, at = Date.now()) {
+  let n = 0;
+  const out = [];
+  for (const p of contentClean(list)) {
+    if (pieceKind(p) !== 'email' || !p.mail) {
+      out.push(p);
+      continue;
+    }
+    const c = camps.find(x => x.id === p.mail),
+      w = c && c.state === 'scheduled' ? whenOf(c.send_at) : null;
+    // one made while the list was being read is not a deleted one
+    if (!c && p.at < at - 6e4) n++;
+    else if (w && (w.d !== p.d || w.tm !== pieceTime(p))) {
+      n++;
+      out.push({ ...p, ...w });
+    } else out.push(p);
+  }
+  return n ? out : null;
+}
+/** the emails set to go that no piece of the plan names, as rows for Going out next. @param {unknown} list @param {any[]} camps */
+export function plannedMails(list, camps) {
+  const have = new Set(contentClean(list).map(p => p.mail));
+  return camps
+    .filter(c => c.state === 'scheduled' && !have.has(c.id) && whenOf(c.send_at))
+    .map(c => ({
+      id:
+        'cm' +
+        String(c.id)
+          .replace(/[^A-Za-z0-9]/g, '')
+          .slice(0, 20),
+      title: c.subject || c.name || 'An email',
+      cap: '',
+      hook: '',
+      k: 'email',
+      pf: 'email',
+      st: 'draft',
+      mail: c.id,
+      link: '',
+      at: 0,
+      ...whenOf(c.send_at),
+    }));
+}
+
+/**
+ * The posts waiting on the server whose link is no longer the one they should carry: the page went live, or was taken
+ * down. A post whose words on the server are not the plan's own is left alone: another device has changed it.
+ * @param {unknown} list @param {any[]} rows coach_posts_mine's @param {string[]} live @param {(p: any) => string} urlOf
+ * @param {number} [now]
+ */
+export function relinkOf(list, rows, live, urlOf, now = Date.now()) {
+  const by = new Map(contentClean(list).map(p => [p.id, p]));
+  return rows
+    .filter(r => r.state === 'queued' && typeof r.words === 'string')
+    .map(r => ({ r, p: by.get(r.id) }))
+    .filter(({ r, p }) => {
+      if (!p || !(pieceAt(p) > now + 9e4)) return false;
+      const own = postRow(p, { url: '', live }).words;
+      if (!own || !(r.words === own || r.words.startsWith(own + '\n\n'))) return false;
+      return postRow(p, { url: urlOf(p), live }).words !== r.words;
+    })
+    .map(x => x.p);
+}
 
 /* ---------- the figures ---------- */
 /**
@@ -270,7 +359,7 @@ export const PROMO_WORDS = {
   empty: 'Nothing planned. Start a promotion and Ember AI plans it for you.',
   plan: 'Nothing goes out until you say so.',
   story:
-    'A story with your link has to be finished in Instagram. Your phone reminds you, and one tap opens this with the words and link ready to copy.',
+    'A story with your link has to be finished in Instagram. Ember reminds you at the time, and one tap opens this with the words and link ready to copy.',
   hand: 'You post this one yourself. Ember has the words, the picture and the link ready to copy.',
 };
 

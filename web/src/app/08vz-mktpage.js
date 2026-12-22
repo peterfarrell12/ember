@@ -15,6 +15,29 @@ async function mqPgEdit(d = {}) {
   render();
   scrollTo(0, 0);
 }
+/* back on My page after a while: the page may have been changed on another device, or in another screen. Read again,
+   and only taken where nothing here is waiting or being typed. */
+async function mqPgFresh() {
+  const ed = WPE,
+    idle = () => MQ.pg && WPE === ed && !ed.ai && !wpDirty() && AV.st !== 'saving';
+  if (!Store.durable || !idle()) return;
+  let p = null;
+  try {
+    p = await (await cgApi()).myPage();
+  } catch (e) {}
+  const at = document.activeElement;
+  if (!p || !idle() || sheets.length || (at && at.closest('#wpEd') && at.matches('input, textarea'))) return;
+  const was = CG.page || {};
+  CG.page = p;
+  wpEdStart();
+  Object.assign(WPE, { open: ed.open, add: ed.add, look: ed.look });
+  const same = !Object.keys(wpDiff(WPE.base, ed.base)).length && !wpDirty();
+  if (same) WPE = ed;
+  if (!same || was.state !== p.state || was.open !== p.open || was.slug !== p.slug) {
+    WPE.fresh = true;
+    render();
+  }
+}
 /* leaving My page: what was typed a moment ago is saved, and the editor keeps what it holds */
 function mqLeave() {
   if (!MQ.pg) return;
@@ -94,7 +117,10 @@ function mqMine() {
   if (!p || !p.slug)
     return `<section class="card stack mq-start" id="mqNoPage"><h2>A page for your coaching</h2><p>One link for your bio: who you are, what you offer, and a way to book a free call or ask a question. Everyone who does lands in Sales.</p><div class="row wrap"><button class="btn ember" data-act="mkpBuild">${ic('spark')} Write it for me</button><button class="btn ghost" data-act="mqBlank">Start from a blank page</button></div></section>`;
   if (WPE.inl) {
-    if (MQ.pg) wpKeep();
+    // what is on the screen is typed back in, but not over a page that has just been read again
+    if (!MQ.pg) setTimeout(mqPgFresh, 0);
+    else if (!WPE.fresh) wpKeep();
+    WPE.fresh = false;
   } else {
     if (asOn() && !MQ.drafts) {
       asDraftsLoad().then(() => {
@@ -110,6 +136,13 @@ function mqMine() {
   if (!MQ.hear) {
     MQ.hear = true;
     wpEdHear(document, () => !!MQ.pg && !!WPE.inl);
+    document.addEventListener('change', e => {
+      const el = /** @type {HTMLInputElement} */ (e.target);
+      if (el.id !== 'mqBook' || !MQ.pg) return;
+      const u = bookUrl(el.value);
+      if (u !== null) el.value = u;
+      else toast('That is not a web address, so it is not saved. A booking link looks like calendly.com/yourname.');
+    });
   }
   if (WPE.v.hid === undefined) WPE.v.hid = p.hid || [];
   const v = WPE.v;
@@ -314,7 +347,7 @@ A.mqAddrGo = async d => {
   b.disabled = true;
   try {
     const api = await cgApi();
-    await api.savePage({ ...(CG.page || {}), name, slug });
+    await api.savePage({ ...((await api.myPage()) || CG.page || {}), name, slug });
     CG.page = await api.myPage();
     mqTellClients(CG.page);
     closeSheet();

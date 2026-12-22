@@ -21,6 +21,9 @@ const MQ = {
   mail: null, // the email in the sheet: { id, c, n }
   sample: null,
   linked: 0,
+  gone: false, // what has gone out, unfolded
+  tried: {}, // posts whose link was put right, so one that will not take is not tried again and again
+  relinking: false,
 };
 const MQ_KEY = 'ember:marketingNew';
 const mnOn = () => mhOn() && !!(LS.get(MQ_KEY) ?? FEATURES.marketingNew);
@@ -51,7 +54,8 @@ const mqRedraw = html => {
 
 /* ---------- what it draws from ---------- */
 const mqPromos = () => (MQ.sample ? MQ.sample.promos : promosClean(CO.promos));
-const mqList = () => (MQ.sample ? MQ.sample.list : mcList());
+/* the plan, with the emails set to go that were written among all the emails and not here */
+const mqList = () => (MQ.sample ? MQ.sample.list : [...mcList(), ...plannedMails(mcList(), MK.camps || [])]);
 const mqRes = () => (MQ.sample ? MQ.sample.res : MQ.res);
 const mqLive = () => (MQ.sample ? ['ig'] : (MQ.posts && MQ.posts.live) || []);
 const mqMailOk = () => !!(MH.live && MH.live.email === 'live');
@@ -60,6 +64,7 @@ const mqX = () => ({
   rows: Object.fromEntries((!MQ.sample && MQ.posts && MQ.posts.rows ? MQ.posts.rows : []).map(r => [r.id, r])),
   camps: MQ.sample ? [] : MK.camps || [],
 });
+const mqOnClock = p => onClock(p, mqX().rows[p.id]);
 const mqPromo = id => mqPromos().find(p => p.id === id);
 const mqNo = () => MQ.sample && (toast('This is a sample. Go back to your own to do that.'), true);
 function mqSavePromo(p) {
@@ -111,6 +116,44 @@ function mqPosted() {
       n++;
     }
   if (n) mcSave(list);
+}
+/* an email moved, stopped or deleted among all the emails is the same on the plan */
+function mqMails() {
+  if (!MK.campsAt || MK.campsAt === MQ.mailsAt) return;
+  MQ.mailsAt = MK.campsAt;
+  const list = mailSync(mcList(), MK.camps || [], MK.campsAt);
+  if (list) mcSave(list);
+}
+/* A post waiting on the server carries the link as it was when it was scheduled. Once the page goes live, or is taken
+   down, each is put back with the link it should have. Only when everything a link depends on has been read: an
+   answer still on its way must never take a good link off. */
+const mqLinkSure = () =>
+  CG.page !== undefined &&
+  (WEB.pub !== undefined || !!MH.live) &&
+  !!SLC.state &&
+  !!WPD.items &&
+  !!SLS.home &&
+  !!(MQ.posts && MQ.posts.rows);
+async function mqRelink() {
+  if (MQ.relinking || MQ.busy || MQ.sample || sheets.length || !mqLinkSure()) return;
+  const todo = relinkOf(mcList(), MQ.posts.rows, mqLive(), mqUrlOf).filter(p => MQ.tried[p.id] !== mqUrlOf(p) + '|');
+  if (!todo.length) return;
+  MQ.relinking = true;
+  for (const p of todo) {
+    const url = mqUrlOf(p);
+    try {
+      const row = postRow(p, { url, live: mqLive() }),
+        r = await mkRpc('coach_post_put', { p: row });
+      MQ.tried[p.id] = url + '|';
+      if (r && r.ok) {
+        const s = MQ.posts.rows.find(x => x.id === p.id);
+        if (s) s.words = row.words;
+      }
+    } catch (e) {
+      break; // not reached: the next look tries again
+    }
+  }
+  MQ.relinking = false;
 }
 /* a promotion started before the coach had a page has its link made once there is one */
 async function mqLinks() {
@@ -182,6 +225,8 @@ function mqPage() {
   mqLoad();
   mqLinks();
   mcCarry();
+  mqMails();
+  setTimeout(mqRelink, 0);
   if (v !== 'page' && typeof mqLeave === 'function') mqLeave();
   const promote = v === 'promote',
     right = `<button class="icon-btn mq-help" data-act="mqHelp" id="mqHelp" data-tour="area.how" aria-label="Help with Marketing"><span class="sn-q" aria-hidden="true">?</span></button>${
@@ -279,7 +324,7 @@ function mqPromote() {
     t = topFigs(promos, res, out.length),
     some = promos.length > 0;
   const strip = some
-    ? `<div class="mq-fn" id="mqFigs" data-tour="mkt.live"><div><b>${t.out}</b><span>going out in the next nine days</span></div><button type="button" data-act="mqLeadsOf"><b>${t.leads}</b><span>${t.leads === 1 ? 'lead' : 'leads'} came from them</span></button><button type="button" data-act="${t.to ? 'mqPromo' : 'mqLeadsOf'}" data-id="${esc(t.to)}"><b>${t.goal ? `${t.won} of ${t.goal}` : t.won}</b><span>${t.goal ? 'places filled' : 'joined'}</span></button></div>`
+    ? `<div class="mq-fn" id="mqFigs" data-tour="mkt.live"><div><b>${t.out}</b><span>planned for the next nine days</span></div><button type="button" data-act="mqLeadsOf" data-all="1"><b>${t.leads}</b><span>${t.leads === 1 ? 'lead' : 'leads'} came from them</span></button><button type="button" data-act="${t.to ? 'mqPromo' : 'mqLeadsOf'}" data-id="${esc(t.to)}"><b>${t.goal ? `${t.won} of ${t.goal}` : t.won}</b><span>${t.goal ? 'places filled' : 'joined'}</span></button></div>`
     : '';
   const next = `<section class="mq-sec" id="mqNext" data-tour="mkt.next"><h2>Going out next</h2>${
     out.length
@@ -303,11 +348,24 @@ function mqPromote() {
   const rest = loose.length
     ? `<details class="mq-loose" id="mqLoose"><summary>${ic('chev-d')} ${loose.length} more with no day, or whose day went by</summary><div class="mq-rows">${loose.map(p => mqRow(p, x, true)).join('')}</div></details>`
     : '';
-  const mails =
-    !MQ.sample && (MK.camps || []).length
-      ? `<button class="link mq-foot" data-act="mkOpen" data-sub="camps" id="mqMails">All your emails</button>`
-      : '';
-  return `${mqSampleBar()}${mqPostLine()}${strip}${some ? next + what : what + (out.length ? next : '')}${rest}${mails}`;
+  const went = goneOf(list, today_, x),
+    gone = went.length
+      ? `<details class="mq-loose" id="mqGone"><summary>${ic('chev-d')} ${went.length} gone out</summary><div class="mq-rows">${went.map(p => mqRow(p, x, true)).join('')}</div></details>`
+      : '',
+    more = MQ.sample
+      ? []
+      : [
+          ...((MK.camps || []).length
+            ? ['<button class="link" data-act="mkOpen" data-sub="camps" id="mqMails">All your emails</button>']
+            : []),
+          ...((WEB.links || []).length
+            ? [
+                '<button class="link" data-act="mqTab" data-v="capture" id="mqAllLinks">All your links and what they brought</button>',
+              ]
+            : []),
+        ],
+    foot = more.length ? `<div class="row wrap mq-foot">${more.join('')}</div>` : '';
+  return `${mqSampleBar()}${mqPostLine()}${strip}${some ? next + what : what + (out.length ? next : '')}${rest}${gone}${foot}`;
 }
 const mqSampleBar = () =>
   MQ.sample
@@ -332,8 +390,10 @@ A.mqPromo = ({ id }) => {
 /* the people a promotion brought are Sales' own list, filtered by its link */
 A.mqLeadsOf = ({ id }) => {
   if (MQ.sample) return void mqNo();
-  const p = id && mqPromo(id);
-  A.slOpen(p ? { link: p.link, linkName: p.n } : {});
+  const p = id && mqPromo(id),
+    all = mqPromos().filter(x => x.link);
+  if (p) return A.slOpen({ link: p.link, linkName: p.n });
+  A.slOpen(all.length ? { link: all.map(x => x.link), linkName: 'any of your promotions' } : {});
 };
 
 /* ---------- one promotion ---------- */
@@ -349,7 +409,7 @@ function mqOne(p) {
   return `${mqSampleBar()}<div class="between mq-crumb"><button class="link mq-back" data-act="mqTab" data-v="promote" id="mqBack">${ic('chev-l')} All promotions</button><button class="icon-btn" data-act="mqMenu" data-id="${esc(p.id)}" id="mqMenu" aria-label="More for ${esc(p.n)}">${ic('more')}</button></div>
   <div class="mq-top" id="mqOne"><div><h2>${esc(p.n)}${st.k === 'run' ? '' : ` <span class="pill ${st.k === 'full' ? 'gold' : ''}">${st.w}</span>`}</h2><p class="small muted">${line}</p></div>${f.leads ? `<button class="btn" data-act="mqLeadsOf" data-id="${esc(p.id)}" id="mqSee">See the ${f.leads} ${f.leads === 1 ? 'lead' : 'leads'} in Sales</button>` : ''}</div>
   <div class="mq-figs"><div class="card"><b>${f.leads}</b><span class="small muted">${f.leads === 1 ? 'lead' : 'leads'}</span></div><div class="card"><b>${f.calls}</b><span class="small muted">had or booked a call</span></div><div class="card"><b>${p.goal ? `${f.won} of ${p.goal}` : f.won}</b><span class="small muted">${p.goal ? 'places filled' : 'joined'}</span></div></div>
-  <section class="mq-sec"><div class="between mq-sh"><h2>What goes out</h2>${todo.length && !MQ.sample ? `<button class="btn sm ember" data-act="mqAllGo" data-id="${esc(p.id)}" id="mqAllGo">${live ? 'Schedule' : 'Remind me of'} all ${todo.length}</button>` : ''}</div><div class="mq-rows">${rows.map(q => mqRow(q, x)).join('') || '<p class="muted">Nothing yet.</p>'}</div>${MQ.sample || p.end ? '' : `<button class="btn ghost mq-more" data-act="mqMore" data-id="${esc(p.id)}" id="mqMore">${ic('plus')} Add another</button>`}</section>`;
+  <section class="mq-sec"><div class="between mq-sh"><h2>What goes out</h2>${todo.length && !MQ.sample ? `<button class="btn sm ember" data-act="mqAllGo" data-id="${esc(p.id)}" id="mqAllGo">${live ? 'Schedule' : 'Remind me of'} ${todo.length === 1 ? 'the one left' : 'all ' + todo.length}</button>` : ''}</div><div class="mq-rows">${rows.map(q => mqRow(q, x)).join('') || '<p class="muted">Nothing yet.</p>'}</div>${MQ.sample || p.end ? '' : `<button class="btn ghost mq-more" data-act="mqMore" data-id="${esc(p.id)}" id="mqMore">${ic('plus')} Add another</button>`}</section>`;
 }
 /* what "all" would put on the clock: written, still to come, and not on it yet */
 const mqTodo = id => {
@@ -377,20 +437,35 @@ A.mqLinkCopy = ({ id }) => copyText(mqLink(mqPromo(id)), 'Link copied.');
 A.mqEnd = async ({ id }) => {
   const p = mqPromo(id);
   if (!p) return;
+  // what waits is stopped first: a promotion is never called finished while something of it is still set to go
+  if (!p.end) {
+    const left = await mqStopAll(id);
+    if (left) {
+      render();
+      return toast(mqLeft(left, 'finish'));
+    }
+  }
   mqSavePromo({ ...p, end: p.end ? 0 : 1, till: p.end && p.till && p.till < mcToday() ? '' : p.till });
-  if (!p.end) await mqStopAll(id);
   render();
   toast(p.end ? 'Running again.' : 'Finished. Anything still waiting to go out is stopped.');
 };
-/* everything of a promotion that has not gone out comes off the clock */
+const mqLeft = (n, what) =>
+  `${n === 1 ? 'One thing' : n + ' things'} could not be stopped and ${n === 1 ? 'is' : 'are'} still set to go out. Check your connection, then ${what} it again.`;
+/* everything of a promotion that has not gone out comes off the clock; answers how many could not be stopped */
 async function mqStopAll(id) {
+  let left = 0,
+    mail = 0;
   for (const p of piecesOf(mcList(), id)) {
     const st = pieceState(p, mqX());
-    if (pieceKind(p) === 'email' && st === 'sched')
-      await mkRpc('mkt_campaign_cancel', { p_id: p.mail }).catch(() => {});
-    if (p.sch && !['done', 'sent'].includes(st)) await mqStop(p);
+    if (['done', 'sent'].includes(st)) continue;
+    if (pieceKind(p) === 'email') {
+      if (st !== 'sched') continue;
+      mail++;
+      await mkRpc('mkt_campaign_cancel', { p_id: p.mail }).catch(() => left++);
+    } else if (mqOnClock(p) && (await mqTakeOff(p)) === 'net') left++;
   }
-  await mkLoad(true);
+  if (mail) await mkLoad(true);
+  return left;
 }
 A.mqDrop = ({ id }) => {
   const p = mqPromo(id),
@@ -401,7 +476,11 @@ A.mqDrop = ({ id }) => {
 };
 A.mqDropGo = async ({ id }, el) => {
   el.disabled = true;
-  await mqStopAll(id);
+  const left = await mqStopAll(id);
+  if (left) {
+    el.disabled = false;
+    return toast(mqLeft(left, 'delete'));
+  }
   CO.promos = promosClean(CO.promos).filter(p => p.id !== id);
   mcSave(mcList().filter(p => p.pm !== id));
   MQ.id = '';
@@ -418,9 +497,19 @@ A.mqEdit = ({ id }) => {
 A.mqEditGo = ({ id }) => {
   const n = $('#mqEn').value.trim();
   if (!n) return toast('Give it a name first.');
-  mqSavePromo({ ...mqPromo(id), n, goal: +$('#mqEg').value || 0, till: $('#mqEt').value });
+  const was = mqPromo(id);
+  mqSavePromo({ ...was, n, goal: +$('#mqEg').value || 0, till: $('#mqEt').value });
   closeAll();
   render();
+  // its link is listed under the promotion's name wherever links are
+  const l = was.n !== n && (WEB.links || []).find(x => x.code === was.link);
+  if (l && Store.durable && Store.uid)
+    cgApi()
+      .then(api => api.pageLinkSet(l.id, { label: n.slice(0, 40) }))
+      .then(() => {
+        l.label = n.slice(0, 40);
+      })
+      .catch(() => {});
 };
 
 /* ---------- a new promotion ---------- */
@@ -432,7 +521,7 @@ const mqKinds = () =>
   );
 A.mqNew = ({ k } = {}) => {
   if (mqNo()) return;
-  MQ.nw = { k: k || 'places', goal: 3, ref: '', n: '', about: '', busy: false };
+  MQ.nw = { k: k || 'places', goal: 3, ref: '', n: '', about: '', till: dayOn(mcToday(), PROMO_DAYS), busy: false };
   openSheet(mqNewHtml());
 };
 function mqNewHtml() {
@@ -455,8 +544,9 @@ function mqNewHtml() {
   ${w.k === 'event' ? `<label class="f">What is it called?<input class="inp" id="mqNn" maxlength="60" value="${esc(w.n)}" placeholder="Six week January challenge" autocomplete="off"></label>` : ''}
   ${list.length && (w.k !== 'event' || list.length) ? `<label class="f">${{ guide: 'Which one?', package: 'Which package?', event: 'Where people put their name down' }[w.k]}<select class="inp" id="mqNr">${w.k === 'event' ? '<option value="">Ask about coaching, on your page</option>' : ''}${list.map(([id, n]) => `<option value="${esc(id)}" ${w.ref === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
   ${w.k === 'guide' ? '' : `<label class="f">How many places?<input class="inp" id="mqNg" type="number" inputmode="numeric" min="0" max="500" value="${w.goal || ''}" placeholder="No limit"></label>`}
+  <label class="f">Last day<input class="inp" id="mqNt" type="date" min="${mcToday()}" value="${esc(w.till)}"></label>
   <label class="f"><span>Anything it should say <span class="muted">(if you like)</span></span><textarea class="inp" id="mqNa" rows="2" maxlength="400" placeholder="Twelve weeks, training and food, for people who sit at a desk">${esc(w.about)}</textarea></label>
-  <p class="small muted">${AI.sample ? `Ember AI drafts the posts${mqMailOk() ? ', the email' : ''} and the link, and puts them on your calendar. ${PROMO_WORDS.plan}` : `Ember puts three posts to write on your calendar, with one link. ${PROMO_WORDS.plan}`}</p></div>
+  <p class="small muted">${AI.sample ? `Ember AI drafts the posts${mqMailOk() ? ', the email' : ''} and the link, and puts them on your calendar. ${PROMO_WORDS.plan}` : `Ember puts three posts to write on your calendar, with one link. ${PROMO_WORDS.plan}`}</p>${AI.sample ? `<p class="tiny muted" id="mqNewAi">${esc(CONTENT_WORDS.aiNote)}</p>` : ''}</div>
   <div class="sheet-f"><button class="btn ember" data-act="mqGo" id="mqGo">${AI.sample ? ic('spark') + ' Plan it for me' : 'Start it'}</button></div>`;
 }
 function mqNewRead() {
@@ -466,12 +556,20 @@ function mqNewRead() {
   w.ref = v('mqNr') ?? w.ref;
   if ($('#mqNg')) w.goal = Math.max(0, Math.min(500, Math.round(+v('mqNg') || 0)));
   w.about = v('mqNa') ?? w.about;
+  w.till = v('mqNt') ?? w.till;
   return w;
 }
 A.mqKind = ({ k }) => {
   mqNewRead().k = k;
   MQ.nw.ref = '';
   mqRedraw(mqNewHtml());
+};
+/* a second one of the same name says so */
+const mqNameOf = n => {
+  const have = promosClean(CO.promos).map(p => p.n.toLowerCase());
+  let out = n;
+  for (let i = 2; n && have.includes(out.toLowerCase()); i++) out = `${n.slice(0, 56)} ${i}`;
+  return out;
 };
 const mqMonth = () =>
   new Date(mcToday() + 'T12:00:00').getDate() > 20
@@ -484,7 +582,8 @@ A.mqGo = async (d, el) => {
   const w = mqNewRead(),
     g = w.k === 'guide' && mqGuides().find(x => x.code === w.ref),
     o = w.k === 'package' && mqOffers().find(x => x.id === w.ref),
-    n = w.k === 'event' ? w.n.trim() : g ? g.title : o ? o.n : `${mqMonth()} places`;
+    n = mqNameOf(w.k === 'event' ? w.n.trim() : g ? g.title : o ? o.n : `${mqMonth()} places`);
+  if (w.till && w.till < mcToday()) return toast('Pick a last day still to come, or leave it empty.');
   if (!n) return toast('Give it a name first.');
   if (mcList().length > CONTENT_KEEP - 5) return toast(CONTENT_WORDS.full);
   if (promosClean(CO.promos).length >= PROMO_KEEP) return toast('Delete a promotion that is finished first.');
@@ -529,7 +628,7 @@ A.mqGo = async (d, el) => {
       ref: w.ref,
       link: promoCode(n, [...(WEB.links || []).map(l => l.code), ...promosClean(CO.promos).map(p => p.link)]),
       on: td,
-      till: dayOn(td, PROMO_DAYS),
+      till: w.till,
       at: Date.now(),
     }),
     mk = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -614,10 +713,12 @@ A.mqMore = async ({ id }, el) => {
         [
           'content_draft',
           {
-            ask: `One more post for "${p.n}" (${promoKind(p.k)[1].toLowerCase()}), different from these: ${rows.map(r => r.title).join('; ') || 'none yet'}`.slice(
-              0,
-              400,
-            ),
+            ask: `One more post for "${p.n}" (${promoKind(p.k)[1].toLowerCase()}), different from these: ${
+              rows
+                .filter(r => !r.win)
+                .map(r => r.title)
+                .join('; ') || 'none yet'
+            }`.slice(0, 400),
             page: mkPageWords(),
             avoid: mcAvoid(),
             n: '1',
@@ -661,13 +762,19 @@ A.mqOne1 = ({ k, win }) => {
       st: 'draft',
       d: dayOn(mcToday(), k === 'story' ? 1 : 2),
       link: '',
+      ...(w ? { win: 1 } : {}),
     },
     { isNew: true },
   );
 };
-A.mqWeek = async () => {
-  toast('Ember AI is thinking of five. It takes a few seconds.');
-  await A.mcWeek({}, document.createElement('button'));
+/* what Ember AI is told is said before it is asked */
+A.mqWeek = () =>
+  openSheet(
+    `${sh('Ideas for this week')}<div class="sheet-b stack"><p>Ember AI writes five ideas for your week. You keep the ones you like, and each goes on a day of its own.</p><p class="small muted" id="mqWeekNote">It is told four counts from your week (check-ins answered, new personal bests, new clients, clients coached), the names of your newest recipes and free download, and the words on your page. Never a name, or anything a client wrote.</p></div><div class="sheet-f"><button class="btn ember" data-act="mqWeekGo" id="mqWeekGo">${ic('spark')} Give me five ideas</button></div>`,
+  );
+A.mqWeekGo = async (d, el) => {
+  await A.mcWeek({ over: 1 }, el);
+  if (document.contains(el)) el.innerHTML = `${ic('spark')} Give me five ideas`;
 };
 
 /* ---------- one post ---------- */
@@ -705,13 +812,14 @@ function mqSheetHtml() {
     auto = mqAuto(p),
     st = isNew ? 'draft' : pieceState(p, mqX()),
     row = mqX().rows[p.id],
+    on = !isNew && onClock(p, row),
     done = st === 'done',
     links = !p.pm && CG.page && CG.page.slug ? mcLinks() : [],
     pm = p.pm && mqPromo(p.pm);
   return `${sh(isNew ? (story ? 'New story' : 'New post') : done ? 'Posted' : 'Check and schedule')}<div class="sheet-b stack" id="mqEd">
     ${MQ.ed.ai ? `<p class="banner">${ic('spark')}<span><b>Drafted by Ember AI.</b> Read every line: it is yours once it goes out.</span></p>` : ''}
     ${st === 'fail' ? `<p class="banner" id="mqWhy">${ic('alert')}<span>It did not go out. ${esc(POST_WHY[row && row.why] || POST_WHY.other)}</span></p>` : ''}
-    <div class="mq-pic"><div class="mq-pic-i ${story ? 'story' : ''}" id="mqPicI"></div>${done ? '' : `<div class="stack mq-pic-b"><button class="btn sm ghost" data-act="mqPicPick" id="mqPicPick">${ic('image')} Change picture</button>${p.pic && !/\/zz/.test(p.pic) ? `<button class="link" data-act="mqPicOff" id="mqPicOff">Use words on your colour</button>` : ''}${ptOn() ? `<button class="btn sm ghost" data-act="mqReword" id="mqReword">${ic('spark')} Reword</button>` : ''}</div>`}</div>
+    <div class="mq-pic"><div class="mq-pic-i ${story ? 'story' : ''}" id="mqPicI"></div>${done ? '' : `<div class="stack mq-pic-b"><button class="btn sm ghost" data-act="mqPicPick" id="mqPicPick">${ic('image')} Change picture</button>${p.pic && !/\/zz/.test(p.pic) ? `<button class="link" data-act="mqPicOff" id="mqPicOff">Use words on your colour</button>` : ''}${ptOn() && !p.win ? `<button class="btn sm ghost" data-act="mqReword" id="mqReword">${ic('spark')} Reword</button>` : ''}</div>`}</div>
     <label class="f">Headline, on the picture<input class="inp" id="mqT" data-on="mqT" maxlength="${CONTENT_MAX.title}" value="${esc(p.title)}" placeholder="Why I never skip a warm-up" autocomplete="off"></label>
     <label class="f">Words<textarea class="inp" id="mqW" rows="6" maxlength="${CONTENT_MAX.caption}" placeholder="What do you want to say?">${esc(p.cap)}</textarea></label>
     ${
@@ -728,8 +836,8 @@ function mqSheetHtml() {
     <p class="small muted" id="mqNote">${esc(mqNote(p, live, auto, pm))}</p></div>
     <div class="sheet-f">${isNew ? '' : `<button class="icon-btn" data-act="mqDel" id="mqDel" aria-label="Delete this">${ic('trash')}</button>`}${
       done
-        ? `<button class="btn ghost" data-act="mqCopy" data-id="${esc(p.id)}">${ic('copy')} Copy it again</button><button class="btn" data-act="mqKeep">Done</button>`
-        : `${isNew ? '' : `<button class="btn ghost" data-act="mqCopy" data-id="${esc(p.id)}" id="mqCp">${ic('copy')} Copy to post</button>`}${p.sch && ['sched', 'remind', 'copy'].includes(st) ? `<button class="btn ghost" data-act="mqStopGo" id="mqStop">Stop it</button><button class="btn" data-act="mqKeep" id="mqKeep">Save</button>` : `<button class="btn ghost" data-act="mqKeep" id="mqKeep">Save</button><button class="btn ember" data-act="mqSch" id="mqSch">${auto ? 'Schedule it' : 'Remind me then'}</button>`}`
+        ? `<button class="btn ghost" data-act="mqUnpost" data-id="${esc(p.id)}" id="mqUn">It was not posted</button><button class="btn ghost" data-act="mqCopy" data-id="${esc(p.id)}">${ic('copy')} Copy it again</button><button class="btn" data-act="mqKeep">Done</button>`
+        : `${isNew ? '' : `<button class="btn ghost" data-act="mqCopy" data-id="${esc(p.id)}" id="mqCp">${ic('copy')} Copy to post</button>`}${on && ['sched', 'remind', 'copy'].includes(st) ? `<button class="btn ghost" data-act="mqStopGo" id="mqStop">Stop it</button><button class="btn" data-act="mqKeep" id="mqKeep">Save</button>` : `<button class="btn ghost" data-act="mqKeep" id="mqKeep">Save</button><button class="btn ember" data-act="mqSch" id="mqSch">${auto ? 'Schedule it' : 'Remind me then'}</button>`}`
     }</div>`;
 }
 const mqNote = (p, live, auto, pm) => {
@@ -753,10 +861,12 @@ function mqEdRead() {
   if (!p.title && p.cap) p.title = p.cap.split(/[.!?\n]/)[0].slice(0, CONTENT_MAX.title);
   return p;
 }
+/** put away without a word of it kept: nothing to say, said. @param {any} p */
+const mqEmpty = p => !p.cap && !p.title && (toast('Write a few words first.'), true);
 /** kept on the plan; null with the reason said when it cannot be */
 function mqKeepIt() {
   const p = mqEdRead();
-  if (!p.cap && !p.title) return (toast('Write a few words first.'), null);
+  if (mqEmpty(p)) return null;
   const kept = mqPut(p.id ? p : { ...p, id: 'p' + Date.now().toString(36) });
   if (kept) {
     MQ.ed.p = { ...kept, tm: pieceTime(kept) };
@@ -777,21 +887,33 @@ I.mqT = el => {
 };
 A.mqKeep = async () => {
   if (MQ.sample) return closeAll();
-  const was = MQ.ed.p.sch,
-    isNew = MQ.ed.isNew,
-    p = mqKeepIt();
-  if (!p) return;
-  // changed while it is on the clock: what goes out is changed with it
-  if (was && !(await mqClock(p))) return;
+  if (MQ.busy) return;
+  const isNew = MQ.ed.isNew,
+    was = !isNew && mqOnClock(MQ.ed.p) && mqList().find(x => x.id === MQ.ed.p.id).st !== 'posted',
+    p = mqEdRead();
+  if (mqEmpty(p)) return;
+  let off = false;
+  // on the clock, the server is changed first: what the plan says is always what goes out
+  if (was) {
+    const goes = p.d && pieceAt(p) > Date.now() + 6e4 && p.cap;
+    MQ.busy = 'keep';
+    const ok = goes ? await mqClock(p) : await mqStop(p, true);
+    MQ.busy = '';
+    if (!ok) return;
+    off = !goes;
+    if (off) p.sch = 0;
+  }
+  if (!was || off) if (!mqKeepIt()) return;
   closeAll();
   render();
+  if (off) return toast('Saved, and taken off the clock. Give it words and a time still to come to put it back on.');
   toast(isNew ? `On your calendar${p.d ? ' for ' + mcDay(p.d) : ''}.` : 'Saved.');
 };
 A.mqDel = async () => {
   if (mqNo()) return;
   const p = MQ.ed.p,
     was = mcList().find(x => x.id === p.id);
-  if (was && was.sch && !(await mqStop(was, true))) return;
+  if (was && was.st !== 'posted' && mqOnClock(was) && !(await mqStop(was, true))) return;
   mcSave(mcList().filter(x => x.id !== p.id));
   closeAll();
   render();
@@ -806,7 +928,9 @@ A.mqBack1 = () => {
 A.mqReword = async (d, el) => {
   if (MQ.busy || mqNo()) return;
   const p = mqEdRead();
-  if (!p.cap && !p.title) return toast('Write a few words first.');
+  // a client said yes to their words being shared, not to Ember AI reading them
+  if (p.win) return toast('These are a client’s own words, so Ember AI is not given them.');
+  if (mqEmpty(p)) return;
   MQ.busy = 'word';
   el.disabled = true;
   el.textContent = 'Rewording…';
@@ -997,8 +1121,11 @@ const POST_WHY = {
   late: 'Its time went by before it could be posted.',
   other: 'Instagram did not take it. Copy it and post it yourself, or pick another time.',
 };
+/** a reminder has somewhere to arrive: this device's notifications, asked for where they are off */
+const mqCanRemind = async () =>
+  pushAcct() && ((typeof pushStand === 'function' && !!pushStand()) || pushHere() || (await pushOnHere()));
 /** put on the server's clock. Answers true, or false with the reason said. @param {any} p @param {boolean} [quiet] */
-async function mqClock(p, quiet) {
+async function mqClock(p, quiet, asked) {
   const say = w => (quiet || toast(w), false);
   if (!p.d) return say('Pick a day first.');
   if (pieceAt(p) < Date.now() + 6e4) return say(POST_NO.past);
@@ -1006,48 +1133,58 @@ async function mqClock(p, quiet) {
   const auto = mqAuto(p);
   if (!auto && !pushAcct()) return say('Reminders need you signed in.');
   // a reminder with nowhere to arrive is not a reminder
-  if (!auto && !(typeof pushStand === 'function' && pushStand()) && !pushHere() && !(await pushOnHere())) return false;
+  if (!auto && !asked && !(await mqCanRemind())) return false;
   let pic = p.pic || '';
   if (auto && !mqOwnPic(p)) {
     const b = await mqDraw(p).catch(() => null);
     pic = b ? await mqUpload(b, true) : '';
     if (!pic) return say('The picture could not be made. Check your connection and try again.');
   }
-  let r = null;
+  let r = null,
+    sent = null;
   try {
-    r = await mkRpc('coach_post_put', { p: postRow({ ...p, pic }, { url: mqUrlOf(p), live: mqLive() }) });
+    r = await mkRpc('coach_post_put', { p: (sent = postRow({ ...p, pic }, { url: mqUrlOf(p), live: mqLive() })) });
   } catch (e) {}
   if (!r || r.no) return say(POST_NO[r && r.no] || 'That did not save. Check your connection and try again.');
   mqPut({ ...p, pic, sch: 1 });
   MQ.posts = MQ.posts || { live: [], rows: [] };
   MQ.posts.rows = [
-    { id: p.id, state: 'queued', at: new Date(pieceAt(p)).toISOString() },
+    { id: p.id, state: 'queued', at: sent.at, words: sent.words },
     ...(MQ.posts.rows || []).filter(x => x.id !== p.id),
   ];
   return true;
 }
-/** taken off it. @param {any} p @param {boolean} [say] */
-async function mqStop(p, say) {
+/** taken off it: 'ok', 'out' (it has gone, or is going now) or 'net' (Ember could not be reached). @param {any} p */
+async function mqTakeOff(p) {
   let ok = false;
   try {
     ok = (await mkRpc('coach_post_drop', { p_piece: p.id })) !== false;
   } catch (e) {
-    if (say) toast('That did not save. Check your connection and try again.');
-    return false;
+    return 'net';
   }
   if (!ok) {
-    if (say) toast(POST_NO.posted);
     mqLoad(true);
-    return false;
+    return 'out';
   }
   const was = mcList().find(x => x.id === p.id);
   if (was) mqPut({ ...was, sch: 0 });
   if (MQ.posts) MQ.posts.rows = (MQ.posts.rows || []).filter(x => x.id !== p.id);
-  return true;
+  return 'ok';
+}
+/** the same, answering true or false with the reason said. @param {any} p @param {boolean} [say] */
+async function mqStop(p, say) {
+  const r = await mqTakeOff(p);
+  if (r !== 'ok' && say)
+    toast(
+      r === 'out'
+        ? POST_NO.posted
+        : 'Ember could not be reached, so nothing changed. Check your connection and try again.',
+    );
+  return r === 'ok';
 }
 A.mqSch = async (d, el) => {
   if (mqNo() || MQ.busy) return;
-  const p = mqKeepIt();
+  const p = mqOnClock(mqEdRead()) ? (mqEmpty(MQ.ed.p) ? null : MQ.ed.p) : mqKeepIt();
   if (!p) return;
   MQ.busy = 'sch';
   el.disabled = true;
@@ -1062,12 +1199,14 @@ A.mqSch = async (d, el) => {
   }
   closeAll();
   render();
-  toast(`${mqAuto(p) ? 'Goes out by itself' : 'Your phone reminds you'} ${mcDay(p.d)}, ${pieceTime(p)}.`, 'good');
+  toast(`${mqAuto(p) ? 'Goes out by itself' : 'Ember reminds you'} ${mcDay(p.d)}, ${pieceTime(p)}.`, 'good');
 };
 A.mqStopGo = async () => {
   if (mqNo()) return;
-  const p = mqKeepIt();
-  if (!p || !(await mqStop(p, true))) return;
+  const p = mqEdRead();
+  if (MQ.busy || !(await mqStop(p, true)) || !MQ.ed) return;
+  p.sch = 0;
+  if (p.cap || p.title) mqKeepIt();
   closeAll();
   render();
   toast('Stopped. It stays on your plan.');
@@ -1075,14 +1214,18 @@ A.mqStopGo = async () => {
 A.mqAllGo = async ({ id }, el) => {
   if (MQ.busy) return;
   const todo = mqTodo(id),
-    posts = todo.filter(p => pieceKind(p) !== 'email'),
+    posts = todo.filter(mqAuto),
+    mine = todo.filter(p => pieceKind(p) !== 'email' && !mqAuto(p)),
     mails = todo.filter(p => pieceKind(p) === 'email');
   MQ.busy = 'all';
   el.disabled = true;
   el.textContent = 'One moment…';
   let ok = 0,
     test = 0,
-    no = 0;
+    no = 0,
+    mute = 0;
+  // asked once, straight after the press, and never in the way of what goes out by itself
+  const may = !mine.length || (await mqCanRemind());
   // the first says what is wrong, if anything is: the rest would only repeat it
   for (const p of posts) {
     if (await mqClock(p, ok > 0)) ok++;
@@ -1091,7 +1234,13 @@ A.mqAllGo = async ({ id }, el) => {
       if (!ok) break;
     }
   }
-  if (ok || !posts.length)
+  if (!may) mute = mine.length;
+  else
+    for (const p of mine) {
+      if (await mqClock(p, ok > 0 || no > 0, true)) ok++;
+      else if (++no && !ok) break;
+    }
+  if (ok || !(posts.length + (may ? mine.length : 0)))
     for (const p of mails) {
       const r = await mkRpc('mkt_campaign_send', { p_id: p.mail, p_at: new Date(pieceAt(p)).toISOString() }).catch(
         () => null,
@@ -1102,12 +1251,16 @@ A.mqAllGo = async ({ id }, el) => {
   if (mails.length) await mkLoad(true);
   MQ.busy = '';
   render();
+  const quiet = mute
+    ? ` ${mute === 1 ? 'One is a reminder and needs' : `${mute} are reminders and need`} notifications on this device: turn them on, then set ${mute === 1 ? 'it' : 'them'}.`
+    : '';
   if (ok)
     toast(
-      `${no || test ? `${ok} ${ok === 1 ? 'is' : 'are'} on the clock.` : `All ${mqLive().length ? 'scheduled' : 'set'}. Move or stop any of them from here.`}${test ? ' The email needs a test first: open it to send yourself one.' : ''}`,
+      `${no || test || mute ? `${ok} ${ok === 1 ? 'is' : 'are'} on the clock.` : `All ${mqLive().length ? 'scheduled' : 'set'}. Move or stop any of them from here.`}${test ? ' The email needs a test first: open it to send yourself one.' : ''}${quiet}`,
       'good',
     );
-  else if (test) toast('Send yourself a test of the email first.');
+  else if (test) toast('Send yourself a test of the email first.' + quiet);
+  else if (mute) toast(quiet.trim());
 };
 
 /* ---------- copied, for the coach to post ---------- */
@@ -1123,7 +1276,7 @@ function mqSaveFile(f) {
 A.mqCopy = async ({ id }) => {
   if (mqNo()) return;
   const open = MQ.ed && sheets.length > 0,
-    p = open ? mqKeepIt() : mcList().find(x => x.id === id);
+    p = open ? mqEdRead() : mcList().find(x => x.id === id);
   if (!p) return;
   const text = contentCopy(p, mqUrlOf(p));
   if (!text) return toast(POST_NO.empty);
@@ -1133,6 +1286,21 @@ A.mqCopy = async ({ id }) => {
   } catch (e) {
     return copyText(text, 'Copied.');
   }
+  // off the clock before anything else, or it could go out twice
+  let off = false;
+  if (p.id && p.st !== 'posted' && mqOnClock(p)) {
+    const r = await mqTakeOff(p);
+    if (r !== 'ok')
+      return toast(
+        r === 'out'
+          ? POST_NO.posted
+          : 'The words are copied, but Ember could not be reached, so this is still set to go out. Do not post it until you have stopped it.',
+      );
+    p.sch = 0;
+    off = true;
+  }
+  const kept = open ? mqKeepIt() : p;
+  if (!kept) return;
   const b = await mqBlob(p).catch(() => null);
   let shared = false;
   if (b) {
@@ -1143,13 +1311,15 @@ A.mqCopy = async ({ id }) => {
         shared = true;
       } catch (e) {
         // put away without choosing: nothing was posted
-        if (e && e.name === 'AbortError') return toast('The words are copied. Nothing is marked as posted.');
+        if (e && e.name === 'AbortError')
+          return toast(
+            `The words are copied. Nothing is marked as posted${off ? ', and Ember will not send it by itself now' : ''}.`,
+          );
       }
     if (!shared) mqSaveFile(f);
   }
   if (p.st === 'posted') return;
-  if (p.sch) await mqStop(p);
-  mqPut({ ...mcList().find(x => x.id === p.id), st: 'posted', sch: 0, done: Date.now() });
+  mqPut({ ...mcList().find(x => x.id === kept.id), st: 'posted', sch: 0, done: Date.now() });
   closeAll();
   render();
   toast(
@@ -1158,13 +1328,14 @@ A.mqCopy = async ({ id }) => {
     {
       label: 'Not yet',
       act: 'mqUnpost',
-      data: { id: p.id },
+      data: { id: kept.id },
     },
   );
 };
 A.mqUnpost = ({ id }) => {
   const p = mcList().find(x => x.id === id);
-  if (p) mqPut({ ...p, st: 'draft', done: 0 });
+  if (p) mqPut({ ...p, st: 'draft', done: 0, sch: 0 });
+  if (sheets.length) closeAll();
   render();
 };
 

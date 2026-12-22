@@ -427,8 +427,13 @@ export function createHandler(deps) {
     }
     if (state !== 'FINISHED') return 'picture';
     const out = await ask(`${p.ig_id}/media_publish`, { creation_id: box.out.id }).catch(() => null);
-    if (!out) return 'unsure';
-    return out.ok && out.out && out.out.id ? '' : whyOf(out);
+    if (out && out.ok && out.out && out.out.id) return '';
+    // only a plain refusal says it did not go up. Anything else (no answer, one that is not theirs, a fault of
+    // Instagram's own) may have posted it, and saying it failed would have the coach post it twice
+    const err = out && out.out && out.out.error,
+      code = err ? Number(err.code) : 0;
+    if (!out || out.ok || !(out.status >= 400 && out.status < 500) || !code || code === 1 || code === 2) return 'unsure';
+    return whyOf(out);
   }
 
   /** The token still good for a send: one with ten or fewer of its 60 days left is refreshed as it is used. */

@@ -1464,12 +1464,17 @@ declare global {
   const TO_NAMES: typeof m98.TO_NAMES;
   const pieceTo: typeof m98.pieceTo;
   const toWords: typeof m98.toWords;
+  const onClock: typeof m98.onClock;
   const pieceState: typeof m98.pieceState;
   const pieceWhere: typeof m98.pieceWhere;
   const dayWord: typeof m98.dayWord;
   const goingOut: typeof m98.goingOut;
   const piecesOf: typeof m98.piecesOf;
   const looseOf: typeof m98.looseOf;
+  const goneOf: typeof m98.goneOf;
+  const mailSync: typeof m98.mailSync;
+  const plannedMails: typeof m98.plannedMails;
+  const relinkOf: typeof m98.relinkOf;
   const promoFigs: typeof m98.promoFigs;
   const topFigs: typeof m98.topFigs;
   const promoLine: typeof m98.promoLine;
