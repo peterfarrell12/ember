@@ -237,5 +237,23 @@ test('Calendly: told to send, older addresses of Ember taken off, and what is bo
   const no = [];
   const bad = await make({ fetch: cal(false), rpc: rpc(no) }).h.signedIn('good', { action: 'calendly', key: 'k'.repeat(40) });
   assert.equal(bad.body.error.code, 'no_access');
-  assert.equal(no.at(-1)[0], 'connect_drop_for');
+  assert.ok(!no.some(x => x[0] === 'connect_make_for'), 'turned away: the address that works is left alone');
+  assert.match(calls.find(x => x[0] === 'connect_make_for')[1].p_key, /^[0-9a-f]{36}$/);
+});
+
+test('Jotform: the question is the one the form asked, and a part it cannot place is still checked', () => {
+  const rawRequest = JSON.stringify({ q3_name: { first: 'Aoife', last: 'Byrne' }, q4_email: 'a@b.ie', q5_doYou: 'Bad knee, asthma', q6_goal: 'Get strong' });
+  const ask = 'Do you have any injuries, or anything else we should know?';
+  const send = said => readSend({ submissionID: '1', rawRequest, pretty: `Name:Aoife Byrne, Email:a@b.ie, ${ask}:${said}, Main goal:Get strong` });
+  const a = send('Bad knee, asthma');
+  assert.deepEqual(a.answers, [{ q: ask, a: 'Bad knee, asthma' }, { q: 'Main goal', a: 'Get strong' }]);
+  assert.equal(a.email, 'a@b.ie');
+  const b = send('Bad knee; asthma');
+  assert.deepEqual(b.answers.map(x => x.q), ['Do You', 'Goal']);
+  assert.ok(b.answers.every(x => x.h.includes('injuries')), JSON.stringify(b.answers));
+});
+
+test('a send with holes in it is read as far as it goes', () => {
+  assert.equal(readSend({ eventType: 'FORM_RESPONSE', data: { fields: [null, { label: 'Email', value: 'a@b.ie', type: 'INPUT_EMAIL' }] } }).email, 'a@b.ie');
+  assert.equal(readSend({ form_response: { answers: [null] } }).k, 'lead');
 });

@@ -41,7 +41,12 @@ const said = (code) => ({ status: code === "gone" ? 404 : code === "too_many" ? 
 export function createHandler({ fetch, base, whoIs, rpc, now = () => Date.now() }) {
   async function take(key, body) {
     if (!/^[0-9a-f]{36}$/.test(key)) return said("gone");
-    const p = readSend(body);
+    let p = null;
+    try {
+      p = readSend(body);
+    } catch {
+      // not in the shape its tool describes: handed over as unreadable, below
+    }
     if (p && p.k === "skip") return { status: 200, body: { ok: true, how: "skip" } };
     try {
       // something unreadable is still handed over, so the coach is told it came
@@ -70,20 +75,23 @@ export function createHandler({ fetch, base, whoIs, rpc, now = () => Date.now() 
         const out = await pull(fetch, tool, key, b.extra, typeof b.cursor === "string" ? b.cursor : "", now());
         return { status: 200, body: out };
       }
+      // Calendly accepts the new address before it takes the place of the old one here, so being turned away leaves a
+      // connection that works as it was
       const me = await calendlyMe(fetch, key),
-        made = await rpc("connect_make_for", { p_user: user.id, p_tool: "calendly", p_label: "Calendly" });
-      try {
-        await calendlyHook(fetch, key, me, base + made.key, base);
-      } catch (e) {
-        await rpc("connect_drop_for", { p_user: user.id, p_id: made.id });
-        throw e;
-      }
+        fresh = [...crypto.getRandomValues(new Uint8Array(18))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      await calendlyHook(fetch, key, me, base + fresh, base);
+      const made = await rpc("connect_make_for", {
+        p_user: user.id,
+        p_tool: "calendly",
+        p_label: "Calendly",
+        p_key: fresh,
+      });
       // what is booked already comes in the same way a new booking does, so it is never here twice
       let ahead = 0;
       try {
         for (const r of await calendlyAhead(fetch, key, me.user, now())) {
-          const got = await rpc("coach_connect_take", { p_key: made.key, p: r });
-          if (got && got.ok) ahead++;
+          const got = await rpc("coach_connect_take", { p_key: fresh, p: r });
+          if (got && got.ok && got.how !== "client") ahead++;
         }
       } catch {
         ahead = -1;

@@ -19,7 +19,9 @@ alter table public.coach_hooks
   -- a test from the tool arrived (nobody was added)
   add column tested_at timestamptz,
   -- the last sends' own ids, so a tool that sends the same thing twice adds it once
-  add column seen text[] not null default '{}';
+  add column seen text[] not null default '{}',
+  -- bookings that were called off or moved to another id: one of these arriving late or twice changes nothing
+  add column past text[] not null default '{}';
 -- one address a tool; the ones a coach names themselves (Zapier, Make, anything else) are `other`
 create unique index coach_hooks_tool on public.coach_hooks (coach_id, tool) where tool not in ('', 'other');
 
@@ -34,16 +36,19 @@ as $$
 $$;
 
 -- An address for a tool: the key is answered once. Asking again for the same tool gives a new key and stops the old.
-create function public.connect_make_for(p_user uuid, p_tool text, p_label text) returns jsonb
+-- The server function brings a key of its own for Calendly (p_key), already accepted there, so that being turned away
+-- by Calendly never stops an address that works.
+create function public.connect_make_for(p_user uuid, p_tool text, p_label text, p_key text default null) returns jsonb
   language plpgsql security definer set search_path = ''
 as $$
 declare
-  key text := encode(extensions.gen_random_bytes(18), 'hex');
+  key text := coalesce(p_key, encode(extensions.gen_random_bytes(18), 'hex'));
   hash text := encode(extensions.digest(key, 'sha256'), 'hex');
   lb text := left(btrim(coalesce(p_label, '')), 40);
   h public.coach_hooks;
 begin
   if p_user is null then raise exception 'not_signed_in'; end if;
+  if key !~ '^[0-9a-f]{36}$' then raise exception 'bad_key'; end if;
   if not (coalesce(p_tool, '') = any (public.connect_tools())) then raise exception 'bad_tool'; end if;
   if lb = '' then raise exception 'no_label'; end if;
   perform pg_advisory_xact_lock(hashtextextended('hooks:' || p_user::text, 0));
@@ -95,13 +100,6 @@ begin
     values (me, lb, encode(extensions.digest(key, 'sha256'), 'hex')) returning * into h;
   return jsonb_build_object('id', h.id, 'label', h.label, 'key', key, 'made_at', h.made_at);
 end;
-$$;
-
--- An address taken back by the server, when the tool it was made for would not take it
-create function public.connect_drop_for(p_user uuid, p_id uuid) returns void
-  language sql security definer set search_path = ''
-as $$
-  delete from public.coach_hooks h where h.id = p_id and h.coach_id = p_user;
 $$;
 
 -- Reading from a tool with the person's own key: so many requests an hour. Not held to ai_is_coach, which someone who
@@ -324,10 +322,19 @@ begin
 end;
 $$;
 
+-- Whether what somebody wrote says something about their health. Narrower than coach_hook_health, which reads a
+-- question: "lose weight" is a goal, and is why the coach asked.
+create function public.connect_health_said(p_a text) returns boolean
+  language sql immutable set search_path = ''
+as $$
+  select coalesce(p_a, '') ~* '(diabet|asthma|pregnan|epilep|arthrit|cancer|thyroid|hernia|sciatic|fibromyalg|endometrio|\mpcos\M|\mibs\M|crohn|coeliac|celiac|\mhiv\M|\mcopd\M|\madhd\M|autis|bipolar|anorex|bulimi|menopaus|postpartum|post-?natal|miscarriage|diagnos|disease|illness|disorder|disabil|surgery|\moperation\M|medication|medicine|medical|\mmeds\M|prescri|depress|anxiety|mental health|allerg|injur|tendonit|tendinit|fractur|\mtorn\M|slipped dis[ck]|chronic|blood pressure|cholesterol|heart (attack|condition|problem|failure|issue)|\mstroke\M|\mpains?\M|painful|(bad|sore|dodgy|weak|sprained|broken) (back|knees?|shoulders?|hips?|neck|ankles?|wrists?|elbows?|heart)|\mphysio|\m(my|the|a) (gp|doctor)\M)';
+$$;
+
 -- Called only by the `connect` server function. p is one plain account of what a tool sent:
---   k: 'lead' | 'booking' | 'cancel' | 'test'; first, last, email, phone, ig, tz, note, answers [{q, a}], tags [text],
+--   k: 'lead' | 'booking' | 'cancel' | 'test'; first, last, email, phone, ig, tz, note, answers [{q, a, h}] (h: more of
+--   the question's own words, read only to tell whether it asks about health), tags [text],
 --   id (this send's own id); a booking also has ext (the tool's id for it), was (the id it replaces, when it was
---   moved), at, mins, name, link; a cancel has ext and why.
+--   moved), at, mins, name, link, tool (whose booking it is, told by its shape); a cancel has ext and why.
 -- Answers { ok, how } or { error }. An error is written on the address, so the coach is told why nothing came in; it is
 -- a word, never what was sent. Only `gone` is raised, because there is no address to write it on.
 create function public.coach_connect_take(p_key text, p jsonb) returns jsonb
@@ -353,6 +360,8 @@ declare
   at_ timestamptz;
   mins_ integer;
   tag_ text;
+  tool_ text;
+  note_ text := btrim(coalesce(p ->> 'note', ''));
   why text := '';
   how text := 'lead';
   lead uuid;
@@ -376,6 +385,7 @@ begin
     perform pg_advisory_xact_lock(hashtextextended('sales:' || h.coach_id::text, 0));
     select * into c from public.coach_calls k where k.ws = h.coach_id and k.ext = ext_ for update;
   end if;
+  tool_ := case when p ->> 'tool' in ('calendly', 'calcom') then p ->> 'tool' else h.tool end;
   if kind_ = 'cancel' then
     if ext_ is null then
       why := 'unread';
@@ -400,7 +410,9 @@ begin
       if why = '' and c.id is null and was_ is not null then
         select * into c from public.coach_calls k where k.ws = h.coach_id and k.ext = was_ for update;
       end if;
-      if why = '' and c.id is not null then
+      if why = '' and ext_ = any (h.past) then
+        how := 'again';
+      elsif why = '' and c.id is not null then
         if c.ext is distinct from ext_ then
           update public.coach_calls k set ext = ext_ where k.id = c.id;
         end if;
@@ -429,11 +441,21 @@ begin
       if why = '' and email_ = '' and ig_ = '' and public.sales_phone_key(phone_) = '' then why := 'no_contact'; end if;
       if why = '' and first_ = '' then why := 'no_name'; end if;
     end if;
+    -- a coach's own client booking their next call in the same tool is not somebody new; the call stays in that tool
+    if why = '' and how = 'lead' and kind_ = 'booking' and email_ <> ''
+       and public.sales_same(h.coach_id, email_, phone_, ig_) is null
+       and exists (select 1 from public.coach_links k join auth.users u on u.id = k.client_id
+                    where k.coach_id = h.coach_id and k.status in ('active', 'paused') and lower(u.email) = email_) then
+      how := 'client';
+    end if;
     if why = '' and how = 'lead' then
+      -- a note is whatever was typed: one about health is left out whole
+      if public.connect_health_said(note_) then note_ := ''; end if;
       if jsonb_typeof(p -> 'answers') = 'array' then
         for x in select y from jsonb_array_elements(p -> 'answers') y limit 40 loop
           if jsonb_typeof(x) = 'object' and btrim(coalesce(x ->> 'q', '')) <> '' and btrim(coalesce(x ->> 'a', '')) <> ''
-             and not public.coach_hook_health(x ->> 'q') and jsonb_array_length(ans) < 5 then
+             and not public.coach_hook_health((x ->> 'q') || ' ' || coalesce(x ->> 'h', ''))
+             and not public.connect_health_said(x ->> 'a') and jsonb_array_length(ans) < 5 then
             ans := ans || jsonb_build_array(jsonb_build_object('q', left(btrim(x ->> 'q'), 120), 'a', left(btrim(x ->> 'a'), 400)));
           end if;
         end loop;
@@ -444,20 +466,21 @@ begin
         'any', true, 'first', first_, 'last', last_, 'email', email_, 'phone', nullif(phone_, ''), 'ig', nullif(ig_, ''),
         'tz', nullif(tz_, ''), 'src', case when p ->> 'src' in ('ig', 'fb', 'wa') then p ->> 'src' else 'other' end,
         'tag', tag_, 'v', 'connect-1', 'form', case when kind_ = 'booking' then 'booked-elsewhere' else tag_ end,
-        'note', left(coalesce(nullif(btrim(coalesce(p ->> 'note', '')), ''),
+        'note', left(coalesce(nullif(note_, ''),
                   case when kind_ = 'booking' then 'Booked on ' else 'Sent from ' end || h.label), 800),
         'answers', case when jsonb_array_length(ans) > 0 then ans end,
         'consent', jsonb_build_object('reply', true, 'how', 'another app', 'hook', h.label, 'at', now()))));
       select * into l from public.coach_leads k where k.id = lead;
       if jsonb_typeof(p -> 'tags') = 'array' and jsonb_array_length(p -> 'tags') > 0 then
         update public.coach_leads k
-           set tags = (select coalesce(array_agg(t), '{}') from (select distinct t from
-                 unnest(k.tags || public.sales_tags(p -> 'tags')) t limit 8) s)
+           -- the coach's own come first, so what a tool adds never pushes one out
+           set tags = (select coalesce(array_agg(s.t order by s.i), '{}') from (select u.t, min(u.i) as i from
+                 unnest(k.tags || public.sales_tags(p -> 'tags')) with ordinality u(t, i) group by u.t order by 2 limit 8) s)
          where k.id = lead;
       end if;
       if kind_ = 'booking' then
         call_ := public.sales_call_make(l,
-          jsonb_build_object('id', h.tool, 'n', name_, 'mins', mins_, 'before', 0, 'after', 0, 'where', '', 'link', link_),
+          jsonb_build_object('id', tool_, 'n', name_, 'mins', mins_, 'before', 0, 'after', 0, 'where', '', 'link', link_),
           at_, 'lead', null, tz_, null, link_);
         update public.coach_calls k set ext = ext_ where k.id = call_;
         how := 'booked';
@@ -471,7 +494,11 @@ begin
   end if;
   update public.coach_hooks k
      set n = k.n + case when how in ('lead', 'booked') then 1 else 0 end, last_at = now(), last_err = '', err_at = null,
-         seen = case when sent_ is null then k.seen else (array_prepend(sent_, k.seen))[1:50] end
+         seen = case when sent_ is null then k.seen else (array_prepend(sent_, k.seen))[1:50] end,
+         past = case when kind_ = 'cancel' and not ext_ = any (k.past) then (array_prepend(ext_, k.past))[1:300]
+                     when kind_ = 'booking' and was_ is not null and not was_ = any (k.past)
+                       then (array_prepend(was_, k.past))[1:300]
+                     else k.past end
    where k.id = h.id;
   return jsonb_build_object('ok', true, 'how', how);
 end;
@@ -483,12 +510,11 @@ revoke all on function public.connect_list() from public, anon;
 grant execute on function public.connect_tools() to authenticated;
 grant execute on function public.connect_make(text, text) to authenticated;
 grant execute on function public.connect_list() to authenticated;
-revoke all on function public.connect_make_for(uuid, text, text) from public, anon, authenticated;
-revoke all on function public.connect_drop_for(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.connect_drop_for(uuid, uuid) to service_role;
+revoke all on function public.connect_make_for(uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public.connect_may(uuid) from public, anon, authenticated;
+revoke all on function public.connect_health_said(text) from public, anon, authenticated;
 revoke all on function public.connect_booked(uuid) from public, anon, authenticated;
 revoke all on function public.coach_connect_take(text, jsonb) from public, anon, authenticated;
-grant execute on function public.connect_make_for(uuid, text, text) to service_role;
+grant execute on function public.connect_make_for(uuid, text, text, text) to service_role;
 grant execute on function public.connect_may(uuid) to service_role;
 grant execute on function public.coach_connect_take(text, jsonb) to service_role;

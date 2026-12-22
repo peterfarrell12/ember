@@ -52,7 +52,7 @@ const Q_EMAIL = /\be-?mail\b/i;
 export function fromAnswers(list) {
   const out = { first: "", last: "", email: "", phone: "", ig: "", answers: [] };
   for (const x of Array.isArray(list) ? list : []) {
-    const q = str(x && x.q, 160),
+    const q = str(x && x.q, 600),
       a = str(x && x.a);
     if (!a) continue;
     const t = x.t || "";
@@ -66,7 +66,7 @@ export function fromAnswers(list) {
       out.first = n.first;
       out.last = out.last || n.last;
     } else if (!out.ig && Q_IG.test(q) && igName(a) && !/hear|find|found/i.test(q)) out.ig = igName(a);
-    else if (q) out.answers.push({ q, a });
+    else if (q) out.answers.push({ q, a, ...(x.h ? { h: str(x.h, 2000) } : {}) });
   }
   return out;
 }
@@ -99,6 +99,7 @@ export function calendlyBooking(inv, ev = inv && inv.scheduled_event) {
     ext: str(inv.uri, 200),
     was: str(inv.old_invitee, 200),
     at: str(ev && ev.start_time, 40),
+    tool: "calendly",
     mins: minsOf(ev && ev.start_time, ev && ev.end_time),
     name: str(ev && ev.name, 60),
     link: https(loc.join_url),
@@ -145,6 +146,7 @@ function calcom(b) {
     ext: uid && "cal:" + uid,
     was: p.rescheduleUid ? "cal:" + str(p.rescheduleUid, 180) : "",
     at: str(p.startTime, 40),
+    tool: "calcom",
     mins: minsOf(p.startTime, p.endTime),
     name: str(p.eventTitle || p.type || p.title, 60),
     link: https(isObj(p.metadata) ? p.metadata.videoCallUrl : "") || https(p.location),
@@ -153,7 +155,7 @@ function calcom(b) {
 
 function tally(b) {
   const d = isObj(b.data) ? b.data : {};
-  const list = (Array.isArray(d.fields) ? d.fields : []).map((f) => {
+  const list = (Array.isArray(d.fields) ? d.fields : []).filter(isObj).map((f) => {
     let v = f && f.value;
     const opts = Array.isArray(f && f.options) ? f.options : [];
     if (opts.length && v != null) {
@@ -177,9 +179,9 @@ function tally(b) {
 function typeform(b) {
   const r = b.form_response,
     titles = new Map(
-      ((isObj(r.definition) && Array.isArray(r.definition.fields) && r.definition.fields) || []).map((f) => [f.id, f.title]),
+      ((isObj(r.definition) && Array.isArray(r.definition.fields) && r.definition.fields) || []).filter(isObj).map((f) => [f.id, f.title]),
     );
-  const list = (Array.isArray(r.answers) ? r.answers : []).map((a) => {
+  const list = (Array.isArray(r.answers) ? r.answers : []).filter(isObj).map((a) => {
     const v = a[a.type];
     return {
       q: titles.get(a.field && a.field.id) || "",
@@ -225,9 +227,31 @@ function jotform(b) {
   const id = str(b.submissionID, 120),
     note = str(b.formTitle, 120);
   if (!isObj(raw)) return { k: "lead", ...fromAnswers([]), id, note };
-  const list = [];
+  const list = [],
+    // "Name:Aoife Byrne, Any injuries?:None": the same answers in order, with each question as the form words it. A
+    // question's name in rawRequest is a short one Jotform made, which may not say what was asked.
+    pretty = str(b.pretty, 20000);
   let first = "",
-    last = "";
+    last = "",
+    at = 0,
+    missed = false;
+  /** the form's own words for the question this answers: { q } when they are clear, else { h } to check them by */
+  const words = (q, a) => {
+    const said = str(a, 20000);
+    if (!pretty || !said) return { q };
+    const m = [":" + said, ": " + said].map((x) => [pretty.indexOf(x, at), x.length]).filter((x) => x[0] >= 0);
+    if (!m.length) {
+      missed = true;
+      return { q, h: pretty.slice(at) };
+    }
+    const [i, n] = m.sort((x, y) => x[0] - y[0])[0],
+      label = pretty.slice(at, i).replace(/^[\s,]+/, "");
+    at = i + n;
+    // after one that could not be found, these words may be two questions run together
+    const run = missed;
+    missed = false;
+    return run || !label ? { q, h: label } : { q: label };
+  };
   for (const [k, v] of Object.entries(raw)) {
     // q3_fullName, q4_email: the number, then the question's own short name
     const m = /^q\d+_(.+)$/.exec(k);
@@ -235,6 +259,7 @@ function jotform(b) {
     const q = m[1].replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
     if (isObj(v) && (v.first || v.last)) {
       if (!first) [first, last] = [str(v.first, 40), str(v.last, 40)];
+      words("", [v.first, v.last].filter(Boolean).join(" "));
       continue;
     }
     const a = isObj(v)
@@ -242,9 +267,8 @@ function jotform(b) {
       : Array.isArray(v)
         ? v.join(", ")
         : v;
-    list.push({ q: q.charAt(0).toUpperCase() + q.slice(1), a, t: EMAIL.test(str(a)) ? "email" : "" });
+    list.push({ ...words(q.charAt(0).toUpperCase() + q.slice(1), a), a, t: EMAIL.test(str(a)) ? "email" : "" });
   }
-  // the questions as the form words them, where Jotform sends them ("Name:Aoife Byrne, Goal:Stronger")
   const got = fromAnswers(list);
   return { k: "lead", ...got, first: first || got.first, last: last || got.last, id, note };
 }
@@ -283,7 +307,7 @@ export function plain(b) {
       continue;
     }
     if (w === "answers" && Array.isArray(v)) {
-      out.answers.push(...v.filter(isObj).map((x) => ({ q: str(x.q ?? x.question, 160), a: str(x.a ?? x.answer) })));
+      out.answers.push(...v.filter(isObj).map((x) => ({ q: str(x.q ?? x.question, 600), a: str(x.a ?? x.answer) })));
       continue;
     }
     if (!a) continue;

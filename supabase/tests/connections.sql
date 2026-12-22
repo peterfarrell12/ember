@@ -40,8 +40,7 @@ begin
 
   assert not has_function_privilege('authenticated', 'public.coach_connect_take(text, jsonb)', 'execute')
      and not has_function_privilege('anon', 'public.coach_connect_take(text, jsonb)', 'execute')
-     and not has_function_privilege('authenticated', 'public.connect_make_for(uuid, text, text)', 'execute')
-     and not has_function_privilege('authenticated', 'public.connect_drop_for(uuid, uuid)', 'execute')
+     and not has_function_privilege('authenticated', 'public.connect_make_for(uuid, text, text, text)', 'execute')
      and not has_function_privilege('authenticated', 'public.connect_may(uuid)', 'execute')
      and not has_function_privilege('authenticated', 'public.connect_booked(uuid)', 'execute')
      and not has_function_privilege('authenticated', 'public.sales_lead_inbound(uuid, jsonb)', 'execute')
@@ -124,6 +123,30 @@ begin
   assert public.coach_connect_take(k, '{"k":"booking","first":"X","email":"x@mail.ie","ext":"cal/3","at":"not a time"}') ->> 'error' = 'unread', 'no time, no call';
   assert public.coach_connect_take(k, '{"k":"cancel"}') ->> 'error' = 'unread', 'nothing Ember could read';
   assert (select count(*) from public.email_queue) = n0, 'Ember emails nobody about a booking made in another app';
+  -- late and repeated notices change nothing
+  assert public.coach_connect_take(k, jsonb_build_object('k','booking','first','Conor','email','conor@mail.ie','ext','cal/1','at',soon,'mins',30)) ->> 'how' = 'again', 'the first booking, late';
+  assert public.coach_connect_take(k, jsonb_build_object('k','booking','first','Conor','email','conor@mail.ie','ext','cal/2','was','cal/1','at',soon,'mins',30)) ->> 'how' = 'again', 'a cancelled one stays off';
+  assert public.coach_connect_take(k, jsonb_build_object('k','booking','first','U','email','u@mail.ie','ext','cal/unknown','at',soon,'mins',30)) ->> 'how' = 'again', 'called off before it came';
+  assert (select count(*) filter (where cancelled_at is null) = 0 and count(*) = 1 from public.coach_calls x where x.ws = ws_), 'no call came back';
+  -- whose booking it is comes from its shape, whatever address it was sent to
+  k2 := public.connect_make_for(ws_, 'tally', 'Tally') ->> 'key';
+  perform public.coach_connect_take(k2, jsonb_build_object('k','booking','tool','calcom','first','Ger','email','ger@mail.ie','ext','cal:9','at',soon,'mins',30));
+  assert (select x.type = 'calcom' from public.coach_calls x where x.ws = ws_ and x.ext = 'cal:9'), 'booked in Cal.com';
+  -- a client of the coach's is not somebody new
+  insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000c4ff', 'client@mail.ie');
+  insert into public.coach_links (coach_id, client_id, code, status, coach_name)
+    values (ws_, '00000000-0000-0000-0000-00000000c4ff', 'CONNTEST1', 'active', 'Coach');
+  assert public.coach_connect_take(k, jsonb_build_object('k','booking','first','Cl','email','client@mail.ie','ext','cal/c','at',soon,'mins',30)) ->> 'how' = 'client', 'a client';
+  assert not exists (select 1 from public.coach_leads l where l.ws = ws_ and l.email = 'client@mail.ie'), 'not a lead';
+  -- health said in an answer, a note or the rest of the question is left out; a goal is kept
+  perform public.coach_connect_take(k2, '{"k":"lead","first":"Dee","email":"dee@mail.ie","note":"I have diabetes and a bad knee","answers":[
+    {"q":"Anything we should know?","a":"I am pregnant"},{"q":"Do you","a":"Yes, two","h":"Do you have any injuries?"},{"q":"Main goal","a":"Lose weight and run 5k"}]}');
+  assert (select string_agg(e::text, ' ') !~* 'diabet|knee|pregnan|Yes, two' and string_agg(e::text, ' ') ~ 'Lose weight'
+            from public.coach_lead_events e join public.coach_leads l on l.id = e.lead_id where l.email = 'dee@mail.ie'), 'health is left out';
+  -- the coach's own tags are never pushed out
+  update public.coach_leads l set tags = '{z1,z2,z3,z4,z5,z6,z7,z8}' where l.email = 'dee@mail.ie';
+  perform public.coach_connect_take(k2, '{"k":"lead","first":"Dee","email":"dee@mail.ie","tags":["a1","a2"]}');
+  assert (select l.tags = '{z1,z2,z3,z4,z5,z6,z7,z8}' from public.coach_leads l where l.email = 'dee@mail.ie'), 'tags';
   raise notice 'ok';
 end;
 $$;

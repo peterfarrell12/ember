@@ -31,7 +31,7 @@ export const CONN_TOOLS = [
     n: 'Calendly',
     g: 'book',
     brings:
-      'Calls people book, move and cancel, with their answers. Each is a lead in Sales with the call on their page.',
+      'Calls people book, move and cancel, with their answers. Each is a lead in Sales with the call on their page. A client of yours who books is not added as a lead.',
     key: {
       name: 'Calendly token',
       steps: [
@@ -48,7 +48,8 @@ export const CONN_TOOLS = [
     k: 'calcom',
     n: 'Cal.com',
     g: 'book',
-    brings: 'Calls people book, move and cancel. Each is a lead in Sales with the call on their page.',
+    brings:
+      'Calls people book, move and cancel. Each is a lead in Sales with the call on their page. A client of yours who books is not added as a lead.',
     live: {
       steps: [
         'In Cal.com, open Settings, then Developer, then Webhooks, and choose New.',
