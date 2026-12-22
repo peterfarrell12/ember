@@ -142,6 +142,7 @@ export const MODULES = [
   'pdfdoc.js',
   'freebie.js',
   'capture.js',
+  'later.js',
 ];
 
 export const numbered = dir =>
@@ -164,6 +165,19 @@ export function exportsOf(file) {
   return names;
 }
 
+/** Where each line of the files joined one after another came from: which file, and the line in it. */
+export const linesOf = paths =>
+  paths.flatMap((f, i) =>
+    fs
+      .readFileSync(f, 'utf8')
+      .split('\n')
+      .map((_, l) => [i, l]),
+  );
+
+/** Whether the code uses a name (`x.name` is somebody else's, `...name` is it). */
+export const uses = (code, name) =>
+  new RegExp('(?<![\\w$]|(?<!\\.\\.)\\.)' + name.replace(/\$/g, '\\$') + '(?![\\w$])').test(code);
+
 /**
  * @param {string} dir src/app
  * @param {{ banners?: boolean, importPath?: (file: string) => string }} [opts]
@@ -176,10 +190,20 @@ export function appSource(dir, opts = {}) {
   const imports = MODULES.map(m => {
     const file = path.join(dir, m);
     // only the names the joined code uses, so the lint pass does not report the rest as unused
-    const names = exportsOf(file).filter(n =>
-      new RegExp('(?<![\\w$.])' + n.replace(/\$/g, '\\$') + '(?![\\w$])').test(body),
-    );
+    const names = exportsOf(file).filter(n => uses(body, n));
     return `import { ${names.join(', ')} } from ${JSON.stringify(opts.importPath ? opts.importPath(file) : file)};`;
   }).join('\n');
-  return { code: imports + '\n(() => {\n' + body + '\n})();\n', files: files.map(f => path.join(dir, f)) };
+  const head = imports + '\n(() => {\n',
+    paths = files.map(f => path.join(dir, f));
+  return {
+    code: head + body + '\n})();\n',
+    files: paths,
+    from: [
+      ...head
+        .split('\n')
+        .slice(1)
+        .map(() => null),
+      ...linesOf(paths),
+    ],
+  };
 }

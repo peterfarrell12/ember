@@ -327,6 +327,34 @@ try {
     await until('six foods on the second browser', async () => (await foodsShown(b)) === 6, 15000);
   });
   await step(
+    'the first screen needs only the first part of the app, and what is tapped before the rest is in is done once it is',
+    async () => {
+      const slow = await quietContext({ ...phone, serviceWorkers: 'block' }); // or the device's own copy answers
+      const pg = await slow.newPage();
+      pg.on('pageerror', e => errs.push('slow connection: ' + e));
+      await pg.goto(await link());
+      await ready(pg);
+      const waiting = [];
+      let asked = 0;
+      await pg.route('**/*ember-rest*', r => (++asked === 1 ? r.abort() : waiting.push(r)));
+      await pg.reload();
+      await ready(pg);
+      await closeSheets(pg);
+      assert.equal(await foodsShown(pg), 6, 'the day and the diary are there');
+      for (const t of ['train', 'hub', 'you']) {
+        await pg.click(`nav.tabs [data-tab="${t}"]`);
+        await pg.waitForFunction(() => !document.querySelector('#main .boot'));
+      }
+      await until('the rest to be asked for again after it failed', async () => waiting.length > 0);
+      await pg.click('[data-act="stOpen"]');
+      await pg.waitForTimeout(500);
+      assert.equal(await pg.locator('[data-act="stGo"]').count(), 0, 'Settings is in the second part');
+      waiting.forEach(r => r.continue());
+      await pg.waitForSelector('[data-act="stGo"]');
+      await slow.close();
+    },
+  );
+  await step(
     'a progress photo goes to private storage and is shown through a signed link, on both devices',
     async () => {
       await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');

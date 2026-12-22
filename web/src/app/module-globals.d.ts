@@ -130,6 +130,7 @@ import * as m127 from './sitepreview.js';
 import * as m128 from './pdfdoc.js';
 import * as m129 from './freebie.js';
 import * as m130 from './capture.js';
+import * as m131 from './later.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -2121,4 +2122,12 @@ declare global {
   const HOOK_WORDS: typeof m130.HOOK_WORDS;
   const HOOK_EXAMPLE: typeof m130.HOOK_EXAMPLE;
   const hookLine: typeof m130.hookLine;
+  const laterIs: typeof m131.laterIs;
+  const laterHas: typeof m131.laterHas;
+  const laterIn: typeof m131.laterIn;
+  const later: typeof m131.later;
+  const laterSoon: typeof m131.laterSoon;
+  const laterView: typeof m131.laterView;
+  const laterDo: typeof m131.laterDo;
+  const laterAct: typeof m131.laterAct;
 }
