@@ -134,7 +134,8 @@ export function rankTemplates(templates, want) {
     const at = fit.for.indexOf(want.goal);
     return (
       (at === 0 ? 6 : at > 0 ? 4 : 0) +
-      (fit.kit.includes(want.kit) ? 3 : -6) + // a programme needing kit they do not have goes to the bottom
+      // one needing kit they do not have goes to the bottom, and one made for their kit beats one that leaves it unused
+      (fit.kit[0] === want.kit ? 4 : fit.kit.includes(want.kit) ? 1 : -6) +
       Math.max(0, 2 - Math.abs(fit.days - want.days))
     );
   };
@@ -143,3 +144,10 @@ export function rankTemplates(templates, want) {
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map(x => x.t);
 }
+
+/**
+ * Whether a ready-made programme can be done with the kit a person has.
+ * @param {string} id
+ * @param {string} kit
+ */
+export const tplCanDo = (id, kit) => !TPL_FIT[id] || TPL_FIT[id].kit.includes(kit);

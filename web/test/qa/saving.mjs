@@ -313,6 +313,12 @@ try {
               .map(e => e.id || e.tagName),
           );
           assert.deepEqual(wide, [], `${k} at ${w} ${theme} runs off the side`);
+          const at = await b.evaluate(() => {
+            const box = s => document.querySelector(s).getBoundingClientRect();
+            return { line: box('#saveBar').top - box('header.top').bottom, gap: innerHeight - box('#main').bottom };
+          });
+          assert.ok(Math.abs(at.line) < 2, `the line is not under the header, ${k} at ${w} ${theme}: ${at.line}`);
+          if (w > 500) assert.ok(at.gap < 2, `the page stops ${at.gap} px short at ${w} ${theme}`);
           await closeSheets(b);
         }
       }

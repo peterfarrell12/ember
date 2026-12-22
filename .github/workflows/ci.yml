@@ -46,6 +46,7 @@ jobs:
           npm run test:client
           npm run test:share
           npm run test:add
+          npm run test:firstweek
           npm run test:photo
           npm run test:dash
           npm run test:nav

@@ -597,7 +597,7 @@ try {
     // the opening lists are one list, each row saying why it is there, and protein left sits beside calories left
     await p.waitForSelector('#addOne');
     assert.deepEqual(
-      (await rows()).filter(x => x[0] === '#'),
+      (await rows()).filter(x => x[0] === '#' && !/^# Common at /.test(x)), // shown last, while they have few of their own
       [],
       'no headings over the opening list',
     );

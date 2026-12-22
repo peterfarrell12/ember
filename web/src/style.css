@@ -319,6 +319,20 @@ svg.ic.fill {
   flex: none;
   font-weight: 700;
 }
+/* on a computer it has a row of its own across the page, between the header and what is under it */
+@media (min-width: 1000px) {
+  body:is(.cow, .mew) #app:has(> .save-bar:not(.hide)) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  body:is(.cow, .mew) .save-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-inline: 20px;
+  }
+  body:is(.cow, .mew) #app:has(> .save-bar:not(.hide)) > :is(#main, nav.tabs) {
+    grid-row: 3;
+  }
+}
 .svd-r {
   display: flex;
   align-items: center;
