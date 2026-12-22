@@ -2464,12 +2464,14 @@ async function boot() {
     if (whole) await later();
   } catch (e) {
     rpSeen(e);
+    document.body.classList.remove('gate');
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
   } finally {
     Store.opened();
   }
+  document.body.classList.remove('gate'); // the tabs and the header come with the first page, never before it
   S.ready = true;
   lastSync = Date.now();
   lastDay = today();
