@@ -14,7 +14,8 @@ const CG = {
   coach: null,
   clients: [],
   at: 0,
-  busy: false,
+  busy: /** @type {Promise<void> | null} */ (null), // the read under way
+  next: /** @type {Promise<void> | null} */ (null), // a forced one waiting for it
   recent: null,
   sent: '',
   page: null,
@@ -52,8 +53,22 @@ const cgList = words =>
 
 /* ---------- loading: my links, what my clients have sent, what my coach has set ---------- */
 async function cgLoad(force) {
-  if (!coachingOn() || CG.busy || DEMO || (!force && Date.now() - CG.at < 20000)) return;
-  CG.busy = true;
+  if (!coachingOn() || DEMO || (!force && (CG.busy || Date.now() - CG.at < 20000))) return;
+  // a forced read follows a change just made (joining, an invitation withdrawn), which a read already under way
+  // may have started too early to see: one more waits its turn, shared by everyone who asks meanwhile
+  if (CG.busy)
+    return (CG.next ||= CG.busy.then(() => {
+      CG.next = null;
+      return cgLoad(true);
+    }));
+  CG.busy = cgRead(force)
+    .catch(() => {})
+    .then(() => {
+      CG.busy = null;
+    });
+  return CG.busy;
+}
+async function cgRead(force) {
   const mark = () =>
     JSON.stringify([
       CG.coach,
@@ -219,7 +234,8 @@ async function cgLoad(force) {
     if (P.mode === 'coach') await get('team');
     drew = await cgMsgs(said);
     // an invitation a coach addressed to this person's email shows up without a code being passed along
-    if (!coach && !LS.get('ember:coachcode')) {
+    // (not while an invitation is open on the screen: that is most likely the same one)
+    if (!coach && !LS.get('ember:coachcode') && !$('#cjBody')) {
       const mine = (await get('invites').catch(() => [])) || [],
         inv = mine.find(i => !(P.invSeen || []).includes(i.code));
       if (inv) {
@@ -240,7 +256,6 @@ async function cgLoad(force) {
       setTimeout(cgOfferInvite, 0);
     }
   } catch (e) {}
-  CG.busy = false;
   const now = mark();
   if ((drew || now !== before) && !sheets.length && S.ready) render();
   if (paid) paid.then(() => mark() !== now && drawSoon()).catch(() => {});
@@ -786,21 +801,27 @@ A.cgJoin = async ({ code, first } = {}) => {
   cjDraw();
   if (CJ.code) cjLook();
 };
+/* Join waits for the look-up, so nobody agrees before they have read who is asking (and their team's question),
+   and the button does not move under a finger when that arrives. A look-up that fails gives the button back. */
 async function cjLook() {
+  const code = CJ.code,
+    ready = on => $('#cjGo') && ($('#cjGo').disabled = !on);
+  ready(false);
   try {
-    const info = await (await cgApi()).inviteInfo(CJ.code);
-    if (!CJ) return;
+    const info = await withTimeout((await cgApi()).inviteInfo(code));
+    if (!CJ || CJ.code !== code) return; // closed, or another code typed since
     // their own invitation: a coach may accept it, to see what a client sees (cgOwn)
     CJ.from = info.coach_name;
     CJ.own = !!info.own;
     CJ.err = '';
-    CJ.team = info.own ? null : await tmJoinPeek(CJ.code); // their coach's team, if any: asked here, unticked
+    CJ.team = info.own ? null : await withTimeout(tmJoinPeek(code)).catch(() => null); // their coach's team, if any: asked here, unticked
   } catch (e) {
-    if (!CJ) return;
+    if (!CJ || CJ.code !== code) return;
     CJ.from = '';
     CJ.err = cgWhy(e);
   }
   cjDraw();
+  ready(true);
 }
 function cjDraw() {
   const b = $('#cjBody');
@@ -822,6 +843,7 @@ function cjDraw() {
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
   if (CJ.code.length === 8) cjLook();
+  else if ($('#cjGo')) $('#cjGo').disabled = false; // pressed too soon, it says what is missing
 };
 A.cgJoinTeam = (d, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
@@ -884,6 +906,10 @@ A.cgJoinGo = async ({ sure } = {}) => {
     // the team's question, answered yes on this screen: switched on once they are linked
     if (teamOk) await api.teamAgree(true).catch(() => {});
     if (!P.coachName) P.coachName = name;
+    P.invSeen = (P.invSeen || [])
+      .filter(c => c !== code)
+      .concat([code])
+      .slice(-20); // never offered again
     saveProfile();
     CJ = null;
     closeAll();
