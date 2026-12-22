@@ -761,14 +761,26 @@ async function cjLook() {
   cjDraw();
   ready(true);
 }
+/* The boxes are drawn once and then left alone: the look-up comes back while someone is typing their name, and
+   drawing them again would take the keyboard and what they had typed with it. Only what it says changes. */
 function cjDraw() {
   const b = $('#cjBody');
   if (!b || !CJ) return;
-  const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
-  b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
+  if (!$('#cjName'))
+    b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}<div class="stack" id="cjTop" aria-live="polite"></div>
     <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
-    <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
-    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
+    <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>
+    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}<div id="cjAsk"></div></div></div>${CG_PROMISE}`;
+  const put = (sel, html) => {
+    const el = $(sel);
+    el.innerHTML = html;
+    el.classList.toggle('hide', !html);
+  };
+  put(
+    '#cjTop',
+    `${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}`,
+  );
+  put('#cjAsk', tmJoinAsk(CJ, CJ.from));
 }
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
