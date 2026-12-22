@@ -237,9 +237,8 @@ body.cow .dh-health {
 /* what else waits for the same person: a line each, drawn like the first (QA P2-4), each one opening its thing */
 .dh-more {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
   margin-top: 2px;
 }
 .dh-x {

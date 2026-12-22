@@ -84,7 +84,8 @@ const dhCanLater = r => r.items.some(x => !x.fixed);
 /* the first line of a message, from what the row is about; the coach changes it before it goes */
 function dhStarter(c, x) {
   const k = x.id.split(':')[0];
-  return k === 'msg'
+  // someone who has written is answered: a line about something else is never put in the box for them
+  return k === 'msg' || unreadFrom(c)
     ? ''
     : k === 'late'
       ? `Hi ${dhFirst(c)}, your check-in for this week has not come in yet. Send it over when you get a minute and I will go through it.`
@@ -396,7 +397,8 @@ A.dhSend = async () => {
     if (b) b.disabled = false;
     return;
   }
-  const put = DH.hide.length > 0;
+  const put = DH.hide.length > 0,
+    key = DH.open;
   if (DH.win) queueHide(DH.win, 14);
   if (put) dhHideSome(DH.hide, 1);
   Object.assign(DH, { open: '', mode: '', text: '', hide: [], win: '', ai: null, auto: '' });
@@ -405,7 +407,11 @@ A.dhSend = async () => {
   else
     toast(
       (c.kind === 'sample' ? 'Kept with the sample.' : sentSay(msgSend.how, 'Sent to ' + dhFirst(c) + '.')) +
-        (put ? ' Their row is put aside until tomorrow.' : ''),
+        (put
+          ? dhFind(key)
+            ? ' What is left on their row still needs you.'
+            : ' Their row is put aside until tomorrow.'
+          : ''),
       'good',
       put ? { label: 'Undo', act: 'dhUndo' } : null,
     );

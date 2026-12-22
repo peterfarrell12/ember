@@ -285,7 +285,8 @@ function ovNeeds(c, D) {
     un = unreadFrom(c),
     row = (tone, text, btn) =>
       `<div class="ov-n"><i class="ov-dot ${tone}"></i><span class="grow small">${text}</span>${btn}</div>`;
-  if (s && s.k === 'wait')
+  // the review itself is on this page when it is open (08vw-review.js), so it is not asked for again under it
+  if (s && s.k === 'wait' && !(ckrOn() && !CKR.min && (rvwPick(c) || {}).id === s.id))
     out.push(
       row(
         'gold',
@@ -374,10 +375,11 @@ function ovPage(c, D) {
   // with an account this is the Check-in tab: the check-in, the week, weight, what stands out and quick changes
   // on one screen (08vw-review.js), then what changed since the coach last looked, what needs them, wins and
   // their notes. Everything set for the client moved to the Roadmap tab.
+  // what they share leads only when they have stopped: it is not what a coach came to the page for
   if (guided())
-    return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
+    return `${c.paused ? cgClientNote(c) : ''}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${cyOvLine(c)}${c.paused ? '' : rvwHtml(c, D)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
-    ${chNotes(c, D)}${chWins(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
+    ${chNotes(c, D)}${chWins(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${c.paused ? '' : cgClientNote(c)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}${ovMsgCard(c)}
     ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas" data-tour="client.areas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}

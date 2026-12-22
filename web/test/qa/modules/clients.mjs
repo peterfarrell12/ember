@@ -223,5 +223,18 @@ export default {
       'src:ci-made',
       'src:id="ciWa"',
     ]),
+    f('Coach’s day', 'From a list a client opens and the way back names it and keeps the place in it', [
+      'src:S.ccFrom',
+      'test:the way back names the page and keeps the place',
+    ]),
+    f('Coach’s day', 'Reviewing follows the Check-ins page’s order and runs through to the last', [
+      'src:function ckqOrder',
+      'test:in the order it lists them',
+    ]),
+    f('Coach’s day', 'On a phone: a search and the ready views over the list, the week before the reply', [
+      'src:function cmFindHtml',
+      'src:ckr-mid',
+      'test:a name typed finds them',
+    ]),
   ],
 };

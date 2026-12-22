@@ -249,6 +249,18 @@ let CC = null,
   CT = 'over';
 /* a wide screen in coach view: the list stays on the left and whatever is opened shows on the right */
 const deskWide = () => document.body.classList.contains('desk') && matchMedia('(min-width: 1000px)').matches;
+/* the page a client was opened from, by name, for the way back */
+const CC_BACK = {
+  home: 'Coach Command',
+  inbox: 'Check-ins',
+  msgs: 'Messages',
+  ccal: 'Calendar',
+  hbs: 'Habits',
+  biz: 'Sales',
+  money: 'Money',
+  forms: 'Forms',
+  clients: 'Clients',
+};
 A.coClient = ({ id }) => {
   csSampleSeen(id); // opening a Sample client counts as looking round (Get set up)
   if (CC !== id) {
@@ -259,13 +271,18 @@ A.coClient = ({ id }) => {
   const page = coDesk(); // on a computer a client is a page of the workspace, not a sheet over it
   // on a phone, with an account, a client is a page too: the whole screen, with a way back (Clients C3)
   const phPage = !page && guided();
+  if (page) {
+    if (S.tab !== 'clients' && S.tab !== 'ccal') S.ccFrom = { tab: S.tab, y: $('#main').scrollTop };
+    else if (S.tab === 'ccal' || !$('.scrim.pg')) S.ccFrom = null;
+  }
+  const from = page && S.ccFrom ? S.ccFrom.tab : S.tab;
   if (deskWide() || page) closeAll(); // one client at a time
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} ${S.tab === 'ccal' ? 'Calendar' : 'Clients'}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} ${CC_BACK[from] || 'Back'}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
       : phPage
-        ? `<div class="sheet-h"><button class="icon-btn cc-back" data-act="close" aria-label="Back to ${S.tab === 'ccal' ? 'the calendar' : 'clients'}">${ic('chev-l')}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="sheet-b" id="ccBody"></div>`
+        ? `<div class="sheet-h"><button class="icon-btn cc-back" data-act="close" aria-label="Back to ${S.tab === 'ccal' ? 'the calendar' : CC_BACK[from] || 'the page before'}">${ic('chev-l')}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="sheet-b" id="ccBody"></div>`
         : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
@@ -273,8 +290,8 @@ A.coClient = ({ id }) => {
   if (page) {
     box.parentElement.classList.add('pg');
     /** @type {any} */ (box.parentElement)._onClose = cpStop; // the conversation beside the page stops with it
-    // a client's page belongs to Clients: the side bar says so, and going back lands on the list
-    // (from the calendar across clients the page belongs to the calendar, and going back lands there)
+    // a client's page belongs to Clients (or the calendar across clients): the side bar says so. Going back lands
+    // where the coach was, S.ccFrom, so a list half worked through is not lost (A.close)
     if (S.tab !== 'clients' && S.tab !== 'ccal') {
       S.tab = 'clients';
       render();

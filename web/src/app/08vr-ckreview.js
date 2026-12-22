@@ -309,7 +309,7 @@ function ckqRowHtml(r) {
         : r.k && CKQ.f === 'wait' && coDesk()
           ? `data-act="ckqSel" data-id="${esc(r.k.id)}" aria-pressed="${CKQ.sel === r.k.id}"`
           : r.k
-            ? `data-act="cgInboxOpen" data-link="${esc(r.k.link_id)}" data-id="${esc(r.k.id)}"`
+            ? `data-act="cgInboxOpen" data-link="${esc(r.k.link_id)}" data-id="${esc(r.k.id)}" data-q="1"`
             : `data-act="coClient" data-id="${c.id}"`,
     sel = CKQ.f === 'wait' && r.k && CKQ.sel === r.k.id,
     pill =
@@ -376,26 +376,28 @@ function ckqPreviewHtml(r) {
         `<div class="ckq-qa"><b>${esc(x.q)}</b><span>${esc(String(x.a == null ? '' : x.a))}</span>${x.was != null && x.was !== '' ? `<small class="muted">Last time: ${esc(String(x.was))}</small>` : ''}</div>`,
     )
     .join('')}
-  <div class="ckq-pvf"><button class="btn ghost" data-act="chat" data-id="${c.id}">${ic('chat')} Message</button><button class="btn ember" data-act="cgInboxOpen" data-link="${esc(k.link_id)}" data-id="${esc(k.id)}">Open the review</button></div>
+  <div class="ckq-pvf"><button class="btn ghost" data-act="chat" data-id="${c.id}">${ic('chat')} Message</button><button class="btn ember" data-act="cgInboxOpen" data-link="${esc(k.link_id)}" data-id="${esc(k.id)}" data-q="1">Open the review</button></div>
   <p class="tiny muted">J and K move down the list, Enter opens the review.</p></aside>`;
 }
 
 /* ---------- the page ---------- */
+const ckqKeep = r =>
+  (!CKQ.tag || coTagsOf(r.c).includes(CKQ.tag)) &&
+  (!CKQ.form || (r.k && r.k.kind === CKQ.form)) &&
+  (!CKQ.light || ((tlOf(r.c) || {}).c || '') === CKQ.light) &&
+  (!CKQ.day || r.d === CKQ.day);
+/* what is waiting, by id, as the page lists it: a review opened from a row goes on down the same list (rvQueue) */
+const ckqOrder = () => qSort(ckqRows().wait.filter(ckqKeep), /** @type {any} */ (CKQ.by)).map(r => r.k.id);
 function coInboxQueue() {
   const all = ckqRows(),
     tags = [...new Set(clientList().flatMap(c => (c.kind === 'me' ? [] : coTagsOf(c))))].sort(),
     kinds = [...new Set(ckInbox().map(k => k.kind))].filter(x => x !== 'self' && x !== 'agree'),
-    keep = r =>
-      (!CKQ.tag || coTagsOf(r.c).includes(CKQ.tag)) &&
-      (!CKQ.form || (r.k && r.k.kind === CKQ.form)) &&
-      (!CKQ.light || ((tlOf(r.c) || {}).c || '') === CKQ.light) &&
-      (!CKQ.day || r.d === CKQ.day),
     rows = qSort(
-      (all[CKQ.f] || []).filter(keep),
+      (all[CKQ.f] || []).filter(ckqKeep),
       /** @type {any} */ (CKQ.f === 'due' ? 'old' : CKQ.f === 'daily' && CKQ.by === 'old' ? 'name' : CKQ.by),
     ),
     rh = ckReplyHours(ckInbox().filter(k => k.feedback_at && !ckSample(k))),
-    first = qSort(all.wait.filter(keep), 'old')[0],
+    first = qSort(all.wait.filter(ckqKeep), 'old')[0],
     desk = coDesk() && CKQ.f === 'wait' && rows.length > 0;
   if (CKQ.tag && !tags.includes(CKQ.tag)) CKQ.tag = '';
   if (CKQ.f === 'daily' && !all.daily.length) CKQ.f = 'wait';

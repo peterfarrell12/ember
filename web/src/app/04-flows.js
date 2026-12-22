@@ -38,7 +38,9 @@ document.addEventListener('change', onInput);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (celeOpen) A.celeNext();
-    else if (sheets.length && !(P && !P.onboarded)) closeSheet();
+    else if ($('.menu'))
+      closeMenu(); // the menu alone, never the page under it
+    else if (sheets.length && !(P && !P.onboarded)) A.close();
   }
   if (e.key === 'Enter' && /** @type {HTMLElement} */ (e.target).id === 'bcNum') A.bcFind();
 });
@@ -54,7 +56,16 @@ A.seg = ({ name, val }, el) => {
       () => {},
     );
 };
-A.close = () => closeSheet();
+A.close = () => {
+  const top = sheets[sheets.length - 1],
+    // a client's page on a computer goes back to where it was opened from, at the same place (08d-clients.js)
+    back = top && top.classList.contains('pg') ? S.ccFrom : null;
+  closeSheet();
+  if (!back) return;
+  S.ccFrom = null;
+  A.tab({ tab: back.tab });
+  $('#main').scrollTop = back.y;
+};
 A.celeNext = () => {
   celeOpen = false;
   $('#cele').innerHTML = '';

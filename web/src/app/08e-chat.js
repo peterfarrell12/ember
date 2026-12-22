@@ -39,6 +39,9 @@ const coachSeen = c =>
     : c.kind === 'sample' && !(CO.clients[c.id] || {}).seen
       ? Infinity
       : (CO.clients[c.id] || {}).seen || 0;
+/* the message a list shows for a conversation: the newest one still to be read, else the newest of all */
+const msgTop = (c, th = threadOf(c), n = unreadFrom(c)) =>
+  (n && th.filter(m => m.f === 'u').pop()) || th[th.length - 1];
 const unreadFrom = c => threadOf(c).filter(m => m.f === 'u' && m.ts > coachSeen(c)).length;
 const myUnread = () => (!FEATURES.coach ? 0 : myThread().filter(m => m.f === 'c' && m.ts > (P.seenC || 0)).length);
 const CHAT_QUICK = {
@@ -658,7 +661,7 @@ function inboxCard() {
       ? rows
           .slice(0, 12)
           .map(({ c, th, n }) => {
-            const m = th[th.length - 1];
+            const m = msgTop(c, th, n);
             return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}<span class="tiny muted" style="margin-left:auto;white-space:nowrap">${niceDate(dkey(new Date(m.ts)))}</span></span><span class="small ${n ? '' : 'muted'} ell" style="display:block">${esc((m.f === 'c' ? 'You: ' : '') + m.t)}</span></span>${n ? `<span class="pill bad">${n}</span>` : ''}</button>`;
           })
           .join('')

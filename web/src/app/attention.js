@@ -224,6 +224,20 @@ export function attnLight(a, o = {}) {
 export const LINEUP_DAYS = 7;
 
 /**
+ * Whether the programme after this one is already on its way to a client: one set to start on a later day, or one
+ * sent in the last three weeks that they have not turned down and are not on yet. Then nobody is told to plan it.
+ * @param {{ now?: string, next?: string, on?: string, sent?: string, no?: string }} x the programme they are on and
+ *   the one the coach gave last, by name; its first day; the day it was given; the day they turned one down
+ * @param {string} today
+ */
+export function progLined(x, today) {
+  if (x.on && x.on > today) return true;
+  const given = [x.sent || '', x.on || ''].sort().pop() || '';
+  if (!given || given < addDays(today, -21) || !x.next || x.next === x.now) return false;
+  return !(x.no && x.no >= (x.sent || given));
+}
+
+/**
  * What a client has that ends within LINEUP_DAYS with nothing lined up after it (Clients, B5): a programme in its
  * last week, a dated meal plan whose last day comes with no plan after it, and a package whose last day comes with
  * no package to follow and none starting after it. Each is a reason for the one rule ('lined', a flag to watch)

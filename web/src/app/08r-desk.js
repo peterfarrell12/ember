@@ -96,6 +96,8 @@ function queueHide(id, days) {
   saveCO();
 }
 const queueHidden = id => !!(CO.qs && CO.qs[id] && CO.qs[id] > today());
+/* the reasons a client needs a look that already have a row of their own in the queue */
+const ATTN_OWN_ROW = ['ck_missed', 'ck_late', 'pay_missed', 'term_ends', 'lined'];
 /** Everything that needs the coach, most pressing first. Each: who, what in words, and what to do about it. */
 function coQueue(opts = {}) {
   const out = [],
@@ -104,8 +106,8 @@ function coQueue(opts = {}) {
     // `all`: the rows put aside with Later too, for the calendar link to show when each comes back
     add = q => (opts.all || !queueHidden(q.id)) && out.push(q);
   if (coachingOn() || ckInbox().length) {
-    // 1. check-ins waiting for an answer, oldest first (a sample client's are sample check-ins)
-    for (const k of ckInbox().filter(k => ckWaits(k) && byLink[k.link_id])) {
+    // 1. check-ins waiting for an answer (a sample client's are sample check-ins), in the order they are reviewed
+    for (const k of ckByWait(ckInbox().filter(k => ckWaits(k) && byLink[k.link_id]))) {
       const c = byLink[k.link_id],
         age = daysAgo(dkey(new Date(k.created_at))) || 0;
       const sample = ckSample(k); // a sample check-in never comes before anything real
@@ -180,8 +182,7 @@ function coQueue(opts = {}) {
     // 3. messages not read
     const un = unreadFrom(c);
     if (un) {
-      const th = threadOf(c),
-        m = th[th.length - 1];
+      const m = msgTop(c);
       out.push({
         id: 'msg:' + c.id,
         pri: 90,
@@ -198,7 +199,8 @@ function coQueue(opts = {}) {
     const al = alertsFor(c.st, c),
       e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null,
       at = guided() ? attnOf(c) : null,
-      why = at ? at.why.filter(r => r.k !== 'ck_missed' && r.k !== 'ck_late').map(r => r.words) : null;
+      // what has a row of its own is not said a second time here
+      why = at ? at.why.filter(r => !ATTN_OWN_ROW.includes(r.k)).map(r => r.words) : null;
     if (
       why ? why.length || at.level === 'unknown' : al.length || (e && (e.state === 'Slipping' || e.state === 'Behind'))
     )
@@ -267,7 +269,7 @@ function coQueue(opts = {}) {
     if (typeof raceQueueRows === 'function') for (const q of raceQueueRows(c)) add(q);
     // 5. a programme or a phase about to end
     const st = c.st || {};
-    if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)
+    if (st.progN && st.progWeeks && st.progWk >= st.progWeeks && !progLinedFor(c))
       add({
         id: 'prog:' + c.id + ':' + st.progN,
         pri: 30,
@@ -276,7 +278,7 @@ function coQueue(opts = {}) {
         what: 'Programme is in its last week',
         why: st.progN + ', week ' + st.progWk + ' of ' + st.progWeeks,
         go: 'Plan next',
-        act: `data-act="coClientAt" data-id="${c.id}" data-t="train"`,
+        act: `data-act="pgmFor" data-id="${c.id}"`,
       });
     const ph = coMeta(c.id).phases,
       now = ph && phaseNow(ph);
@@ -783,7 +785,7 @@ function coMessagesDesk() {
   setTimeout(mxMount, 0);
   const list = rows
     .map(({ c: x, th, n }) => {
-      const m = th[th.length - 1];
+      const m = msgTop(x, th, n);
       return `<button class="mx-t" data-act="mxOpen" data-id="${x.id}" aria-current="${c && x.id === c.id}"><span class="av sm">${esc(initials(x.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(x.name)}</b>${m ? `<span class="tiny muted" style="margin-left:auto;white-space:nowrap">${niceDate(dkey(new Date(m.ts)))}</span>` : ''}</span><span class="small ${n ? '' : 'muted'} ell" style="display:block">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span></span>${n ? `<span class="pill bad">${n}</span>` : ''}</button>`;
     })
     .join('');
@@ -932,7 +934,7 @@ function coMessagesPhone() {
       rows.length
         ? `<section class="card" style="padding:4px 14px" id="mxPhone" data-tour="msgs.list">${rows
             .map(({ c, th, n }) => {
-              const m = th[th.length - 1];
+              const m = msgTop(c, th, n);
               return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}<span class="tiny muted" style="margin-left:auto;flex:none">${m ? (dkey(new Date(m.ts)) === today() ? hm(m.ts) : shortDate(dkey(new Date(m.ts)))) : ''}</span></span><span class="row" style="gap:6px"><span class="small ${n ? '' : 'muted'} ell grow" style="${n ? 'font-weight:600' : ''}">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span>${n ? `<b class="tab-n" style="position:static">${n}</b>` : ''}</span></span></button>`;
             })
             .join('')}</section>`

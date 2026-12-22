@@ -1482,7 +1482,9 @@ function htPeople() {
 /* the page's header: the view switch, New habit and Assign in one row */
 function hbHead(sub) {
   const n = (CO.hlib || []).length,
-    seg = `<div class="seg" id="hbView" role="tablist" data-tour="hbs.mine"><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${n ? ' <span class="tn muted">' + n + '</span>' : ''}</button><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button></div>`;
+    // the count beside Habits in the side bar is of clients' habits: said on the switch, so it leads somewhere
+    slip = hbSlipCount(),
+    seg = `<div class="seg" id="hbView" role="tablist" data-tour="hbs.mine"><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${n ? ' <span class="tn muted">' + n + '</span>' : ''}</button><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients${slip ? ` <span class="tn hb-slipn" title="${slip === 1 ? '1 habit' : slip + ' habits'} slipping">${slip}</span>` : ''}</button></div>`;
   return typeof libHead === 'function'
     ? libHead(
         'Habits',

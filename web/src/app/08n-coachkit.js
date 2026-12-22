@@ -375,9 +375,10 @@ function cgInboxCard() {
     )
     .join('')}</section>`;
 }
-A.cgInboxOpen = async ({ link, id }) => {
+A.cgInboxOpen = async ({ link, id, q }) => {
   const c = ckClient(link);
   if (!c) return;
+  RVW.order = q ? ckqOrder() : [];
   A.coClient({ id: c.id });
   await cgCkLoad(c);
   A.cgCkOpen({ id });
