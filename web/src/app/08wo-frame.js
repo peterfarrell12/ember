@@ -333,6 +333,7 @@ function viewOverview() {
   <div class="fv-h" id="fvHead"><button class="fv-date" data-act="cal" aria-label="${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}. Open the calendar">${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}${ic('chev-r')}</button><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
   ${cyLine(tk)}
   ${fvCall(tk)}${live ? fvWorkout(tk) : ''}${nextCard(next, true)}
+  ${weekReviewCard()}
   ${waits ? box : ''}
   ${tuStrip() || (waits ? '' : ecStrip())}
   ${fvTargets(tk, t, z)}
@@ -347,7 +348,7 @@ function viewOverview() {
   ${fvComing(tk)}
   ${fvProgress(tk)}
   ${fvJourney()}
-  ${hkNudge()}${weekReviewCard()}${know}`;
+  ${hkNudge()}${know}`;
 }
 
 /* ================= quick add ================= */

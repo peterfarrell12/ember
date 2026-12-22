@@ -210,7 +210,13 @@ function myInsights() {
   const last7 = Array.from({ length: 7 }, (_, i) => P.hist[addDays(today(), -1 - i)]).filter(h => h && h.n > 0);
   if (last7.length >= 4 && P.t.p) {
     const hit = last7.filter(h => h.p >= P.t.p).length;
-    out.push(`You hit your protein target on ${hit} of the last ${last7.length} days you logged.`);
+    const mean = Math.round(last7.reduce((s, h) => s + (h.p || 0), 0) / last7.length);
+    // "0 of 4" is only a telling-off: with none hit, how far off it is says more
+    out.push(
+      hit
+        ? `You hit your protein target on ${hit} of the last ${last7.length} days you logged.`
+        : `Protein averaged ${mean} g over your last ${last7.length} logged days, against a target of ${P.t.p} g.`,
+    );
   }
   const m = measuredTdee();
   if (m.ok) out.push(`From your last ${m.days} logged days, about ${fmt(m.tdee)} kcal a day holds your weight level.`);

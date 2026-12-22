@@ -200,6 +200,22 @@ function fitDoneLine(it) {
   if (w !== null && num(w) > 0) return w + ' kg × ' + done.map(s => s.r || 0).join(', ');
   return done.map(s => (num(s.w) > 0 ? s.w + ' × ' : '') + (s.r || 0)).join(', ');
 }
+/* Whether a lift has a weight to fill in. A bodyweight movement has none until the person asks for one from its
+   menu, or has used one before: a kg box beside squats with no kit only raises a question. */
+function fitShowW(it, rp) {
+  if (it.sets.some(s => s.w !== '')) return true;
+  if (['cond', 'mobility'].includes(exg(it.ex)) || rp.u !== 'reps') return false;
+  const L = lifts()[it.ex];
+  return EXS[it.ex]?.log !== 'br' || !!it.kg || !!(L && L.last && L.last.some(s => s[0] > 0));
+}
+A.wkKg = ({ i }) => {
+  const it = WK && WK.items[+i];
+  if (!it) return;
+  it.kg = 1;
+  WK.at = +i;
+  saveDraft();
+  renderPlayer();
+};
 function fitCard(it, i, at) {
   const t = it.t,
     rp = repsOf(t.reps),
@@ -208,7 +224,7 @@ function fitCard(it, i, at) {
     nDone = it.sets.filter(s => s.done).length,
     all = it.sets.length > 0 && nDone === it.sets.length,
     cur = at.cur === i,
-    showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || it.sets.some(s => s.w !== ''),
+    showW = fitShowW(it, rp),
     hold = rp.u === 's' || rp.u === 'min',
     rir = fitRirOn(it, rp),
     type = t.st ? setType(t.st) : null,
