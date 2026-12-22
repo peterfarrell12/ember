@@ -2496,7 +2496,7 @@ async function refresh() {
     if (P.onboarded) dayChecks();
     if (!sheets.length) render();
     flushCele();
-  }
+  } else if (celeQ.length && !sheets.length) flushCele(); // one that waited for a session to be put away
   if (
     Store.mode === 'cloud' &&
     !Store.busy &&

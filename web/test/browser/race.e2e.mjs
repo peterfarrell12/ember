@@ -57,7 +57,9 @@ const open = async (width, height, colorScheme, coach) => {
   cur = pg;
   pg.setDefaultTimeout(6000);
   pg.on('pageerror', e => errs.push(String(e)));
-  if (!coach) await pg.clock.install(); // a race is run in moments: the clock is moved on by hand
+  // a race is run in moments: the clock is moved on by hand. On the smallest phone midnight falls while it is run,
+  // which must not put the new day's card (a streak kept by a freeze) over the clock
+  if (!coach) await pg.clock.install(width === 320 ? { time: new Date().setHours(23, 45, 0, 0) } : {});
   await pg.goto(APP);
   await pg.waitForSelector('#hcCard');
   await pg.fill('#hcD', '12');

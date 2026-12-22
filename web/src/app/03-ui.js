@@ -30,6 +30,7 @@ let celeOpen = false,
   celeHeld = false; // one is waiting for the Add sheet to close
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
+  if (WK && $('#wkBody')) return; // and for a session: midnight must not put a card over the next set or a running clock
   // someone logging a few foods in a row is not stopped at the first: the card comes once they are done adding
   celeHeld = guided() && !celeQ.some(q => q.now) && sheets.some(w => w.querySelector('#q'));
   if (celeHeld) return;
