@@ -500,7 +500,72 @@ export const shortcutRef = s => {
   return i < 0 ? { name: String(s), form: '' } : { name: s.slice(0, i), form: s.slice(i + 1) };
 };
 /** Every list a shortcut can show, for checking each name against the core list. */
+/* What people in Ireland and the UK often have at each meal: offered in the Add sheet's first list until someone has
+   foods of their own there, so the first days are a tap and not a search. "#" names one of the food's own portions,
+   where the one it opens on is not what a person has at a meal. */
+/** @type {Record<'b' | 'l' | 'd' | 's', string[]>} */
+export const COMMON = {
+  b: [
+    'Porridge',
+    'Egg/Boiled',
+    'Egg/Fried, no fat',
+    'Scrambled egg, with milk',
+    'Brown bread/Toasted',
+    'White bread/Toasted',
+    'Wheat biscuits#2 biscuits',
+    'Greek yoghurt, 0% fat#1 small pot',
+    'Banana',
+    'Back rashers/Grilled',
+    'Tea',
+    'Coffee',
+  ],
+  l: [
+    'Sandwich, chicken salad',
+    'Sandwich, ham salad',
+    'Sandwich, tuna mayonnaise',
+    'Wrap',
+    'Vegetable soup',
+    'Brown bread/Fresh',
+    'Potatoes/Baked, with skin',
+    'Tinned tuna in brine',
+    'Chicken breast, no skin/Grilled',
+    'Cheddar',
+    'Apple',
+    'Tea',
+  ],
+  d: [
+    'Chicken breast, no skin/Grilled',
+    'Beef mince, 5% fat/Browned in the pan',
+    'Salmon fillet/Baked',
+    'Potatoes/Boiled',
+    'Potatoes/Mashed with butter',
+    'Oven chips',
+    'Basmati rice/Boiled',
+    'Pasta/Boiled',
+    'Broccoli/Boiled',
+    'Carrot/Boiled',
+    'Spaghetti bolognese/Homemade',
+    'Chicken curry, takeaway',
+  ],
+  s: [
+    'Banana',
+    'Apple',
+    'Greek yoghurt, 0% fat#1 small pot',
+    'Mixed nuts',
+    'Cereal bar',
+    'Digestive biscuit',
+    'Milk chocolate',
+    'Crisps',
+    'Popcorn',
+    'Oatcake',
+    'Tea',
+    'Coffee',
+  ],
+};
 export const allShortcutGroups = () => [
+  .../** @type {[string, string[]][]} */ (
+    Object.entries(COMMON).map(([m, list]) => [m, list.map(x => x.split('#')[0])])
+  ),
   ...SHORTCUTS.flatMap(s => s.groups),
   ...Object.values(SEASONS).flatMap(s => s.groups),
   ...IN_SEASON.map((list, i) => /** @type {[string, string[]]} */ ([MONTHS[i], list])),

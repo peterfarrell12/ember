@@ -9,6 +9,7 @@ import {
   allShortcutGroups,
   shortcutRef,
   SHORTCUTS,
+  COMMON,
   IN_SEASON,
 } from '../src/app/shortcuts.js';
 
@@ -27,6 +28,19 @@ test('every food a shortcut lists is a core food, in a form it has', () => {
           `"${name}" has no form "${form}" (${group})`,
         );
     }
+});
+
+test('a portion named for a common food is one the food has', () => {
+  for (const x of Object.values(COMMON).flat()) {
+    const [item, port] = x.split('#'),
+      { name, form } = shortcutRef(item);
+    if (!port) continue;
+    const forms = core.find(c => c[0] === name)[3];
+    assert.ok(
+      (form ? forms.find(f => f[0] === form) : forms[0])[12].some(p => p[0] === port),
+      x,
+    );
+  }
 });
 
 test('no list names a food twice', () => {
