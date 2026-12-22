@@ -31,7 +31,9 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('ember-') && k !== CACHE && k !== LISTS_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()),
+    // The version before this one is kept until the next: a page opened on it is still open somewhere, perhaps in the
+    // middle of a workout, and asks for its own files, which the server no longer has.
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('ember-') && k !== CACHE && k !== LISTS_CACHE).slice(0, -1).map(k => caches.delete(k)))).then(() => self.clients.claim()),
   );
   keepLists(); // in the background: about 12 MB the first time, nothing after that until a list changes
 });
@@ -65,15 +67,15 @@ self.addEventListener('fetch', e => {
     // the page: network first, the kept copy when there is no answer within a few seconds
     e.respondWith(
       Promise.race([fetch(req), new Promise((_, no) => setTimeout(no, 4000))])
-        .then(res => { if (res.ok && !res.redirected) caches.open(CACHE).then(c => c.put('./', res.clone())); return res; })
-        .catch(() => caches.match('./', { ignoreSearch: true }).then(r => r || fetch(req))),
+        // not kept: a newer page would sit beside this version's scripts and open to nothing offline
+        .catch(() => caches.open(CACHE).then(c => c.match('./', { ignoreSearch: true })).then(r => r || caches.match('./', { ignoreSearch: true })).then(r => r || fetch(req))),
     );
     return;
   }
   if (keepsForever(url)) {
     // named by their contents, so a kept copy is always right
     e.respondWith(
-      caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) caches.open(isList(url) ? LISTS_CACHE : CACHE).then(c => c.put(req, res.clone())); return res; })),
+      caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok && !/text\\/html/.test(res.headers.get('content-type') || '')) caches.open(isList(url) ? LISTS_CACHE : CACHE).then(c => c.put(req, res.clone())); return res; })),
     );
   }
 });
@@ -108,7 +110,13 @@ export default function serviceWorker() {
           )
           .map(f => './' + f),
       ];
-      const version = crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 10);
+      // the page itself has no version in its name, so what is in it counts too
+      const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+      const version = crypto
+        .createHash('sha256')
+        .update(JSON.stringify(all) + page)
+        .digest('hex')
+        .slice(0, 10);
       fs.writeFileSync(path.join(dir, 'sw.js'), worker(version, shell, lists));
     },
   };

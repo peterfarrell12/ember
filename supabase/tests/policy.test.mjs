@@ -52,11 +52,14 @@ async function person(tag) {
   const client = createClient(url, env.ANON_KEY, opts);
   const s = await client.auth.signInWithPassword({ email, password });
   if (s.error) throw s.error;
-  return {
-    id: data.user.id,
-    client,
-    store: supabaseBackend(client, data.user.id),
+  // the same calls the app makes; read() gives a document with when it was written, these want only what is in it
+  const app = supabaseBackend(client, data.user.id);
+  const store = {
+    set: app.set,
+    get: async (kind, id) => (await app.read(kind, id))?.data ?? null,
+    list: async (kind) => (await app.readAll(kind)).map((r) => r.data),
   };
+  return { id: data.user.id, client, store };
 }
 
 const a = await person("a");

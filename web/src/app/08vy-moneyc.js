@@ -375,5 +375,5 @@ A.myPaid = async (_, el) => {
   saveProfile();
   const b = $('#myPay');
   if (b) b.outerHTML = myPayHtml(esc(CG.coach.coach_name || 'your coach'));
-  toast('Sent to ' + (CG.coach.coach_name || 'your coach'));
+  toast(sentSay(msgSend.how, 'Sent to ' + (CG.coach.coach_name || 'your coach')));
 };

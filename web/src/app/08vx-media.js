@@ -152,12 +152,20 @@ async function mdHydrate() {
     for (const [bk, set] of Object.entries(want)) {
       const paths = [...set];
       let got = {};
+      for (const p of paths) {
+        // one still waiting to go, after a reload: shown from the copy on this device
+        const x = OUTQ && OUTQ.list().find(y => y.path === p),
+          blob = x && (await SENDING_FILES.get(x.cid));
+        if (blob) MDU[p] = { u: URL.createObjectURL(blob), at: Date.now() };
+      }
+      const ask = paths.filter(p => !MDU[p] || !MDU[p].u.startsWith('blob:'));
+      if (!ask.length) continue;
       try {
-        got = await (await cgApi()).mediaUrls(paths, bk);
+        got = await (await cgApi()).mediaUrls(ask, bk);
       } catch (e) {
         continue; // offline: tried again on the next draw
       }
-      for (const p of paths) MDU[p] = { u: got[p] || '', at: Date.now() };
+      for (const p of ask) MDU[p] = { u: got[p] || '', at: Date.now() };
     }
     for (const el of els) {
       const hit = MDU[el.getAttribute('data-md')];
@@ -291,44 +299,27 @@ function mdOther() {
 /* what the open conversation's next message is about, if anything */
 const chAbout = () => (CH && CH.about) || null;
 
-/* upload, then send the message naming it; the file is taken back if the message does not go */
+/* A file and the message naming it are kept on the device until both have gone (outgoing.js). True when they have,
+   or are kept and will; mdDeliver.how says which. A file is taken back only when the server refused its message. */
 async function mdDeliver(c, rec, words, about) {
   const link = c ? c.link : hasCoach() ? CG.coach.id : '';
   if (!link) return false;
   const mime = String(rec.mime || '').split(';')[0],
-    bk = mdBucket(rec.k);
-  let path = '';
-  try {
-    path = await (await cgApi()).mediaUp(link, rec.blob, MD_EXT[mime] || 'bin', mime, bk);
-  } catch (e) {
-    toast(mdWhy(e));
-    return false;
-  }
-  const sent = await msgSend(c, words.slice(0, 4000), about, undefined, {
-    k: rec.k,
-    path,
-    mime,
-    s: rec.s,
-    w: rec.w,
-    h: rec.h,
-    b: rec.blob.size,
-  });
-  if (sent === false) {
-    cgApi()
-      .then(api => api.mediaDel([path], bk))
-      .catch(() => 0);
-    return false;
-  }
+    bk = mdBucket(rec.k),
+    path = (await cgApi()).mediaPath(link, MD_EXT[mime] || 'bin');
+  MDU[path] = { u: URL.createObjectURL(rec.blob), at: Date.now() }; // it plays from here until it has gone
+  const sent = await msgSend(
+    c,
+    words.slice(0, 4000),
+    about,
+    undefined,
+    { k: rec.k, path, mime, s: rec.s, w: rec.w, h: rec.h, b: rec.blob.size },
+    { blob: rec.blob, path, bk },
+  );
+  if (sent === false) return false;
+  mdDeliver.how = msgSend.how;
   usageCount('message_sent'); // a file is a message: counted as one, never what it was
   return true;
-}
-function mdWhy(e) {
-  const m = String((e && (e.message || e.error)) || e || '');
-  if (/maximum allowed size|too large|payload/i.test(m)) return 'That file is too large to send.';
-  if (/quota|storage limit|exceeded/i.test(m)) return 'Ember cannot take more files just now. Try again later.';
-  if (/row-level|policy|unauthor/i.test(m))
-    return 'That could not be sent. The coaching may have been paused or ended.';
-  return 'That did not send. Check your connection and try again.';
 }
 
 /* ---------- the recorder: a video or a voice note ---------- */
@@ -639,7 +630,7 @@ A.rcUse = async () => {
   if (!ok) return void (go.disabled = false);
   closeSheet();
   if ($('#chBody')) renderChat(true);
-  else toast(RC && RC.k === 'video' ? 'Video sent.' : 'Voice note sent.', 'good');
+  else toast(sentSay(mdDeliver.how, RC && RC.k === 'video' ? 'Video sent.' : 'Voice note sent.'), 'good');
 };
 function rcClose() {
   if (!RC) return;

@@ -51,6 +51,30 @@ const cgAreas = share => SHARE_AREAS.filter(a => share && share[a]).map(a => SHA
 const cgList = words =>
   words.length > 1 ? words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1] : words[0] || '';
 
+/* The link with a coach is kept on the device too, and stands until the account answers. Without it a person who
+   opened Ember with no signal had no coach as far as the app knew: what they wrote stayed on the phone, and nothing
+   said so. Only the link itself is kept: who the coach is and what is shared. It is marked `kept` until the account
+   has answered, and what is shared may have changed since (on another device, or a moment before Ember was closed), so
+   nothing about the person is sent on the strength of it: cgSure() is the link as the account has it, or null. */
+const cgLinkKey = () => 'ember:coach:' + Store.uid;
+function cgLinkKnown() {
+  if (coachingOn() && !DEMO && !CG.coach && !CG.at) {
+    const l = LS.get(cgLinkKey());
+    CG.coach = l ? { ...l, kept: 1 } : null;
+  }
+}
+const cgSure = () => (CG.coach && !CG.coach.kept ? CG.coach : null);
+/* the same, asking the account first when it has not answered yet; null, having said so, when it cannot be reached */
+async function cgSureNow() {
+  if (CG.coach && CG.coach.kept) await cgLoad(true);
+  if (CG.coach && CG.coach.kept) toast(cgWhy({ code: 'unavailable' }));
+  return cgSure();
+}
+function cgLinkKeep(coach) {
+  if (coach && coach.status !== 'invited') LS.set(cgLinkKey(), coach);
+  else LS.del(cgLinkKey());
+}
+
 /* ---------- loading: my links, what my clients have sent, what my coach has set ---------- */
 async function cgLoad(force) {
   if (!coachingOn() || DEMO || (!force && (CG.busy || Date.now() - CG.at < 20000))) return;
@@ -129,6 +153,7 @@ async function cgRead(force) {
     const { clients, coach } = await get('links');
     CG.clients = clients;
     CG.coach = coach;
+    cgLinkKeep(coach);
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
     // the profile remembers that there is a coach, so that the coaching ending is noticed even when nothing was set
     if (coach && coach.status !== 'invited' && P.coHad !== coach.id) {
@@ -420,7 +445,7 @@ async function cgSessSets() {
 }
 /* Send my coach the copy they may see. At most once a minute, and only when something has changed. */
 async function cgPublish() {
-  const l = CG.coach;
+  const l = cgSure();
   if (!coachingOn() || DEMO || !l || l.status !== 'active' || !P.onboarded) return;
   clearTimeout(CG.later);
   const wait = 60000 - (Date.now() - lastPub);
@@ -777,10 +802,18 @@ function cgOfferInvite() {
     LS.del('ember:askcoach');
     if (!hasCoach() && !isCoach()) return void A.cgJoin({});
   }
-  if (!code || !coachingOn() || !S.ready || !P.onboarded || sheets.length || celeOpen || DEMO || isCoach()) return;
+  if (!code || !coachingOn() || !S.ready || !P.onboarded || DEMO || isCoach()) return;
+  // something else is open (the first run's last sheet, a celebration): offered once it has been put away, without
+  // waiting for something to draw the page again
+  if (sheets.length || celeOpen) {
+    clearTimeout(cgOfferInvite.t);
+    cgOfferInvite.t = setTimeout(cgOfferInvite, 800);
+    return;
+  }
   LS.del('ember:coachcode');
   A.cgJoin({ code });
 }
+cgOfferInvite.t = 0;
 const cgToggles = share =>
   SHARE_AREAS.map(
     a =>
@@ -855,12 +888,13 @@ A.cgShare = async ({ area }, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
   el.setAttribute('aria-pressed', on ? 'true' : 'false');
   if (CJ && $('#cjBody')) return void (CJ.share[area] = on);
-  const l = CG.coach;
-  if (!l) return;
+  const l = await cgSureNow();
+  if (!l) return void el.setAttribute('aria-pressed', on ? 'false' : 'true');
   const share = { ...l.share, [area]: on };
   try {
     await (await cgApi()).setShare(l.id, share);
     l.share = share;
+    cgLinkKeep(l);
     CG.sent = '';
     CG.wkSent = {}; // the weekly summaries were removed with the old choice: send them again, cut to the new one
     lastPub = 0;

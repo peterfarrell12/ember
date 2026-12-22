@@ -28,12 +28,23 @@ export const num = (v, d = 0) => {
 };
 const WHOLE = new Intl.NumberFormat('en-IE'); // kept, because making one for every figure on a page is slow
 export const fmt = n => WHOLE.format(r0(n));
-export const clone = o => JSON.parse(JSON.stringify(o));
+/* The hidden mark on a document that says which saved version it came from (docsync.js). A copy made to be edited and
+   saved in its place comes from the same one. */
+export const FROM = Symbol('from');
+export const clone = o => {
+  const c = JSON.parse(JSON.stringify(o));
+  if (o && o[FROM]) c[FROM] = o[FROM];
+  return c;
+};
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-export const withTimeout = (p, ms = 12000) =>
-  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+export const withTimeout = (p, ms = 12000) => {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => (t = setTimeout(() => rej({ code: 'timeout' }), ms)))]).finally(() =>
+    clearTimeout(t),
+  );
+};
 export const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const MONTHS = [
   'January',

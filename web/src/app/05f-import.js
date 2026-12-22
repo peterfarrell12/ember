@@ -134,9 +134,10 @@ const dyEntry = e => ({
   m: e.m,
 });
 /* Writes go out a few at a time: a year of days is a few hundred documents, and sending them all at once
-   would swamp a phone's connection and the device's own outbox. */
+   would swamp a phone's connection. With no connection there is nothing to wait for: they are kept on the device and
+   go once it returns. */
 const dyBreathe = async () => {
-  for (let i = 0; i < 300 && Store.busy > 6; i++) await new Promise(r => setTimeout(r, 50));
+  for (let i = 0; i < 300 && Store.busy > 6 && !Store.offline; i++) await new Promise(r => setTimeout(r, 50));
 };
 /** Every stored day by date. Days the list missed (it stops at 500) but the history knows are fetched one by one. */
 async function dyStored(dates) {

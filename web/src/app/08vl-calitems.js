@@ -746,6 +746,7 @@ A.calLesson = ({ id }) => {
 };
 /* a form on a day: answered here, sent like any other form */
 let CAL_FILL = null;
+const calDraftOf = it => ({ kind: 'cal', form: it.f, week: it.id }); // its answers are kept as a check-in's are
 A.calForm = ({ id }) => {
   const it = calMineItem(id);
   if (!it) return;
@@ -755,6 +756,8 @@ A.calForm = ({ id }) => {
     `${sh(it.f.title + ' for ' + CG.coach.coach_name)}<div class="sheet-b">${formFields(it.f.qs, 'caA')}<p class="tiny muted">Your answers go to your coach and to nobody else.</p></div><div class="sheet-f"><button class="btn ember" data-act="calFormSend" id="caFGo">Send to ${esc(CG.coach.coach_name)}</button></div>`,
     true,
   );
+  const kept = guided() && fmDraftGet(calDraftOf(it));
+  if (kept) fmFill(it.f.qs, 'caA', kept.v);
 };
 A.calFormSend = async () => {
   const it = CAL_FILL;
@@ -769,6 +772,8 @@ A.calFormSend = async () => {
     const cm = answers.filter(a => a.cm);
     if (cm.length) measAdd(Object.fromEntries(cm.map(a => [a.q.slice(0, 24), a.cm])));
     calSetResp(it.id, { sent: 1, done: Date.now(), by: 'a' });
+    clearTimeout(fmKeepT);
+    fmDraftDrop(calDraftOf(it));
     CAL_FILL = null;
     closeAll();
     render();

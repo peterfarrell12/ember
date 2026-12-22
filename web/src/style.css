@@ -278,6 +278,104 @@ svg.ic.fill {
 .sync.offline {
   background: var(--gold);
 }
+/* with an account the dot opens the list of what is waiting: a finger needs more room than the dot takes */
+.sync[data-act] {
+  position: relative;
+  cursor: pointer;
+}
+.sync[data-act]::after {
+  content: '';
+  position: absolute;
+  inset: -16px -12px;
+}
+/* what is waiting to send: a line under the header, only while there is something to say */
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.save-bar.hide {
+  display: none;
+}
+.save-bar svg {
+  flex: none;
+  color: var(--gold);
+}
+.save-bar[data-k='bad'] svg {
+  color: var(--bad);
+}
+.save-bar[data-k='ok'] svg {
+  color: var(--good);
+}
+.save-bar b {
+  flex: none;
+  font-weight: 700;
+}
+/* on a computer it has a row of its own across the page, between the header and what is under it */
+@media (min-width: 1000px) {
+  body:is(.cow, .mew) #app:has(> .save-bar:not(.hide)) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  body:is(.cow, .mew) .save-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-inline: 20px;
+  }
+  body:is(.cow, .mew) #app:has(> .save-bar:not(.hide)) > :is(#main, nav.tabs) {
+    grid-row: 3;
+  }
+}
+.svd-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.svd-r .grow {
+  min-width: 0;
+}
+.svd-r small {
+  display: block;
+  margin-top: 2px;
+}
+.svd-r small.bad,
+.bub-w.bad {
+  color: var(--bad);
+}
+.bub-w {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+.bub-w button {
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bub.me .bub-w,
+.bub.me .bub-w.bad {
+  color: inherit;
+}
 .sync.local {
   background: var(--muted);
 }

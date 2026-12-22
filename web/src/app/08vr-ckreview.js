@@ -530,6 +530,8 @@ A.ckqRemindAll = () => {
 A.ckqRemindGo = async () => {
   const t = ($('#ckqRemT') || {}).value || '';
   if (!t.trim()) return toast('Write the reminder first.');
+  const go = $('[data-act="ckqRemindGo"]');
+  if (go) go.setAttribute('disabled', ''); // one press, one reminder each
   let sent = 0;
   for (const id of CKQ_REM) {
     const c = getClient(id);
@@ -537,7 +539,11 @@ A.ckqRemindGo = async () => {
     if ((await msgSend(c, qRemindText(t.trim(), c.name))) !== false) sent++;
   }
   closeSheet();
-  toast(sent ? (sent === 1 ? 'Reminder sent.' : sent + ' reminders sent.') : 'It did not go. Try again.');
+  toast(
+    sent
+      ? sentSay(msgSend.how, sent === 1 ? 'Reminder sent.' : sent + ' reminders sent.')
+      : 'It did not go. Try again.',
+  );
   render();
 };
 

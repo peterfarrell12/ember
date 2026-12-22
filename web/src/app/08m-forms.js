@@ -722,7 +722,7 @@ function formsDue() {
 }
 /* the week's figures, cut to what is shared, as label and value pairs */
 function ckFigures() {
-  const st = sharedCopy({ st: myStatus() }, CG.coach ? CG.coach.share : {}).st,
+  const st = sharedCopy({ st: myStatus() }, (cgSure() || {}).share || {}).st,
     out = [['Streak', st.streak + (st.streak === 1 ? ' day' : ' days')]];
   if (st.logged7 != null)
     out.push(
@@ -849,16 +849,24 @@ A.cgCheckin = ({ kind } = {}) => {
 const fmPhone = () => isNative() || matchMedia('(max-width: 640px)').matches;
 let FST = null;
 const fmDraftKey = d =>
-  [d.kind, d.form.title || '', d.form.qs.length, d.kind === 'pkg' || d.kind === 'mine' ? d.week : ''].join('|');
+  [
+    d.kind,
+    d.form.title || '',
+    d.form.qs.length,
+    d.kind === 'pkg' || d.kind === 'mine' || d.kind === 'cal' ? d.week : '',
+  ].join('|');
 const fmDraftAt = () => 'ember:fmDraft:' + (Store.uid || 'me');
 function fmDraftGet(d) {
   const all = LS.get(fmDraftAt()) || {},
     x = all[fmDraftKey(d)];
-  return x && Array.isArray(x.v) && x.v.length === d.form.qs.length ? x : null;
+  if (!x || !Array.isArray(x.v) || x.v.length !== d.form.qs.length) return null;
+  // kept as they are written, so last week's half-answered check-in must not come back as this week's
+  if ((d.kind === 'checkin' && x.at < ckWeek()) || (d.kind === 'daily' && x.at !== today())) return null;
+  return x;
 }
-function fmDraftPut(d, i) {
+function fmDraftPut(d, i, pre = 'ckA') {
   const all = LS.get(fmDraftAt()) || {};
-  all[fmDraftKey(d)] = { v: fmRaw(d.form.qs, 'ckA'), i: i || 0, at: today() };
+  all[fmDraftKey(d)] = { v: fmRaw(d.form.qs, pre), i: i || 0, at: today() };
   LS.set(fmDraftAt(), all);
 }
 function fmDraftDrop(d) {
@@ -866,6 +874,20 @@ function fmDraftDrop(d) {
   delete all[fmDraftKey(d)];
   LS.set(fmDraftAt(), all);
 }
+/* the answers are kept as they are given, so a form closed, reloaded or refused half way is picked up where it was */
+let fmKeepT = 0;
+function fmKeepNow() {
+  clearTimeout(fmKeepT);
+  if (FILL && $('#ckA0')) fmDraftPut(FILL, FST && FST.pre === 'ckA' ? FST.i : 0);
+  if (CAL_FILL && $('#caA0')) fmDraftPut(calDraftOf(CAL_FILL), 0, 'caA');
+}
+function fmKeepSoon(e) {
+  const el = e.target instanceof Element && e.target.closest('[id^="ckA"], [id^="caA"]');
+  if (!el || !guided()) return;
+  clearTimeout(fmKeepT);
+  fmKeepT = setTimeout(fmKeepNow, 400);
+}
+['input', 'change', 'click'].forEach(k => document.addEventListener(k, fmKeepSoon));
 /* what is in each field as it stands, to keep and to put back (photos are not kept: each is shared as it is taken) */
 function fmRaw(qs, pre) {
   return qs.map((q, i) => {
@@ -968,6 +990,7 @@ A.cgCheckinSend = async () => {
       d.kind,
       d.form.title || '',
     );
+    clearTimeout(fmKeepT);
     fmDraftDrop(d); // what was kept part-way is not kept once it is sent
     if (d.kind === 'consult') P.consultSent = P.co.consult.v;
     else if (d.kind === 'screen') P.screenSent = P.co.screen.v;

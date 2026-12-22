@@ -565,7 +565,7 @@ A.hbAboutGo = async () => {
   else render();
   // the conversation beside the page shows it at once
   if (CH && CH.panel && CH.cid === c.id) renderChat(true);
-  toast(c.kind === 'sample' ? 'Kept on this device.' : 'Sent.');
+  toast(c.kind === 'sample' ? 'Kept on this device.' : sentSay(msgSend.how, 'Sent.'));
 };
 /** is there a habit that began after this one ended */
 const hbFollowed = (set, h) => set.some(o => o.id !== h.id && h.to && o.from > h.to);

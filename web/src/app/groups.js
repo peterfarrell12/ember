@@ -7,6 +7,9 @@
 // the small number the app sends (which habits were kept), so the two tables below must match
 // coach_group_km() there; web/test/groups.test.mjs checks the sums.
 
+import { unsentWhy } from './coaching.js';
+import { withTimeout } from './util.js';
+
 /** The habits a challenge can count, as bits of the number a day sends. */
 export const HABITS = /** @type {const} */ ([
   { bit: 1, key: 'food', label: 'Food logged', km: 10, way: 'foot', wayLabel: 'On foot' },
@@ -633,9 +636,9 @@ const REASONS = [
   'time',
   'day',
 ];
+const groupWhy = error => REASONS.find(r => String((error && error.message) || '').includes(r)) || 'failed';
 const fail = error => {
-  const text = String((error && error.message) || '');
-  throw { code: REASONS.find(r => text.includes(r)) || 'failed', message: text };
+  throw { code: groupWhy(error), message: String((error && error.message) || '') };
 };
 
 /**
@@ -759,17 +762,44 @@ export function groupsApi(client) {
      */
     chat: (groupId, after = 0, typing = false) =>
       rpc('coach_group_chat', { p_group: groupId, p_after: after, p_typing: typing }),
-    /** Write in a group. Pinning and a time for later are the coach's. Returns the message's id. */
-    say: (groupId, { body = '', ref = null, photo = null, reply = null, pinned = false, at = null } = {}) =>
-      rpc('coach_group_say', {
-        p_group: groupId,
-        p_body: body,
-        p_ref: ref ? cleanRef(ref) : null,
-        p_photo: photo,
-        p_reply: reply,
-        p_pinned: pinned,
-        p_at: at,
-      }),
+    /**
+     * Write in a group. Pinning and a time for later are the coach's. Returns the message's id. `cid` is the id the
+     * writer's app made for it: the same one again is the same message, so sending twice is safe.
+     */
+    async say(
+      groupId,
+      { body = '', ref = null, photo = null, reply = null, pinned = false, at = null, cid = '' } = {},
+    ) {
+      const args = {
+          p_group: groupId,
+          p_body: body,
+          p_ref: ref ? cleanRef(ref) : null,
+          p_photo: photo,
+          p_reply: reply,
+          p_pinned: pinned,
+          p_at: at,
+        },
+        ask = async (name, a) => {
+          try {
+            return await withTimeout(
+              client.rpc(name, a).then(x => x),
+              20000,
+            );
+          } catch (e) {
+            return { data: null, error: e, status: 0 };
+          }
+        };
+      let { data, error, status } = await (cid
+        ? ask('coach_group_say_once', { ...args, p_cid: cid })
+        : ask('coach_group_say', args));
+      // a database from before a message could carry an id
+      if (cid && error && error.code === 'PGRST202') ({ data, error, status } = await ask('coach_group_say', args));
+      if (error) {
+        const code = unsentWhy(error, status);
+        throw { code: code === 'failed' ? groupWhy(error) : code, message: String(error.message || '') };
+      }
+      return data;
+    },
     /** Take a message away (its writer, or the coach). Returns the photo it carried, if any, to remove. */
     unsay: postId => rpc('coach_group_unsay', { p_post: postId }),
     pin: (postId, on) => rpc('coach_group_pin', { p_post: postId, p_on: on }),
@@ -817,14 +847,16 @@ export function groupsApi(client) {
       if (error) fail(error);
     },
     /** Put a photo for a chat in the private group-photos store, under the person's own folder. Returns its path. */
-    async photoUp(userId, groupId, blob) {
-      const path = userId + '/' + groupId + '/' + crypto.randomUUID() + '.jpg';
+    async photoUp(userId, groupId, blob, path = this.photoPath(userId, groupId)) {
       const { error } = await client.storage
         .from('group-photos')
         .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-      if (error) fail(error);
+      const code = error && unsentWhy(error);
+      if (code && code !== 'there') throw { code, message: String(error.message || '') };
       return path;
     },
+    /** Where a group's photo goes: chosen before it is sent, so a second try goes to the same place. */
+    photoPath: (userId, groupId) => userId + '/' + groupId + '/' + crypto.randomUUID() + '.jpg',
     /** Links to photos, as { path: link }, lasting six hours; one the caller may not open is left out. */
     async photoUrls(paths) {
       if (!paths.length) return {};

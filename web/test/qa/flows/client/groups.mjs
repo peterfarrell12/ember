@@ -121,7 +121,8 @@ const say = async (pg, words) => {
   await pg.waitForSelector('#gcT', { timeout: 15000 });
   await pg.fill('#gcT', words);
   await pg.click('[data-act="gcSend"]');
-  await pg.waitForSelector(`#gcBody .bub:has-text("${words}")`, { timeout: 15000 });
+  // it shows at once, still on its way (its id starts with a q), and is drawn again once the server has it
+  await pg.waitForSelector(`#gcBody .bub:not([data-id^="q"]):has-text("${words}")`, { timeout: 15000 });
 };
 
 export default [

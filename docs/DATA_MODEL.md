@@ -53,7 +53,8 @@ Also in Phase 1:
 - Progress photos are files in the private `photos` bucket at `<user id>/<random>.jpg` (JPEG only, 5 MB limit). The photo's record in `user_docs` keeps the path in `aid`. The app shows them through signed links that last six hours. If an upload fails, the app falls back to a smaller copy inside the record itself, as the prototype did.
 - `delete_my_account()` deletes the caller's sign-in record and, through it, their rows. It refuses while the person still has photo files, so the app removes those first.
 - Both are in `supabase/migrations/20261119150000_photos_and_account_deletion.sql`.
-- Writes that have not reached the server are kept on the device under `ember:outbox:<user id>` and sent on reconnect or at the next start.
+- Writes that have not reached the server are kept on the device under `ember:outbox:<user id>…` with the version they started from, and sent on reconnect or at the next start. A write goes only onto that version; if another device saved in between, the two are merged (`web/src/app/merge.js`) and sent again.
+- Messages and files on their way are kept under `ember:send:<user id>:<id>` (the files themselves in the browser's database, `ember-files`). The id goes with the message (`cid` on `coach_messages` and `coach_group_posts`) and is unique for its sender, so sending twice adds it once.
 - A second device picks up changes to the profile and the day on screen by asking again every few seconds while the app is open. Other documents (programs, recipes, photos) are read when the app starts.
 - `ai_usage` is not created yet; it belongs with the server function in Phase 2.
 
