@@ -127,8 +127,7 @@ function planFor(k) {
     p = activeProg(),
     tr = ss.find(s => s.kind === 'train');
   const sdesc = s =>
-    s.dur +
-    ' min, ' +
+    (s.dur ? s.dur + ' min, ' : '') +
     s.sets +
     (s.sets === 1 ? ' set' : ' sets') +
     (s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : '');

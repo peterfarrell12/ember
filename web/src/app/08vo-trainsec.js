@@ -209,7 +209,7 @@ function trReview(c, D, sess, prog) {
               asked = day ? day.items.reduce((a, it) => a + (Number(it.sets) || 0), 0) : 0,
               didN = (s.items || []).reduce((a, it) => a + (it.sets || []).length, 0),
               part = s.items && s.items.length && asked ? Math.min(100, Math.round((didN / asked) * 100)) : null;
-            return `<button class="trs-s" data-act="trSess" data-i="${k}"><span class="trs-sd"><b>${esc(s.n)}</b><small class="muted">${esc(niceDate(s.d))} · ${s.dur} min${s.sets ? ' · ' + s.sets + ' sets' : ''}${s.prs ? ' · ' + lbPl(s.prs, 'record') : ''}</small></span><span class="trs-sm">${part != null ? `<span class="trs-p ${part >= 90 ? 'good' : part >= 60 ? '' : 'low'}">${part}% of plan</span>` : ''}${s.hurt ? `<span class="pill bad">Something hurt</span>` : ''}${s.cn ? ic('chat') : ''}${rv[s.id] ? `<span class="tiny muted">Reviewed</span>` : s.kind !== 'rehab' ? `<span class="trs-dot" aria-label="Not reviewed"></span>` : ''}</span></button>`;
+            return `<button class="trs-s" data-act="trSess" data-i="${k}"><span class="trs-sd"><b>${esc(s.n)}</b><small class="muted">${esc(niceDate(s.d))}${s.dur ? ' · ' + s.dur + ' min' : ''}${s.sets ? ' · ' + s.sets + ' sets' : ''}${s.prs ? ' · ' + lbPl(s.prs, 'record') : ''}</small></span><span class="trs-sm">${part != null ? `<span class="trs-p ${part >= 90 ? 'good' : part >= 60 ? '' : 'low'}">${part}% of plan</span>` : ''}${s.hurt ? `<span class="pill bad">Something hurt</span>` : ''}${s.cn ? ic('chat') : ''}${rv[s.id] ? `<span class="tiny muted">Reviewed</span>` : s.kind !== 'rehab' ? `<span class="trs-dot" aria-label="Not reviewed"></span>` : ''}</span></button>`;
           })
           .join('')}</div>`
       : `<p class="empty">No sessions logged yet.</p>`
@@ -240,7 +240,7 @@ A.trSess = ({ i }) => {
       );
     };
   openSheet(
-    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${esc(niceDate(s.d))}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind !== 'rehab' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${lbPl(s.prs, 'record')}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>
+    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${esc(niceDate(s.d))}</span>${s.dur ? `<span class="pill">${s.dur} min</span>` : ''}${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind !== 'rehab' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${lbPl(s.prs, 'record')}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>
     ${s.hurt ? `<div class="banner">${ic('alert')}<span>${esc(D.first)} said something hurt in this session. Ask them about it before the next one.</span></div>` : ''}
     ${s.cn ? `<div class="cmt" style="cursor:default">${ic('chat')}<span><b>${esc(D.first)}</b> ${esc(s.cn)}</span></div>` : ''}
     ${rcSplitsHtml({ ...s, spl }, trSessions(c, D, prog), c.kind === 'sample')}

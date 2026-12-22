@@ -96,7 +96,7 @@ function hfCard() {
   if (!foodHealthHere())
     return `<div class="card stack"><h2>Food from another app</h2>
       <p class="small muted">If you log your food in MyFitnessPal, Cronometer or MacroFactor, the Ember app on your phone can show it in your diary, with that app’s figures unchanged. Switch it on there, under More, Apps and devices.</p>
-      <button class="link" data-act="importDiary" style="align-self:flex-start">Bring your diary in as a file instead</button></div>`;
+      <button class="link" data-act="importDiary" style="align-self:flex-start">Bring in what you logged before</button></div>`;
   if (!hfOn())
     return `<div class="card stack"><h2>Food from another app</h2>
       <p class="small muted">If you log your food in MyFitnessPal, Cronometer or MacroFactor, Ember can show it in your diary: each meal or food as that app saved it to ${hkName()}, with its figures unchanged.${hfKindsNote()}</p>
@@ -234,14 +234,10 @@ function viewDevices() {
       dvRow(
         t.id,
         t.n,
-        t.id === 'nutracheck' ? 'From a diary file' : 'Meals as you logged them',
+        t.id === 'nutracheck' ? 'On an iPhone' : 'Meals as you logged them',
         ['', (P.hf && P.hf.by ? P.hf.by : []).includes(t.n) && hfOn() ? 'Coming in' : 'How to'],
         DV.open === t.id,
-        () =>
-          dvNeedsHtml(t.id, true) +
-          (t.id === 'nutracheck'
-            ? `<button class="link" data-act="importDiary" style="align-self:flex-start">Bring your diary in as a file</button>`
-            : ''),
+        () => dvNeedsHtml(t.id, true),
       ),
     );
   return `${nvBackHead('Apps and devices', 'you', 'nvDevices')}
@@ -257,7 +253,7 @@ function viewDevices() {
         <p class="small muted">Weight history or workouts from a CSV export: Happy Scale, Garmin Connect, Strava, WHOOP. Or everything from Apple Health in one go.</p>
         <div class="two"><button class="btn sm ghost" data-act="pickCsv">${ic('upload')} CSV file</button><button class="btn sm ghost" data-act="pickHealth">${ic('upload')} Health export</button></div><div id="impOut"></div>
         <p class="tiny muted">Apple Health: open the Health app, tap your picture, then Export All Health Data, save the zip to Files and pick it here. Happy Scale: Settings, then Export Data.</p></div>
-      <div class="card mlist"><button class="navrow" data-act="importDiary"><span class="ni">${ic('upload')}</span><span class="grow"><b>Bring your diary from another app</b><small>${P.imp ? fmt(P.imp.days) + ' days brought in' : 'A file from MyFitnessPal, Cronometer, Lose It! and others'}</small></span>${ic('chev-r')}</button></div></div>`;
+      <div class="card mlist"><button class="navrow" data-act="importDiary"><span class="ni">${ic('upload')}</span><span class="grow"><b>Bring your history from another app</b><small>${P.imp ? fmt(P.imp.days) + ' days of food brought in' : 'Food, weigh-ins and lifting: MyFitnessPal, Cronometer, Hevy, Strong and others'}</small></span>${ic('chev-r')}</button></div></div>`;
 }
 /* open a row in place, or fold it; `keep` only ever opens (the "Connect Apple Health" link inside another row) */
 A.dvOpen = ({ id, keep }) => {

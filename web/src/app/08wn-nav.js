@@ -110,7 +110,7 @@ function nvProgCard(tk, p) {
           'sessView',
           'check',
           esc(dy.n),
-          `${s.d === tk ? 'Today' : s.d === addDays(tk, -1) ? 'Yesterday' : WDL[wdOf(s.d)]}. ${s.dur} min, ${s.sets} sets${s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : ''}`,
+          `${s.d === tk ? 'Today' : s.d === addDays(tk, -1) ? 'Yesterday' : WDL[wdOf(s.d)]}. ${s.dur ? s.dur + ' min, ' : ''}${s.sets} sets${s.prs ? ', ' + s.prs + (s.prs === 1 ? ' record' : ' records') : ''}`,
           {
             cls: 'ok',
             attr: `data-id="${esc(s.id)}"`,
@@ -152,7 +152,7 @@ function nvHistAll() {
 const nvHistRow = s =>
   s.act
     ? `<button class="entry" data-act="goDate" data-date="${s.d}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.min ? s.min + ' min' : ''}</span><span class="s">${niceDate(s.d)}${s.k ? ' · about ' + fmt(s.k) + ' kcal' : ''}</span></button>`
-    : `<button class="entry" data-act="sessView" data-id="${s.id}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur} min</span><span class="s">${niceDate(s.d)} · ${s.sets} sets${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`;
+    : `<button class="entry" data-act="sessView" data-id="${s.id}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur ? s.dur + ' min' : ''}</span><span class="s">${niceDate(s.d)} · ${s.sets} sets${s.im && s.im !== 'Another app' ? ' · ' + esc(s.im) : ''}${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`;
 function nvHistCard() {
   const all = nvHistAll();
   if (!all.length) return ''; // nothing drawn with nothing in it (Cillian's P16): it appears with the first session
@@ -231,6 +231,7 @@ function nvLibCard() {
     ${nvRow('exLib', 'book', 'Exercises', 'How to do each one, with your numbers and records')}
     ${nvRow('progs', 'copy', 'Programmes', 'Ember’s plans, your own' + (AI.sample ? ', or have Ember AI build one' : ''))}
     ${raceRow()}
+    ${nvRow('importDiary', 'upload', 'Bring your training from another app', TR.imp ? fmt(TR.imp.n) + ' sessions brought in' : 'Hevy, Strong, Fitbod, FitNotes and others')}
     ${coached() ? nvRow('coachSpace', 'users', 'From ' + esc(CG.coach.coach_name || 'your coach'), 'What your coach has set and sent you') : ''}</section>`;
 }
 function viewTrainNew() {
@@ -520,7 +521,7 @@ function nvTools(d) {
     ${nvRow('openTargets', 'target', fmt(P.t.k) + ' kcal a day', `Protein ${P.t.p} g, carbs ${P.t.c} g, fat ${P.t.f} g${P.tBy === 'coach' && hasCoach() ? '. Set by ' + esc(CG.coach.coach_name || 'your coach') : ''}`)}
     ${nvRow('myTrainKcal', 'dumbbell', 'Training days', P.t.kT ? fmt(P.t.kT) + ' kcal on the days you train' : 'Set a different calorie target for the days you train')}
     ${nvRow(f && f.on ? 'fastSheet' : 'fastOn', 'clock', 'Fasting timer', f && f.on ? (f.start ? 'Fasting now' : f.goal + ' hour fasts') : 'Off. Turn on to time your fasts')}
-    ${nvRow('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at).toLowerCase() : 'MyFitnessPal, Cronometer, Lose It! and others')}
+    ${nvRow('importDiary', 'upload', 'Bring your history from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at).toLowerCase() : 'MyFitnessPal, Cronometer, Lose It! and others')}
     ${nvRow('dataSources', 'db', 'Data and sources', 'Where the food figures come from')}</section>`;
 }
 /* closing out the day: it was at the foot of Today, and belongs with the diary it closes */

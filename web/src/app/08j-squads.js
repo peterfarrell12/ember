@@ -11,7 +11,7 @@ const sqStats = () => ({
   week: sqWeek(),
   xp: P.lg.xp,
   streak: streak().count,
-  sessions: TR.sess.filter(s => s.kind === 'train' && s.d >= sqWeek()).length,
+  sessions: TR.sess.filter(s => s.kind === 'train' && !s.im && s.d >= sqWeek()).length,
   ...(sqName() ? { name: sqName() } : {}),
 });
 const SQ_WHY = {

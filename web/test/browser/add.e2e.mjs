@@ -98,7 +98,13 @@ try {
     assert.equal(new Set(icons).size, 10, 'no two buttons share an icon');
     assert.match(await text(pg, '#addElse'), /Also: .*Exercise · Weight/);
     assert.equal(await pg.locator('#addTiles .say, #addTiles .also').count(), 0);
-    const top = await pg.evaluate(() => document.querySelector('#addList').getBoundingClientRect().top);
+    // the sheet slides up as it opens: measure where it comes to rest, not on the way
+    const top = await pg.evaluate(async () => {
+      const list = document.querySelector('#addList');
+      const sheet = list.closest('.sheet');
+      await Promise.all(sheet.getAnimations().map(a => a.finished));
+      return list.getBoundingClientRect().top;
+    });
     assert.ok(top < 440, 'the list starts above 440 points, was 514: ' + top);
     assert.ok(await fits(pg));
     assert.deepEqual(await clipped(pg), []);

@@ -148,6 +148,8 @@ export const MODULES = [
   'capture.js',
   'connect.js',
   'later.js',
+  'mfpreport.js',
+  'liftimport.js',
 ];
 
 export const numbered = dir =>

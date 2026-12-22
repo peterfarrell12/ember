@@ -243,6 +243,92 @@ try {
     },
   );
 
+  /* ---------- a history brought in from another app ---------- */
+  const back = n => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  };
+  const DAYS = 60;
+  const food =
+    'Date,Meal,Calories,Fat (g),Carbohydrates (g),Protein (g)\n' +
+    Array.from({ length: DAYS }, (_, i) => `${back(i + 20)},Breakfast,${300 + i},10,40,20`).join('\n');
+  const lifts =
+    'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe\n' +
+    [40, 35, 30]
+      .map(
+        n => `"Upper","${back(n)} 18:00:00","${back(n)} 19:00:00","","Bench Press (Barbell)",,"",0,"normal",100,5,,,`,
+      )
+      .join('\n');
+  const bring = async (pg, name, body) => {
+    await act(pg, 'importDiary');
+    await pg.waitForSelector('#bhBody');
+    await pg.setInputFiles('#fileDiary', { name, mimeType: 'text/csv', buffer: Buffer.from(body) });
+    await pg.waitForSelector('#bhGo', { timeout: 15000 });
+  };
+  const brought = async () => {
+    const { data } = await admin.from('user_docs').select('kind,id,data').eq('user_id', who.client.id);
+    return {
+      days: data.filter(x => x.kind === 'days' && (x.data.e || []).some(e => e.src === 'IM')),
+      sess: data.filter(x => x.kind === 'sessions' && x.data.im),
+    };
+  };
+  await step(
+    'a history brought in with no connection does not hang, waits through a reload and arrives once',
+    async () => {
+      await bring(b, 'food.csv', food);
+      net(b, 'off');
+      await b.click('#bhGo');
+      await b.waitForSelector('#bhDone', { timeout: 40000 });
+      await celebrations(b);
+      await closeSheets(b);
+      await bring(b, 'workouts.csv', lifts);
+      await b.click('#bhGo');
+      await b.waitForSelector('#bhDone', { timeout: 40000 });
+      await celebrations(b);
+      await closeSheets(b);
+      await reload(b);
+      net(b, 'on');
+      await until(
+        'every day and session on the server',
+        async () => {
+          const x = await brought();
+          return x.days.length === DAYS && x.sess.length === 3;
+        },
+        60000,
+      );
+      await L.saved(b);
+      const x = await brought();
+      assert.ok(
+        x.days.every(d => d.data.e.filter(e => e.src === 'IM').length === 1),
+        'each food once',
+      );
+    },
+  );
+  await step('the same history brought in on the other device adds nothing, and can be taken out there', async () => {
+    await reload(b2);
+    await bring(b2, 'food.csv', food);
+    await b2.click('#bhGo');
+    await b2.waitForSelector('#bhDone', { timeout: 60000 });
+    await celebrations(b2);
+    await closeSheets(b2);
+    await L.saved(b2);
+    let x = await brought();
+    assert.equal(x.days.length, DAYS);
+    assert.ok(
+      x.days.every(d => d.data.e.filter(e => e.src === 'IM').length === 1),
+      'each food still once',
+    );
+    await act(b2, 'diaryUnimport');
+    await until('the food gone', async () => !(await brought()).days.length, 60000);
+    await L.saved(b2);
+    await reload(b);
+    await L.saved(b);
+    x = await brought();
+    assert.equal(x.days.length, 0, 'the first device does not bring it back');
+    assert.equal(x.sess.length, 3, 'the training stays');
+  });
+
   /* ---------- messages ---------- */
   await step('a message whose answer is lost is there once', async () => {
     await act(b, 'chat', { id: 'me' });

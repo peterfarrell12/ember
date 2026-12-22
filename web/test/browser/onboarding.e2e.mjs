@@ -164,7 +164,7 @@ try {
     assert.equal(await pg.$('.cele'), null);
     assert.match(await text(pg, '#sheets .scrim:last-child'), /What have you eaten today\?/);
     assert.match(await text(pg, '#obIntro'), /One thing is enough/);
-    assert.match(await text(pg, '#obLinks'), /Bring your diary.*Set up your programme.*Nothing yet today/);
+    assert.match(await text(pg, '#obLinks'), /Bring your history.*Set up your programme.*Nothing yet today/);
     assert.equal((await stored(pg, 'meta:onboarding')).step, 'targets');
   });
 

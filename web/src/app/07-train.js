@@ -1082,6 +1082,7 @@ A.wkFinishGo = async () => {
       L.h = (L.h || []).concat([[date, top[0], top[1]]]).slice(-24);
     }
     L.last = it.sets;
+    delete L.li; // what another app left as the last sets is behind them now
   }
   const rpe = kind === 'train' ? (felt ? felt.rpe : WK.rpe || 7) : 3,
     id = again ? again.id : date + '-' + newId(),
@@ -1239,7 +1240,7 @@ const sessUnit = it =>
 function sessSheet(s) {
   SV = s;
   openSheet(
-    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
+    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span>${s.dur || !s.im ? `<span class="pill">${s.dur} min</span>` : ''}${s.im ? `<span class="pill">From ${esc(s.im === 'Another app' ? 'another app' : s.im)}</span>` : ''}${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
     ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${TR.sess.some(x => x.id === s.id) && likedSess(s.id) ? `<p class="small lk-by">${ic('heart', 'fill')} Liked by ${esc(likedSess(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
     ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${guided() ? rcSplitsHtml(s, rcMates(s)) : ''}${
       (s.items || []).length
@@ -1281,7 +1282,13 @@ A.sessDel = async (_, el) => {
     );
     const at = L.h.findIndex(h => h[0] === s.d && h[1] === top[1] && h[2] === top[2]);
     if (at >= 0) L.h.splice(at, 1);
-    L.pr = L.h.reduce((b, h) => Math.max(b, Math.round(h[1] * (1 + h[2] / 30) * 10) / 10), 0);
+    const best = hs => hs.reduce((b, h) => Math.max(b, Math.round(h[1] * (1 + h[2] / 30) * 10) / 10), 0),
+      was = L.pr;
+    L.pr = best(L.h);
+    if (L.pr0 == null) return;
+    // with history from another app, the best can be older than the chart goes back: it stands unless it was this one
+    if (!s.im) L.pr0 = best(L.h.filter(h => !h[3]));
+    if (was > Math.round(top[0] * 10) / 10) L.pr = was;
   });
   saveTR();
   const d = await loadDay(s.d),

@@ -278,7 +278,7 @@ try {
     assert.equal(await pg.locator('#nvDiary .nv-e .src').count(), 1);
     for (const id of ['#nvKitchen', '#nvFoodWeek', '#nvTools']) assert.equal(await pg.locator(id).count(), 1, id);
     assert.match(await text(pg, '#nvFoodWeek'), /This week.*Avg kcal.*Avg protein.*In zone.*Days logged/);
-    assert.match(await text(pg, '#nvTools'), /kcal a day.*Fasting timer.*Bring your diary from another app/);
+    assert.match(await text(pg, '#nvTools'), /kcal a day.*Fasting timer.*Bring your history from another app/);
     assert.doesNotMatch(await text(pg, '#nvTools'), /Caffeine/, 'water and caffeine moved to Fluids');
   });
 

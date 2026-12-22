@@ -136,6 +136,8 @@ import * as m133 from './freebie.js';
 import * as m134 from './capture.js';
 import * as m135 from './connect.js';
 import * as m136 from './later.js';
+import * as m137 from './mfpreport.js';
+import * as m138 from './liftimport.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -271,7 +273,10 @@ declare global {
   const mealOf: typeof m19.mealOf;
   const readDiary: typeof m19.readDiary;
   const mergeDiaries: typeof m19.mergeDiaries;
+  const readBody: typeof m19.readBody;
+  const xlsxSheets: typeof m19.xlsxSheets;
   const csvFilesInZip: typeof m19.csvFilesInZip;
+  const filesInZip: typeof m19.filesInZip;
   const roadmapApi: typeof m20.roadmapApi;
   const readRecipe: typeof m21.readRecipe;
   const nativeDictation: typeof m22.nativeDictation;
@@ -2161,4 +2166,20 @@ declare global {
   const laterView: typeof m136.laterView;
   const laterDo: typeof m136.laterDo;
   const laterAct: typeof m136.laterAct;
+  const splitFood: typeof m137.splitFood;
+  const isReport: typeof m137.isReport;
+  const readReport: typeof m137.readReport;
+  const linesOfHtml: typeof m137.linesOfHtml;
+  const linesOfPage: typeof m137.linesOfPage;
+  const reportLink: typeof m137.reportLink;
+  const SESS_MAX: typeof m138.SESS_MAX;
+  const minutesOf: typeof m138.minutesOf;
+  const isLifts: typeof m138.isLifts;
+  const readLifts: typeof m138.readLifts;
+  const SAME_IDS: typeof m138.SAME_IDS;
+  const exerciseFor: typeof m138.exerciseFor;
+  const groupFor: typeof m138.groupFor;
+  const liftPlan: typeof m138.liftPlan;
+  const liftsOfReport: typeof m138.liftsOfReport;
+  const liftUndo: typeof m138.liftUndo;
 }

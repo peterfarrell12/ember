@@ -547,7 +547,7 @@ try {
         await pg.waitForTimeout(500);
         await shot(pg, `migrate-${w}-history`);
         await pg.click('.sheet [data-act="importDiary"]');
-        await pg.waitForSelector('.sheet:has-text("Bring your diary with you")');
+        await pg.waitForSelector('#bhBody');
       },
     );
     await pg.context().close();

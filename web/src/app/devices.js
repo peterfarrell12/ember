@@ -123,13 +123,11 @@ export const NEEDS = {
     },
   },
   // Nutracheck's own pages do not say that it saves food to either store
+  // Nutracheck: More, then Apple Health; on Android it reads steps and exercise from Health Connect and saves no food there
+  // (nutracheck.com, member support, read 22 December 2026)
   nutracheck: {
-    ios: {
-      no: 'Ember could not confirm that Nutracheck shares food with Apple Health. If your food does not appear, bring your diary in as a file.',
-    },
-    android: {
-      no: 'Ember could not confirm that Nutracheck shares food with Health Connect. If your food does not appear, bring your diary in as a file.',
-    },
+    ios: { steps: ['In the Nutracheck app, tap More, then Apple Health, and let it share your food.'] },
+    android: { no: 'On Android, Nutracheck does not save food to Health Connect, so it cannot reach Ember.' },
   },
 };
 

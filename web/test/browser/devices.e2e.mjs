@@ -180,7 +180,10 @@ try {
       assert.match(await text(web1, '#hfCard'), /Ember app on your phone/);
       assert.equal(await web1.locator('#hfGo').count(), 0);
       await web1.click('#dv-nutracheck .dv-row');
-      assert.match(await text(web1, '#dv-nutracheck'), /could not confirm/);
+      assert.match(
+        await text(web1, '#dv-nutracheck'),
+        /tap More, then Apple Health.*does not save food to Health Connect/,
+      );
       await web1.click('#nvDevices [data-act="tab"]');
       await web1.waitForSelector('#moMe');
     },

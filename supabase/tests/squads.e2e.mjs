@@ -365,15 +365,15 @@ try {
         mimeType: "text/csv",
         buffer: Buffer.from(rows.join("\n")),
       });
-      await b.waitForSelector("#dyGo");
+      await b.waitForSelector("#bhGo");
       // today already has the banana logged in Ember, so it is left alone: five days come in, not six
       assert.match(
-        await text(b, "#dyOut"),
-        /Cronometer diary.*6 days.*1 of those days already has food logged.*Bring 5 days in/,
+        await text(b, "#bhBody"),
+        /Food from Cronometer.*6 days/,
       );
-      await b.click("#dyGo");
-      await b.waitForSelector("#dyOut .banner");
-      assert.match(await text(b, "#dyOut"), /5 days and 10 entries brought in/);
+      await b.click("#bhGo");
+      await b.waitForSelector("#bhDone");
+      assert.match(await text(b, "#bhDone"), /5 days, 10 foods/);
       const stored = async () =>
         (
           await admin

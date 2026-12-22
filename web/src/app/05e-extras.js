@@ -485,7 +485,7 @@ A.shareSession = () => {
   if (!s) return;
   shareCard(
     {
-      big: s.dur + ' min',
+      big: s.dur ? s.dur + ' min' : s.sets + ' sets',
       label: s.n,
       lines: [
         s.sets + (s.sets === 1 ? ' set' : ' sets') + (s.vol ? ' · ' + fmt(s.vol) + ' kg lifted' : ''),
