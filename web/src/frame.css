@@ -799,7 +799,7 @@ nav.tabs .tab svg.fill {
 }
 .tg-figs small {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 /* a typed meal worked out as a list, with one button for all of it */
 .tymeal {
