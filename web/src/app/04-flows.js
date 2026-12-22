@@ -1270,7 +1270,7 @@ function openSay(ctx = {}) {
   SAY = { onDone: ctx.onDone || null, seed: ctx.seed || (ADD && ADD.q ? ADD.q : ''), meal: ADD ? ADD.meal : mealNow() };
   openSheet(
     `${sh(ctx.title || 'Describe what you ate')}<div class="sheet-b" id="sayBody">
-    <textarea class="inp" id="sayText" placeholder="Two scrambled eggs on buttered toast and a flat white" autocapitalize="sentences">${esc(SAY.seed)}</textarea>
+    <textarea class="inp" id="sayText" aria-label="What you ate" placeholder="Two scrambled eggs on buttered toast and a flat white" autocapitalize="sentences">${esc(SAY.seed)}</textarea>
     <div class="row" id="sayMicRow">${AI.dict ? `<button class="mic" id="micBtn" data-act="mic" aria-label="Start dictation">${ic('mic')}</button><span class="small muted grow" id="sayLive">Tap the microphone and talk. Tap again when you are done.</span>` : `<span class="small muted">${ic('mic')} Tap the microphone key on your keyboard to speak it, or type. Amounts help: "200 g", "two slices", "a small bowl".</span>`}</div>
     ${AI.ready && !AI.sample ? `<div class="banner">${ic('spark')}<span>Ember AI is not available in this view, so foods are matched by keyword. Separate foods with commas.</span></div>` : ''}
   </div><div class="sheet-f"><button class="btn ember" data-act="sayGo">${ic('spark')} Work it out</button></div>`,
@@ -1921,7 +1921,7 @@ function openFoodForm(c) {
 }
 A.labelPhoto = () => $('#fileLabel').click();
 async function onLabel(file) {
-  toast('Reading the label…');
+  toast('Reading the label');
   try {
     const r = await aiReadLabel(file);
     if (!$('#cfN')) return;
@@ -2051,7 +2051,7 @@ A.delFood = () => {
 A.addWeight = () => {
   const last = P.wts.length ? P.wts[P.wts.length - 1].kg : P.kg;
   openSheet(
-    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn ember" data-act="saveWeight">Save weigh-in</button></div>`,
+    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn" data-act="saveWeight">Save weigh-in</button></div>`,
   );
 };
 A.saveWeight = async () => {

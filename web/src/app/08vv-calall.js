@@ -204,7 +204,7 @@ function cclWeekFigures(k) {
 }
 /* the header: the title, the view, Today and the arrows, and the calendar link where it exists */
 function cclHead(title, away, navAct) {
-  return `<div class="between cal-h ccl-h"><h1 class="sec-h" style="font-size:22px;margin:0">${esc(title)}</h1><div class="row" style="gap:6px;flex-wrap:wrap">${segHtml(
+  return `<div class="between cal-h ccl-h"><h1 class="sec-h pg-t">${esc(title)}</h1><div class="row" style="gap:6px;flex-wrap:wrap">${segHtml(
     'cclV',
     [
       ['m', coDesk() ? 'Month' : 'Day'],
@@ -314,7 +314,7 @@ function cclPhone(prep) {
           .join('')}</div>`
       : `${csDays({ sel, open, month: mon, mark, act: 'cclSel', can: null, swipe: 'cclStrip', dir, tog: 'cclTog' })}
         <div class="cs-day cal-day ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}" id="cclDay" data-swipe="cclDay" data-tour="ccal.day"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${cclDayFull(sel)}</div>`;
-  return `<div class="pg-ccal stack" id="cclPg"><div class="between"><h1 class="sec-h" style="font-size:22px;margin:0">Calendar</h1></div>
+  return `<div class="pg-ccal stack" id="cclPg"><div class="between"><h1 class="sec-h pg-t">Calendar</h1></div>
     <section class="card stack cal-ph" id="cclCal" data-tour="ccal.view">${segHtml(
       'cclV',
       [

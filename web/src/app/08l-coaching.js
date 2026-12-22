@@ -473,7 +473,7 @@ async function cgAssign(uid, part, val) {
     toast(
       e && e.code === 'not_found'
         ? 'They are no longer linked to you, so that was not sent.'
-        : 'That could not be sent to the client. Check your connection.',
+        : 'That could not be sent to the client. Check your connection and try again.',
     );
     return false;
   }
@@ -721,9 +721,9 @@ function cgAnswer(k, yes) {
       ? k === 'prog'
         ? same
           ? 'Programme updated. You are where you were in it.'
-          : 'Programme set. It is on the Train tab.'
+          : 'Programme set. It is under Fitness.'
         : k === 'rehab'
-          ? 'Rehab plan set. It is on the Train tab.'
+          ? 'Rehab plan set. It is under Fitness.'
           : k === 'days'
             ? 'Training days set. They are in your calendar.'
             : 'Targets updated.'
@@ -1168,7 +1168,7 @@ async function cgAutoSave(patch) {
     await (await cgApi()).autoPrefs({ ...next, tz });
     Object.assign(l, { auto_mute: next.mute, quiet_from: next.from, quiet_to: next.to, tz });
   } catch (e) {
-    toast('That could not be saved. Check your connection.');
+    toast('That did not save. Check your connection and try again.');
   }
   const b = $('#cgAutoBox');
   if (b) b.innerHTML = cgAutoBox(l);

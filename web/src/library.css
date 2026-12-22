@@ -36,7 +36,7 @@
   gap: var(--s2);
   min-height: 36px;
   padding: 0 var(--s2);
-  border-radius: 9px;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   text-align: left;
@@ -82,9 +82,9 @@
 }
 .lbx-chips .chip-b[aria-pressed='true'],
 .lbx-views .chip-b[aria-pressed='true'] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--surface);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 /* the one row */
 .lbx-k {
@@ -99,7 +99,7 @@
 }
 .lbx-k.em {
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .pill.none {
   background: var(--surface-2);
@@ -285,10 +285,6 @@
     grid-template-columns: 176px minmax(0, 1fr);
     gap: 16px;
   }
-}
-.lbx-ph .sec-h {
-  font-size: 24px;
-  margin: 0;
 }
 .lbx-ph .btn {
   width: auto;
@@ -558,7 +554,7 @@ th:has(> .sr) {
   flex: none;
   font-size: 11px;
   font-weight: 800;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin-left: var(--s1);
   white-space: nowrap;
 }
@@ -608,7 +604,7 @@ th:has(> .sr) {
 .pt-ex .s {
   grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .pt-pmh {
   display: flex;
@@ -928,20 +924,43 @@ th:has(> .sr) {
 #lbmWho .lb-gc:disabled {
   opacity: 0.55;
 }
-/* room between what sits on a shelf: the box, the filters, the list, the note under it */
-.pt-ask + #lbBody,
-.pt-ask + #pkgList,
-.pt-ask + #ktList,
-.pt-ask + .chips,
-.pt-ask + .lbm-l,
-.pt-ask + #libList,
-.chips + .lbm-l,
-.lbx-chips + #ktList,
-.lbx-chips + #libList,
-.lbm-l + #libList,
-#pkgList + *,
-#libList + * {
-  margin-top: var(--s3);
+/* a page of the workspace is a column of blocks with one gap between them, whatever the width: a new block needs no margin of its own */
+.pg-lb,
+.pg-lib,
+.cmy,
+.gr-pg,
+#lbBody,
+#lbBuild,
+#ktList,
+#libList,
+#pkgList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.pg-lb > *,
+.pg-lib > *,
+.cmy > *,
+.gr-pg > *,
+#lbBody > *,
+#lbBuild > *,
+#ktList > *,
+#libList > *,
+#pkgList > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+:is(.pg-lb, .pg-lib, .cmy, .gr-pg) > .link {
+  align-self: flex-start;
+}
+:is(.pg-lb, .pg-lib, .cmy, .gr-pg) > div:empty {
+  display: none;
+}
+#lbShelves > .grp {
+  margin: var(--s5) 0 var(--s2);
+}
+#lbShelves > .grp:first-child {
+  margin-top: 0;
 }
 #lbmList + p,
 .lbm-what + label {

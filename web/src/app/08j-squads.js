@@ -254,7 +254,7 @@ A.squadUseProg = () => {
   P.prog = { id: 'squad', at: 0, n: 0, started: today() };
   saveProfile();
   renderSquad2();
-  toast('Programme set. It is on the Train tab.', 'good');
+  toast('Programme set. It is under Fitness.', 'good');
 };
 A.squadRemove = async () => {
   const name = ($('#sqRm').value || '').trim();

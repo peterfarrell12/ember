@@ -341,7 +341,7 @@ table.mini.rm-vs td:first-child {
   white-space: normal;
 }
 table.mini.rm-vs td.rm-on {
-  color: var(--good);
+  color: var(--good-ink);
   font-weight: 600;
 }
 .rm-key {

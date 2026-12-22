@@ -55,7 +55,6 @@
   gap: var(--s5, 20px);
   align-items: center;
   border-left: 4px solid var(--ember);
-  margin-bottom: var(--s4, 16px);
   container-type: inline-size;
 }
 .ah-wel h2 {
@@ -86,7 +85,7 @@
   }
   .ah-wel p {
     margin: 0;
-    font-size: 13.5px;
+    font-size: 14px;
   }
   /* the steps are under How this works: on a phone the page itself comes first */
   .ah-wel .ah-flow {
@@ -101,7 +100,7 @@
     width: auto;
     min-height: 40px;
     padding: 0 12px;
-    font-size: 13.5px;
+    font-size: 14px;
   }
 }
 .ah-flow {
@@ -191,7 +190,7 @@
 }
 .ah-link small {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .ah-foot {
   justify-content: space-between;

@@ -160,7 +160,7 @@ function wpResultsCard() {
   const rs = WPD.results;
   const rows =
     rs === null
-      ? `<p class="tiny muted">Reading your results…</p>`
+      ? `<p class="tiny muted">Reading your results</p>`
       : rs.length
         ? rs
             .map(r => {
@@ -250,7 +250,7 @@ function wpItemsCard() {
   return `<section class="card stack wp-items" id="wpItems">
     <div class="between" style="flex-wrap:wrap;gap:var(--s2)"><h2>Downloads and forms</h2><span class="row" style="gap:var(--s2);flex-wrap:wrap">${mags.length < 10 ? `<button class="btn sm ghost" data-act="wpMagOpen">${ic('plus')} Free download</button>` : ''}${forms.length < 10 ? `<button class="btn sm ghost" data-act="wpFormOpen">${ic('plus')} Form</button><button class="btn sm ghost" data-act="wpFormOpen" data-starter="1">${ic('plus')} Quiz</button>` : ''}</span></div>
     <p class="tiny muted">A free guide people get by leaving their name and email, or a short form of its own, each at its own address and listed at the foot of your page. Every one sent makes a lead in Sales.</p>
-    ${it === null ? `<p class="tiny muted">Reading…</p>` : mags.length + forms.length ? mags.map(x => row(x, 'magnet')).join('') + forms.map(x => row(x, 'form')).join('') : ''}
+    ${it === null ? `<p class="tiny muted">Reading</p>` : mags.length + forms.length ? mags.map(x => row(x, 'magnet')).join('') + forms.map(x => row(x, 'form')).join('') : ''}
   </section>`;
 }
 A.wpItemCopy = d => wpShareOk() && copyText(wpItemLink(d.code), 'Link copied.');

@@ -324,7 +324,7 @@ A.review = () => {
       toast('Review posted');
       loadCommunity();
     } catch (e) {
-      toast('That could not be posted. Check your connection.');
+      toast('That could not be posted. Check your connection and try again.');
     }
   };
 };

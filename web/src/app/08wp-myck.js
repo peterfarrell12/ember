@@ -204,7 +204,7 @@ A.mckEdit = ({ id }) => {
 function mckEditOpen() {
   openSheet(
     `${sh(MCE.isNew ? 'New check-in' : 'Change ' + esc(MCE.title))}<div class="sheet-b" id="mckEd">${MCE.ai ? `<div class="banner" id="mckAi">${ic('spark')}<span>Drafted by Ember AI · not saved. Change anything before you save.</span></div>` : ''}<div id="mckEdB">${mckEditBody()}</div></div>
-    <div class="sheet-f">${MCE.isNew ? '' : `<button class="btn ghost" data-act="mckDel" style="width:auto">Remove</button>`}<button class="btn ember" data-act="mckEdSave" id="mckGo">Save</button></div>`,
+    <div class="sheet-f">${MCE.isNew ? '' : `<button class="btn ghost" data-act="mckDel" style="width:auto">Remove</button>`}<button class="btn" data-act="mckEdSave" id="mckGo">Save</button></div>`,
     true,
   );
 }
@@ -427,7 +427,7 @@ A.mckAnswer = ({ id }) => {
     `${sh(esc(c.title))}<div class="sheet-b">${draft ? `<div class="banner" id="fmPicked">${ic('edit')}<span>Picking up where you left off. <button class="link" data-act="fmRestart">Start again</button></span></div>` : ''}${step ? `<div class="fm-prog" id="fmProg"><span class="tiny muted" id="fmStepN"></span><span class="bar"><i id="fmStepBar"></i></span></div>` : ''}${figs.length ? `<div class="card" id="fmFig" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">Pulled in for you, from your own diary</div>${ckFigureRows(figs)}</div>` : ''}
     ${formFields(qs, 'ckA', step)}
     <p class="tiny muted">${d === today() ? '' : 'For ' + esc(inDate(d)) + '. '}${MCK_PRIVATE}</p></div>
-    <div class="sheet-f">${step ? `<button class="btn ghost" data-act="fmPrev" id="fmBack" style="width:auto">${ic('chev-l')} Back</button><button class="btn ghost" data-act="fmLater" id="fmLater">Finish later</button><button class="btn ember" data-act="fmNext" id="ckGo">Next</button>` : `<button class="btn ghost" data-act="fmLater" id="fmLater">Save and finish later</button><button class="btn ember" data-act="mckSend" id="ckGo">Save</button>`}</div>`,
+    <div class="sheet-f">${step ? `<button class="btn ghost" data-act="fmPrev" id="fmBack" style="width:auto">${ic('chev-l')} Back</button><button class="btn ghost" data-act="fmLater" id="fmLater">Finish later</button><button class="btn ember" data-act="fmNext" id="ckGo">Next</button>` : `<button class="btn ghost" data-act="fmLater" id="fmLater">Save and finish later</button><button class="btn" data-act="mckSend" id="ckGo">Save</button>`}</div>`,
     true,
   );
   FST = step ? { i: 0, qs, pre: 'ckA', end: 'Save', send: 'mckSend' } : null;

@@ -416,7 +416,7 @@ A.mnOutGo = async (_, el) => {
     const c = clientsAll().find(x => x.kind === 'sample' && trmSample(x).terms.some(y => y.id === t.id)),
       s = c && trmSample(c),
       r = s && applyOutcome(s.terms, t.id, p, today());
-    if (!r || !r.ok) return toast('That did not go through.');
+    if (!r || !r.ok) return toast('That did not go through. Try again.');
     s.terms = r.terms;
     closeSheet();
     toast('Kept on this device. A sample client is never sent anywhere.');
@@ -446,7 +446,7 @@ A.mnOutUndo = async ({ id }) => {
     toast(
       e && /paid/.test(e.message || '')
         ? 'Something was already paid towards the next term, so it stays.'
-        : 'That did not go through.',
+        : 'That did not go through. Try again.',
     );
   }
 };

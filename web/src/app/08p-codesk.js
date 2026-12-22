@@ -189,7 +189,7 @@ const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;
 const cdSampleNote = cs =>
   !coachingOn() && cs.some(c => c.kind === 'sample')
-    ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see the workspace working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>`
+    ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see the workspace working. <button class="link" data-act="coDropSamples">Put the Sample clients away</button></span></div>`
     : '';
 
 /* ---------- dashboard: the day's work, in order ---------- */
@@ -618,7 +618,7 @@ A.cdAddMenu = (_, el) =>
     [
       coachingOn() && { act: 'cgInvite', icon: 'link', label: 'Invite to Ember' },
       { act: 'cdMany', icon: 'users', label: 'Add several clients' },
-      { act: 'mvOpen', icon: 'upload', label: 'Move from another app' },
+      { act: 'mvOpen', icon: 'upload', label: 'Move clients from another app' },
     ].filter(Boolean),
   );
 /* Status: the five states the dashboard uses, each with how many are in it, and Archived */

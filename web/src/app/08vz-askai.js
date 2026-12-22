@@ -75,10 +75,12 @@ function askBoxHtml(at) {
   const { c, l } = askWho(at),
     who = l ? l.first : c ? c.name.split(' ')[0] : '',
     ph = who
-      ? `Ask about ${who}, your ${askSeat() ? 'leads' : 'clients'}, or how to do something`
+      ? `Ask about ${who}, or how to do something`
       : askSeat()
-        ? 'Ask about your leads, or how to do something in Ember'
-        : 'Ask about your clients' + (askSales() ? ', your pipeline' : '') + ', or how to do something',
+        ? 'Ask about your leads'
+        : askSales()
+          ? 'Ask about your clients or pipeline'
+          : 'Ask about your clients',
     sug = askSuggest(askCounts(at));
   return `<div class="ask-box"><div class="ask-in"><input class="inp" id="askQ" maxlength="300" placeholder="${esc(ph)}" autocomplete="off" aria-label="Ask Ember AI" value="${esc(ASKA.t || '')}" data-on="askIn">${dictBtn('#askQ')}<button class="btn ember" data-act="askGo" id="askGoBtn">Ask</button></div>
     <div class="ask-sug" id="askSug">${sug.map(s => `<button class="chip" data-act="askGo" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
@@ -340,7 +342,7 @@ async function askRun(x) {
     } else if (x.kind === 'figures') await AI_ROUTES.figures(x);
   } catch (e) {
     const code = e && e.code;
-    x.err = aiFailWords(code) || (code === 'bad_reply' ? 'The answer came back garbled. Try again.' : aiError(e));
+    x.err = aiFailWords(code) || (code === 'bad_reply' ? 'The answer did not come back whole. Try again.' : aiError(e));
     x.again = !['not_your_seat', 'not_found', 'ai_declined', 'desk_limit', 'daily_limit', 'ai_paused'].includes(code);
   }
   delete x.busy;

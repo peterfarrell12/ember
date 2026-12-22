@@ -226,7 +226,7 @@ A.slStripeIn = async (d, el) => {
   if (!box || SLI.busy) return;
   SLI.busy = true;
   if (el) el.disabled = true;
-  box.innerHTML = `<p class="small muted">Reading your prices on Stripe…</p>`;
+  box.innerHTML = `<p class="small muted">Reading your prices on Stripe</p>`;
   try {
     const r = await (window.__stripeStand
       ? window.__stripeStand('stripe_prices')

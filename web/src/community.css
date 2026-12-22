@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s2) var(--s3);
-  margin: var(--s2) 0 var(--s4);
+  margin: 0;
 }
 .cmy-bar .cmy-seg {
   margin: 0;

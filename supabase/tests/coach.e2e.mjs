@@ -750,7 +750,7 @@ try {
       // something for this client alone, beside the vault every client gets
       await sec(a, "files");
       await a.click('[data-act="coList"][data-k="extras"]');
-      assert.match(await text(a, ".sheet >> nth=-1"), /Their own vault for Bee[\s\S]*for this client only/);
+      assert.match(await text(a, ".sheet >> nth=-1"), /Their own guides and files for Bee[\s\S]*for this client only/);
       await a.fill("#clT", "Your trip plan | example.com/bee-trip | Read before you fly");
       await a.click('[data-act="coListSave"]');
       await set("extras", (x) => x.list.length === 1 && x.list[0].url === "https://example.com/bee-trip");

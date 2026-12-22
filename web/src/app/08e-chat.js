@@ -105,7 +105,7 @@ function chatBody(coach, c, own) {
       }
       ${coach && c.kind !== 'me' ? `<div class="ch-x"><button class="link" data-act="snips">Saved replies</button>${c.kind === 'live' && c.link && coachingOn() ? `<button class="link" data-act="chatLater">Send later</button>` : ''}</div>` : ''}
       <div id="chReply"></div>
-      <div class="row" style="align-items:flex-end;gap:8px">${mdTools(coach, c)}<textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences" data-on="chT"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
+      <div class="row" style="align-items:flex-end;gap:8px">${mdTools(coach, c)}<textarea class="inp" id="chT" aria-label="Message" rows="1" placeholder="Write a message" autocapitalize="sentences" data-on="chT"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
 }
 A.chat = ({ id } = {}) => {
   const coach = isCoach() && !!id,

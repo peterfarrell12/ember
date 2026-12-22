@@ -253,7 +253,7 @@ function wpDraw() {
     )}
     ${WP.p ? `<p class="tiny muted">${ic('lock')} Their photos stay private to them. You see that one was taken; you see the photo only if they choose to share it.</p>` : ''}</section>
     <p class="small muted" id="wpSays">${esc(wpSaysNew(first))}</p>
-    <p class="tiny muted">Each is a habit from you that ticks itself when ${first} logs a weight or adds a photo, so it builds a run and shows on your Habits page. If ${first} misses three in a row, it shows in your To do.</p>`;
+    <p class="tiny muted">Each is a habit from you that ticks itself when ${first} logs a weight or adds a photo, so it builds a run and shows on your Habits page. If ${first} misses three in a row, it shows under Needs you.</p>`;
 }
 function wpSaysNew(first) {
   const w =

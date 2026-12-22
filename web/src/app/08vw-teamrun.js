@@ -218,7 +218,7 @@ A.tmRoom = ({ id }) => {
     `${sh('Room for ' + (m.name || 'this coach'))}<div class="sheet-b stack" id="tmRoomB"><p class="small">${esc(m.name || 'They')} ${m.clients === 1 ? 'has 1 client' : 'have ' + (m.clients || 0) + ' clients'} now.</p>
       <label class="f">Clients they have room for<input class="inp" id="tmRoomN" type="number" inputmode="numeric" min="1" max="${ROOM_MAX}" value="${m.cap || ''}" placeholder="No room set"></label>
       <p class="tiny muted">A warning, never a block. You see when they are nearly full or full, here, in Needs you and on Coach Command, and their room shows when you add a client for a coach or move one. ${esc(m.name || 'They')} can see it too.</p></div>
-      <div class="sheet-f">${m.cap ? `<button class="btn ghost" data-act="tmRoomGo" data-id="${esc(m.id)}" data-clear="1">No room set</button>` : ''}<button class="btn ember" data-act="tmRoomGo" data-id="${esc(m.id)}">Save</button></div>`,
+      <div class="sheet-f">${m.cap ? `<button class="btn ghost" data-act="tmRoomGo" data-id="${esc(m.id)}" data-clear="1">No room set</button>` : ''}<button class="btn" data-act="tmRoomGo" data-id="${esc(m.id)}">Save</button></div>`,
   );
 };
 A.tmRoomGo = async ({ id, clear }, el) => {
@@ -264,7 +264,7 @@ A.tmAway = ({ id } = {}) => {
       <label class="f">Your note<textarea class="inp" id="tmAwN" rows="4" maxlength="600">${esc(note)}</textarea></label>`
           : `<p class="tiny muted">Only ${esc(m.name || 'they')} can send their clients a note about it, from their own Team page.</p>`
       }</div>
-      <div class="sheet-f">${a.k !== 'none' ? `<button class="btn ghost" data-act="tmAwayGo" data-id="${esc(id || '')}" data-clear="1">No longer away</button>` : ''}<button class="btn ember" data-act="tmAwayGo" data-id="${esc(id || '')}">Save</button></div>`,
+      <div class="sheet-f">${a.k !== 'none' ? `<button class="btn ghost" data-act="tmAwayGo" data-id="${esc(id || '')}" data-clear="1">No longer away</button>` : ''}<button class="btn" data-act="tmAwayGo" data-id="${esc(id || '')}">Save</button></div>`,
   );
 };
 A.tmAwTell = (d, el) => {

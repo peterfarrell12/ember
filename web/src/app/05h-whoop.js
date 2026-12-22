@@ -22,7 +22,7 @@ const WH_WHY = {
   whoop_busy: 'WHOOP is busy. Try again in a minute.',
   whoop_unreachable: 'WHOOP did not answer. Try again in a minute.',
   session_expired: 'Sign in to Ember again first.',
-  unreachable: 'Could not reach Ember. Check your connection.',
+  unreachable: 'Could not reach Ember. Check your connection and try again.',
 };
 /* Bring in the last fortnight from WHOOP. */
 async function whSync() {

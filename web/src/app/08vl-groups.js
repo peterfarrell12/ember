@@ -451,8 +451,8 @@ function grPage() {
   return open ? grChatPhone(open) : grChatsList();
 }
 function grEmpty() {
-  if (grOn() && GR.list === null) return `<p class="empty">Loading your group chats.</p>`;
-  return `<section class="card stack"><h2>Start your first group chat</h2><p class="small muted">A group chat is a conversation for a set of your clients who join by choice, with files you share. Everyone writes and reacts, or only you write and they react. You can remove anything. A journey is started on its own, from Journeys, and can be for a chat's members.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="grNew">${ic('plus')} New group chat</button></div>` : ''}</section>`;
+  if (grOn() && GR.list === null) return `<p class="empty">Loading your group chats</p>`;
+  return `<section class="card stack"><h2>Start your first group chat</h2><p class="small muted">A group chat is a conversation for a set of your clients who join by choice, with files you share. Everyone writes and reacts, or only you write and they react. You can remove anything. A challenge is started on its own, from Challenges, and can be for a chat's members.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="grNew">${ic('plus')} New group chat</button></div>` : ''}</section>`;
 }
 /* one row in the list of chats: its name, the last message the device has, what is new */
 function grRow(g, cur) {
@@ -512,7 +512,7 @@ function grDetails(g) {
   }<small class="muted">With Only you, members read and react.</small></section>
   ${gcRhythmHtml(g)}
   ${gcFilesHtml(g)}
-  <section class="card stack"><h2>Journey</h2>${js.length ? js.map(j => `<button class="crow gx-jr" data-act="jrOpen" data-id="${j.id}">${wayIcon('train')}<span class="grow"><b>${esc(j.name)}</b><small class="muted" style="display:block">${esc(jrWhen(j))}</small></span>${ic('chev-r')}</button>`).join('') : '<p class="small muted">No journey for these members yet.</p>'}${g.sample ? '' : `<button class="btn sm ghost" data-act="jrNew" data-chat="${g.id}" style="align-self:flex-start">${ic('flag')} Start a journey for them</button>`}</section>
+  <section class="card stack"><h2>Challenge</h2>${js.length ? js.map(j => `<button class="crow gx-jr" data-act="jrOpen" data-id="${j.id}">${wayIcon('train')}<span class="grow"><b>${esc(j.name)}</b><small class="muted" style="display:block">${esc(jrWhen(j))}</small></span>${ic('chev-r')}</button>`).join('') : '<p class="small muted">No challenge for these members yet.</p>'}${g.sample ? '' : `<button class="btn sm ghost" data-act="jrNew" data-chat="${g.id}" style="align-self:flex-start">${ic('flag')} Start a challenge for them</button>`}</section>
   ${g.sample ? '' : `<section class="card stack"><h2>The chat</h2><p class="small muted">Members who joined see new messages in their Messages, and each can mute the chat.</p><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-act="grEdit" data-id="${g.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="grClose" data-id="${g.id}">${ic('lock')} ${g.closed ? 'Open it again' : 'Close it'}</button><button class="btn sm ghost" data-act="grDel" data-id="${g.id}">${ic('trash')} Delete</button></div></section>`}`;
 }
 SEG.grTalkNow = async v => {
@@ -523,7 +523,7 @@ SEG.grTalkNow = async v => {
     await grLoad(true);
     toast(v === 'coach' ? 'Only you write now; members react' : 'Everyone can write now', 'good');
   } catch (e) {
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 A.grOpen = ({ id }) => {
@@ -587,11 +587,11 @@ function grMembersCard(g) {
 }
 A.grRemove = ({ g, l }) =>
   openSheet(
-    `${sh('Take them out?')}<div class="sheet-b"><p class="small">${grIsJ(grFind(g)) ? 'They stop seeing the journey, and their distance leaves it.' : 'They stop seeing the chat. What they wrote stays, shown as from a former member.'} You can ask them again later.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep them</button><button class="btn bad" data-act="grRemoveGo" data-g="${g}" data-l="${l}">Take them out</button></div>`,
+    `${sh('Take them out?')}<div class="sheet-b"><p class="small">${grIsJ(grFind(g)) ? 'They stop seeing the challenge, and their distance leaves it.' : 'They stop seeing the chat. What they wrote stays, shown as from a former member.'} You can ask them again later.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep them</button><button class="btn bad" data-act="grRemoveGo" data-g="${g}" data-l="${l}">Take them out</button></div>`,
   );
 A.grRemoveGo = async ({ g, l }) => {
   closeSheet();
-  await (await grApi()).remove(g, l).catch(() => toast('That did not save'));
+  await (await grApi()).remove(g, l).catch(() => toast('That did not save. Check your connection and try again.'));
   await grLoad(true);
   await grLoadOne(grFind(g));
 };
@@ -613,7 +613,7 @@ function grEditor(g) {
     <label class="f">Name<input class="inp" id="grN" maxlength="40" value="${esc(g.name)}"></label>
     <label class="f">What it is for, optional<textarea class="inp" id="grA" rows="2" maxlength="300">${esc(g.about || '')}</textarea></label>
     <p class="tiny muted">A chat's name says something about the people in it, so keep health conditions out of it.</p>
-    </div><div class="sheet-f"><button class="btn ember" data-act="grSave">Save</button></div>`
+    </div><div class="sheet-f"><button class="btn" data-act="grSave">Save</button></div>`
       : `${sh('New group chat')}<div class="sheet-b stack">
     <label class="f">Name<input class="inp" id="grN" maxlength="40" placeholder="Strength club"></label>
     <div class="f">Who is in it${segHtml(
@@ -633,7 +633,7 @@ function grEditor(g) {
       ],
       'all',
     )}<small class="muted">With Only you it is for announcements: members read and react. You can change it at any time.</small></div>
-    <p class="tiny muted">Each client is asked first and joins under a name they choose; nobody is put in a chat without saying yes. Keep health conditions out of the name. A journey is started on its own, from Journeys.</p>
+    <p class="tiny muted">Each client is asked first and joins under a name they choose; nobody is put in a chat without saying yes. Keep health conditions out of the name. A challenge is started on its own, from Challenges.</p>
     </div><div class="sheet-f"><button class="btn ember" data-act="grSave">Make the chat</button></div>`,
     true,
   );
@@ -642,7 +642,7 @@ function grEditor(g) {
 function grPickHtml(cs, on, ed = GR.ed) {
   if (ed.all) return `<p class="small muted">Every client you have now, and each new one, is asked.</p>`;
   if (!cs.length)
-    return `<p class="small muted">Nobody to ask yet: invite a client first. Sample clients cannot join a real group chat or journey.</p>`;
+    return `<p class="small muted">Nobody to ask yet: invite a client first. Sample clients cannot join a real group chat or challenge.</p>`;
   const tags = coAllTags().filter(t => cs.some(c => coTagsOf(c).includes(t)));
   return `${tags.length ? `<div class="row gx-tags" style="gap:6px;flex-wrap:wrap"><span class="small muted">Tick a tag:</span>${tags.map(t => `<button class="pill tag" data-act="grTag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}<div class="stack gr-pick">${cs
     .map(c =>
@@ -709,7 +709,11 @@ A.grAskGo = async (_, el) => {
   const ed = GR.ed;
   if (!ed.pick.size) return toast('Pick someone first');
   el.disabled = true;
-  await (await grApi()).ask(ed.id, [...ed.pick]).catch(() => toast('That did not save'));
+  await (
+    await grApi()
+  )
+    .ask(ed.id, [...ed.pick])
+    .catch(() => toast('That did not save. Check your connection and try again.'));
   closeSheet();
   await grLoad(true);
   toast('Asked', 'good');
@@ -717,7 +721,11 @@ A.grAskGo = async (_, el) => {
 A.grClose = async ({ id }) => {
   const g = grFind(id);
   if (!g || g.sample) return;
-  await (await grApi()).groupSet(id, { closed: !g.closed }).catch(() => toast('That did not save'));
+  await (
+    await grApi()
+  )
+    .groupSet(id, { closed: !g.closed })
+    .catch(() => toast('That did not save. Check your connection and try again.'));
   closeAll();
   await grLoad(true);
   toast(
@@ -730,7 +738,7 @@ A.grClose = async ({ id }) => {
 };
 A.grDel = ({ id }) =>
   openSheet(
-    `${sh(grIsJ(grFind(id)) ? 'Delete the journey?' : 'Delete the chat?')}<div class="sheet-b"><p class="small">${grIsJ(grFind(id)) ? "The map and everyone's distance go for everyone, and it cannot be brought back. To keep it for them to look back on, close it instead." : 'Its messages, photos, files list and reactions go for everyone, and it cannot be brought back. A journey started for its members stays. To keep it readable instead, close it.'}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn bad" data-act="grDelGo" data-id="${id}">Delete</button></div>`,
+    `${sh(grIsJ(grFind(id)) ? 'Delete the challenge?' : 'Delete the chat?')}<div class="sheet-b"><p class="small">${grIsJ(grFind(id)) ? "The map and everyone's distance go for everyone, and it cannot be brought back. To keep it for them to look back on, close it instead." : 'Its messages, photos, files list and reactions go for everyone, and it cannot be brought back. A challenge started for its members stays. To keep it readable instead, close it.'}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn bad" data-act="grDelGo" data-id="${id}">Delete</button></div>`,
   );
 A.grDelGo = async ({ id }) => {
   const api = await grApi(),
@@ -743,13 +751,13 @@ A.grDelGo = async ({ id }) => {
         .then(v => (v.msgs || []).map(m => m.photo).filter(Boolean))
         .catch(() => []);
   await api.photosDel(ph).catch(() => {});
-  await api.groupDel(id).catch(() => toast('That did not delete'));
+  await api.groupDel(id).catch(() => toast('That did not delete. Check your connection and try again.'));
   closeAll();
   if (j) GR.jopen = '';
   else GR.open = '';
   await grLoad(true);
   render();
-  toast(j ? 'Journey deleted' : 'Chat deleted');
+  toast(j ? 'Challenge deleted' : 'Chat deleted');
 };
 
 /* ---------- changing a journey's route, dates and what counts ---------- */
@@ -764,7 +772,7 @@ A.grCh = ({ id }) => {
   if (!ch) return;
   GR.ch = { id, counts: ch.counts, mode: ch.mode, keep: ch.id };
   openSheet(
-    `${sh('Change the journey')}<div class="sheet-b stack" id="grChB">
+    `${sh('Change the challenge')}<div class="sheet-b stack" id="grChB">
     <label class="f">Name<input class="inp" id="gcN" maxlength="40" value="${esc(g.name)}"></label>
     <label class="f">Route<select class="inp" id="gcR" data-on="grChMax">${routeOptions(ch.route)}</select></label>
     <div class="grid2"><label class="f">Starts<input class="inp" type="date" id="gcS" value="${esc(ch.start)}"></label><label class="f">Days<input class="inp" id="gcD" inputmode="numeric" value="${ch.days}" data-on="grChMax"></label></div>
@@ -779,7 +787,7 @@ A.grCh = ({ id }) => {
       ch.mode,
     )}</div>
     <p class="tiny muted">Days already counted stay, worked out again by the database for what counts now.</p>
-    </div><div class="sheet-f"><button class="btn ember" data-act="grChSave">Save</button></div>`,
+    </div><div class="sheet-f"><button class="btn" data-act="grChSave">Save</button></div>`,
     true,
   );
   I.grChMax();
@@ -802,7 +810,7 @@ A.grChSave = async (_, el) => {
   const c = GR.ch,
     name = $('#gcN').value.trim();
   if (!(c.counts & 15)) return toast('Pick at least one habit to count');
-  if (name.length < 2) return toast('Give the journey a name');
+  if (name.length < 2) return toast('Give the challenge a name');
   const ch = cleanChallenge({
     id: c.keep,
     name,
@@ -820,10 +828,10 @@ A.grChSave = async (_, el) => {
     closeSheet();
     await grLoad(true);
     await grLoadOne(grFind(c.id));
-    toast('Journey saved', 'good');
+    toast('Challenge saved', 'good');
   } catch (e) {
     el.disabled = false;
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 
@@ -914,7 +922,11 @@ A.grJoin = async ({ id }, el) => {
     grPublishSoon(0);
   } catch (e) {
     el.disabled = false;
-    toast(e && e.code === 'name' ? 'Choose a name of up to 24 letters' : 'That did not work. Check your connection.');
+    toast(
+      e && e.code === 'name'
+        ? 'Choose a name of up to 24 letters'
+        : 'That did not work. Check your connection and try again.',
+    );
   }
 };
 A.grNo = async ({ id }) => {
@@ -1076,7 +1088,7 @@ A.grMe = ({ id }) => {
   if (!g) return;
   const ch = cleanChallenge(g.challenge);
   openSheet(
-    `${sh('You in ' + g.name)}<div class="sheet-b stack"><label class="f">The name others see<input class="inp" id="gmN" maxlength="24" value="${esc(g.me)}"></label>${ch ? `<button class="chk" data-act="grPrivTog" id="gmP" aria-pressed="${g.private}"><span class="tb"></span><span>Travel privately<small class="muted" style="display:block;font-weight:400">Leave me off the others' map</small></span></button>` : ''}<button class="chk" data-act="grPrivTog" id="gmM" aria-pressed="${g.muted}"><span class="tb"></span><span>Mute<small class="muted" style="display:block;font-weight:400">New messages are not marked for me</small></span></button></div><div class="sheet-f"><button class="btn ember" data-act="grMeSave" data-id="${id}">Save</button></div>`,
+    `${sh('You in ' + g.name)}<div class="sheet-b stack"><label class="f">The name others see<input class="inp" id="gmN" maxlength="24" value="${esc(g.me)}"></label>${ch ? `<button class="chk" data-act="grPrivTog" id="gmP" aria-pressed="${g.private}"><span class="tb"></span><span>Travel privately<small class="muted" style="display:block;font-weight:400">Leave me off the others' map</small></span></button>` : ''}<button class="chk" data-act="grPrivTog" id="gmM" aria-pressed="${g.muted}"><span class="tb"></span><span>Mute<small class="muted" style="display:block;font-weight:400">New messages are not marked for me</small></span></button></div><div class="sheet-f"><button class="btn" data-act="grMeSave" data-id="${id}">Save</button></div>`,
   );
 };
 A.grMeSave = async ({ id }, el) => {
@@ -1093,7 +1105,7 @@ A.grMeSave = async ({ id }, el) => {
     toast('Saved', 'good');
   } catch (e) {
     el.disabled = false;
-    toast('That did not save');
+    toast('That did not save. Check your connection and try again.');
   }
 };
 A.grLeave = ({ id }) =>

@@ -781,7 +781,7 @@ function fitDaysAsk(p) {
   if (!n || !daysAsk(n, pl.days)) return false;
   FDY = { n, days: daysFor(n, pl.days), name: p.n };
   openSheet(
-    `${sh('When will you train?')}<div class="sheet-b" id="fdBody"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Not now</button><button class="btn ember" data-act="fdSave">Save days</button></div>`,
+    `${sh('When will you train?')}<div class="sheet-b" id="fdBody"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Not now</button><button class="btn" data-act="fdSave">Save days</button></div>`,
   );
   fdDraw();
   return true;

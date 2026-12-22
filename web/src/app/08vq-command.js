@@ -305,7 +305,7 @@ A.cmLight = ({ id }) => {
   const x = cmInfo(c);
   CM.ed = { id, c: x.light || 'g' };
   openSheet(
-    `${sh(esc(c.name))}<div class="sheet-b" id="cmLightB">${cmLightBody(c)}</div><div class="sheet-f"><button class="btn ember" data-act="cmLightSave">Save</button></div>`,
+    `${sh(esc(c.name))}<div class="sheet-b" id="cmLightB">${cmLightBody(c)}</div><div class="sheet-f"><button class="btn" data-act="cmLightSave">Save</button></div>`,
   );
 };
 A.cmLightPick = ({ c }) => {
@@ -439,12 +439,12 @@ function cmClientsPhone() {
       .sort((a, b) => order[a.l] - order[b.l] || (a.c.name < b.c.name ? -1 : 1))
       .map(x => x.c),
     find = cmFindHtml(mine);
-  return `<div class="between" id="dhList"><h1 class="sec-h" style="font-size:22px">Clients</h1><span class="row" style="gap:8px">${mine.length ? `<span class="muted small">${mine.length}</span>` : ''}${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
+  return `<div class="between" id="dhList"><h1 class="sec-h pg-t">Clients</h1><span class="row" style="gap:8px">${mine.length ? `<span class="muted small">${mine.length}</span>` : ''}${ahButtons('clients')}<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></span></div>${ahWelcome('clients')}
   ${find}${sorted.length ? `<section class="card" style="padding:4px 14px" id="cmList">${sorted.filter(cmFound).map(crow).join('') || '<p class="empty">No client matches that.</p>'}</section>` : `<section class="card"><p class="empty">Nobody yet. Add a client to invite them, or to keep their record by hand.</p>${smpOffer()}</section>`}
   ${cmInvitesPhone()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(crow).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="coHeat">Everyone, day by day</button><button class="link" data-act="cdMany">Add several at once</button><button class="link" data-act="mvOpen">Moving from another app</button>${fmrLink()}</div>
-  ${coachingOn() ? '' : shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="coHeat">Everyone, day by day</button><button class="link" data-act="cdMany">Add several at once</button><button class="link" data-act="mvOpen">Move clients from another app</button>${fmrLink()}</div>
+  ${coachingOn() ? '' : shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Put the Sample clients away</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show the Sample clients</button>`}
   <p class="tiny muted">${coachingOn() ? 'Clients who accepted your invitation chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
 
@@ -457,7 +457,7 @@ function cmMore() {
     grid = (k, name, tiles, hot = 0) =>
       sbGroup(k, name, tiles ? `<div class="dh-scs">${tiles}</div>` : '', hot, false, 'cm'),
     due = on || ckInbox().length ? cdToAnswer() : 0;
-  return `<div class="between"><h1 class="sec-h" style="font-size:22px">More</h1></div>
+  return `<div class="between"><h1 class="sec-h pg-t">More</h1></div>
   <div id="dhShort" class="stack">${grid(
     'clients',
     'Clients',
@@ -480,7 +480,7 @@ function cmMore() {
   )}${grid(
     'adding',
     'Adding clients',
-    `${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
+    `${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move clients in')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
   )}${grid(
     'you',
     'You',
