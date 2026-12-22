@@ -1,19 +1,8 @@
 // The Marketing rethink's round 3 (capture.js): a quiz's starter, its results and pointers, the result counted
-// as the database counts it, and the words for an address another app sends to.
+// as the database counts it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  QUIZ_STARTER,
-  quizResultsClean,
-  quizQs,
-  quizWhy,
-  quizResultOf,
-  hookUrl,
-  hookLine,
-  HOOK_WORDS,
-  HOOK_EXAMPLE,
-  HOOK_MAX,
-} from '../src/app/capture.js';
+import { QUIZ_STARTER, quizResultsClean, quizQs, quizWhy, quizResultOf } from '../src/app/capture.js';
 import { cleanQs, HEALTH_RE } from '../src/app/webpage.js';
 import { mktWays } from '../src/app/marketing.js';
 
@@ -79,31 +68,12 @@ test('the result is the one most chosen, the first of those tied, as the databas
   assert.equal(quizResultOf(qs, quiz, ['nothing', '', '']), null);
 });
 
-test('an address for other apps: its link, its line, its words and the example', () => {
-  assert.equal(hookUrl('https://embertrain.com', 'a'.repeat(36)), 'https://embertrain.com/_in/' + 'a'.repeat(36));
-  assert.equal(hookLine({ n: 0 }), 'Nothing sent yet');
-  assert.equal(
-    hookLine({ n: 3, last_at: '2026-12-21T10:00:00Z' }, () => '21 Dec'),
-    '3 sent, last 21 Dec',
-  );
-  assert.equal(HOOK_MAX, 5);
-  assert.match(HOOK_WORDS.once, /cannot be shown again/);
-  assert.match(HOOK_WORDS.health, /leaves out/);
-  assert.match(HOOK_WORDS.mail, /enquiry/);
-  const ex = JSON.parse(HOOK_EXAMPLE);
-  assert.ok(ex.email.endsWith('@example.com') && ex.first_name);
-  assert.ok(!/!/.test(Object.values(HOOK_WORDS).join(' ')));
-});
-
 test('Capture lists a quiz and other apps among the ways in', () => {
   const w = mktWays({ quizzes: 1, hooks: 2 });
   const q = w.find(x => x.k === 'quiz'),
     a = w.find(x => x.k === 'apps');
   assert.equal(q.st.w, '1 on your page');
-  assert.equal(a.st.w, '2 addresses');
+  assert.equal(a.st.w, '2 connected');
   assert.equal(mktWays({}).find(x => x.k === 'apps').st.on, false);
-  const wait = mktWays({ hooks: 1, hooksWait: true }).find(x => x.k === 'apps').st;
-  assert.equal(wait.w, '1 address, not open yet');
-  assert.equal(wait.tone, 'wait');
   assert.equal(w[w.length - 1].k, 'hand');
 });

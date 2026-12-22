@@ -142,6 +142,7 @@ export const MODULES = [
   'pdfdoc.js',
   'freebie.js',
   'capture.js',
+  'connect.js',
   'later.js',
 ];
 

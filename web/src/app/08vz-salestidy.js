@@ -112,6 +112,7 @@ A.slImport = () => {
   sltImpDraw();
 };
 const lowerSrc = k => (srcWords(k) || k).replace(/^(A|An|The|Your) /, m => m.toLowerCase());
+const SLT_SHOW = 600;
 function sltImpDraw() {
   const box = $('#slImp'),
     im = SLT.imp;
@@ -130,24 +131,25 @@ function sltImpDraw() {
       <button class="btn" data-act="slImpPick" id="slImpPick">${ic('upload')} Choose a file</button>
       <label class="f">Or paste it here<textarea class="inp" id="slImpT" rows="5" placeholder="Aoife Byrne, aoife@example.com, 087 123 4567"></textarea></label>
       <button class="btn ghost" data-act="slImpPaste" id="slImpPaste">Read what I pasted</button>
+      <button class="link small" data-act="cnOpen" style="align-self:flex-start">Straight from HubSpot, GoHighLevel, Calendly and others</button>
       <p class="tiny muted">Only bring in people who got in touch with you about coaching. The file is read on this device, and nobody in it is emailed or told. Leave out anything about their health.</p>`;
     return;
   }
   const ppl = im.read.people,
     good = ppl.filter(p => p.ok && !p.same),
-    n = good.filter(p => im.picked.has(p.row)).length,
-    over = good.length > SL_IMPORT_MAX;
+    n = good.filter(p => im.picked.has(p.row)).length;
   box.innerHTML = `<p class="small" id="slImpSum"><b>${good.length}</b> to bring in${im.file ? ' from ' + esc(im.file) : ''}${ppl.length - good.length ? `, <b>${ppl.length - good.length}</b> left out` : ''}.${im.read.headed ? '' : ' No heading row was found, so each line was read as a name and how to reach them.'}</p>
-    ${over ? `<p class="banner">${ic('alert')}<span>That is more than ${SL_IMPORT_MAX}. The first ${SL_IMPORT_MAX} ticked are brought in: do the rest as a second file.</span></p>` : ''}
     <div class="sl-two"><label class="f">Where these people came from<select class="inp" id="slImpSrc" data-on="slImpSrc"><option value="">Choose</option>${SL_SRC_PICK.map(([k, w]) => `<option value="${k}" ${im.src === k ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label><label class="f">A tag for the file <span class="muted">Optional</span><input class="inp" id="slImpTag" data-on="slImpTag" maxlength="40" value="${esc(im.tag)}" placeholder="Such as: January expo"></label></div>
     <div class="sl-imp-l" id="slImpList">${ppl
-      .slice(0, 600)
+      .slice(0, SLT_SHOW)
       .map(p => {
         const why = p.issues.join('. ') || p.same;
         return `<label class="sl-imp-r ${why ? 'off' : ''}"><input type="checkbox" data-on="slImpTick" data-row="${p.row}" ${why ? 'disabled' : im.picked.has(p.row) ? 'checked' : ''} aria-label="Bring in ${esc(p.first || 'row ' + p.row)}"><span class="sl-imp-b"><b>${esc([p.first, p.last].filter(Boolean).join(' ') || 'Row ' + p.row)}</b><span class="tiny muted">${esc([p.email, p.phone, p.ig ? '@' + p.ig : '', p.at ? 'came in ' + p.at : ''].filter(Boolean).join(' · ') || 'No way to reach them given')}</span>${why ? `<span class="tiny sl-imp-w">${esc(why)}</span>` : ''}</span></label>`;
       })
-      .join('')}</div>
-    <div class="sheet-f"><button class="btn ghost" data-act="slImpBack">Back</button><button class="btn ember" data-act="slImpGo" id="slImpGo" ${n && !im.busy ? '' : 'disabled'}>${im.busy ? 'Bringing them in' : `Bring in ${Math.min(n, SL_IMPORT_MAX)}`}</button></div>`;
+      .join(
+        '',
+      )}${ppl.length > SLT_SHOW ? `<p class="small muted">and ${ppl.length - SLT_SHOW} more, brought in with these</p>` : ''}</div>
+    <div class="sheet-f"><button class="btn ghost" data-act="slImpBack">Back</button><button class="btn ember" data-act="slImpGo" id="slImpGo" ${n && !im.busy ? '' : 'disabled'}>${im.busy ? 'Bringing them in' : `Bring in ${n}`}</button></div>`;
 }
 function sltImpRead(rows, file) {
   const im = SLT.imp;
@@ -212,7 +214,7 @@ I.slImpTick = el => {
     go = $('#slImpGo');
   if (go) {
     go.disabled = !n;
-    go.textContent = `Bring in ${Math.min(n, SL_IMPORT_MAX)}`;
+    go.textContent = `Bring in ${n}`;
   }
 };
 A.slImpGo = async () => {
@@ -222,12 +224,23 @@ A.slImpGo = async () => {
   if (!rows.length) return;
   im.busy = true;
   sltImpDraw();
+  // a long list goes 500 at a time; if it stops part-way, reading it again finds who is already in
+  const sum = { added: 0, same: 0, bad: 0, tag: im.tag, src: im.src };
   try {
-    const r = await (await slApi()).salesImport(SLS.ws, rows);
-    im.done = { added: r.added || 0, same: (r.same || []).length, bad: (r.bad || []).length, tag: im.tag, src: im.src };
+    for (const part of importParts(rows)) {
+      const r = await (await slApi()).salesImport(SLS.ws, part);
+      sum.added += r.added || 0;
+      sum.same += (r.same || []).length;
+      sum.bad += (r.bad || []).length;
+    }
+    im.done = sum;
     await slLoad(true);
   } catch (e) {
-    toast(slWhy(e));
+    if (sum.added) {
+      await slLoad(true);
+      importCheck(im.read.people, SLS.leads);
+      toast(`${sum.added} are in, then it stopped. Press Bring in again for the rest.`);
+    } else toast(slWhy(e));
   }
   im.busy = false;
   sltImpDraw();

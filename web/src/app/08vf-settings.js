@@ -268,6 +268,22 @@ function coSetSecs() {
         find: ['Your Ember plan', 'Clients on your plan', 'Files uploaded', 'Payments from clients', 'Stripe'],
         body: coSetPlan,
       },
+      cnOn() && {
+        id: 'conn',
+        t: 'Connections',
+        i: 'link',
+        g: 'Business',
+        line: cnLine(),
+        find: [
+          'Connect your tools',
+          'Bring in leads',
+          'Bring in an email list',
+          'Webhooks',
+          'Zapier',
+          ...CONN_TOOLS.map(t => t.n),
+        ],
+        body: coSetConn,
+      },
       {
         id: 'cl',
         t: 'Clients and data',

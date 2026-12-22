@@ -178,7 +178,7 @@ const HEAD = {
   first: ['firstname', 'first', 'forename', 'givenname', 'fname'],
   last: ['lastname', 'last', 'surname', 'familyname', 'lname'],
   name: ['name', 'fullname', 'contact', 'contactname', 'subscriber'],
-  phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone'],
+  phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone', 'phonenumberphonenumber'],
   tags: ['tags', 'tag', 'groups', 'group', 'segments', 'segment', 'lists', 'list', 'labels'],
   status: [
     'status',
@@ -197,7 +197,7 @@ const HEAD = {
  * Nothing is guessed: a row with no address is counted and left out, the same address twice is once.
  * @param {string[][]} rows
  * @returns {{ rows: Array<{ first: string, last: string, email: string, phone: string, tags: string[], unsub?: boolean, bounced?: boolean }>,
- *   bad: number, twice: number, headed: boolean, marked: number }}
+ *   bad: number, twice: number, headed: boolean, marked: number, unsure: number }}
  */
 export function readContacts(rows) {
   /** @type {Record<string, number> | null} */
@@ -225,7 +225,8 @@ export function readContacts(rows) {
     seen = new Set();
   let bad = 0,
     twice = 0,
-    marked = 0;
+    marked = 0,
+    unsure = 0;
   for (let r = start; r < (rows || []).length; r++) {
     const cells = rows[r].map(c => String(c == null ? '' : c).trim());
     if (!cells.some(Boolean)) continue;
@@ -242,6 +243,11 @@ export function readContacts(rows) {
       continue;
     }
     seen.add(email);
+    // someone who never confirmed, or was only ever sent receipts, did not ask for a coach's email
+    if (/pending|unconfirm|transactional|not subscribed|never subscribed/i.test(get('status'))) {
+      unsure++;
+      continue;
+    }
     if (!first && !last) {
       const name = (
         at ? get('name') : cells.find(c => c && c.toLowerCase() !== email && !/^[+\d][\d\s()-]{5,}$/.test(c)) || ''
@@ -265,7 +271,7 @@ export function readContacts(rows) {
       ...(bounced ? { bounced: true } : {}),
     });
   }
-  return { rows: out, bad, twice, headed: !!at, marked };
+  return { rows: out, bad, twice, headed: !!at, marked, unsure };
 }
 /** the statement as the database takes it, or the reason it is not one yet */
 export function sayClean(s) {

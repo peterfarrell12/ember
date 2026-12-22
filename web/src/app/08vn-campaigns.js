@@ -54,7 +54,6 @@ function campStandRpc(st, name, a) {
   // follow-up sets (08vn-sets.js)
   if (name.startsWith('mkt_set')) return setStandRpc(st, name, a, { find, shape });
   // addresses for other apps (08vz-mkcapture.js)
-  if (name.startsWith('mkt_hook')) return hookStandRpc(st, name, a);
   if (name === 'mkt_contacts') return st.people.map(p => ({ ...p, consents: undefined, sent: undefined }));
   if (name === 'mkt_contact') {
     const p = st.people.find(x => x.k === a.p_k) || {};
@@ -284,6 +283,11 @@ A.mkSender = () => A.stOpen({ sec: 'mail' });
  */
 A.mkOpen = (d = {}) => {
   closeAll();
+  // Capture, and the tracked links on it, are a tab of their own
+  if (d.sub === 'links' || d.sub === 'capture') {
+    A.tab({ tab: 'mkt' });
+    return A.mkV({ v: 'capture' });
+  }
   MK.v = 'mail';
   MK.sub = d.sub === 'people' || d.sub === 'sets' ? d.sub : 'camps';
   MK.ed = MK.rep = null;
@@ -571,12 +575,13 @@ function mkImpDraw() {
       <p class="small muted">Ember reads columns headed email, first name, last name, tags and status. Anyone the file marks as unsubscribed or bounced is kept as never to email.</p>
       ${m.err ? `<p class="banner" id="mkImpErr">${ic('alert')}<span>${esc(m.err)}</span></p>` : ''}
       <button class="btn ember" data-act="mkImpPick" id="mkImpPick" style="align-self:flex-start">${ic('upload')} Choose a CSV file</button>
-      <label class="f">Or paste a list, one person a line<textarea class="inp" id="mkImpT" rows="6" placeholder="Aoife Byrne, aoife@example.ie&#10;Cian Daly, cian@example.ie"></textarea></label>`;
+      <label class="f">Or paste a list, one person a line<textarea class="inp" id="mkImpT" rows="6" placeholder="Aoife Byrne, aoife@example.ie&#10;Cian Daly, cian@example.ie"></textarea></label>
+      <button class="link small" data-act="cnOpen" style="align-self:flex-start">Straight from Mailchimp, Kit or MailerLite</button>`;
     foot.innerHTML = `<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="mkImpPaste" id="mkImpPaste">Read what I pasted</button>`;
   } else if (m.step === 'check') {
     const r = m.read,
       can = r.rows.length - r.marked;
-    box.innerHTML = `<div class="mk-imp-n" id="mkImpN"><div><b class="tn">${r.rows.length}</b><span class="tiny muted">${r.rows.length === 1 ? 'person' : 'people'} found${m.file ? ' in ' + esc(m.file) : ''}</span></div>${r.marked ? `<div><b class="tn">${r.marked}</b><span class="tiny muted">marked unsubscribed or bounced: kept as never to email</span></div>` : ''}${r.bad ? `<div><b class="tn">${r.bad}</b><span class="tiny muted">${r.bad === 1 ? 'row' : 'rows'} with no usable address, left out</span></div>` : ''}${r.twice ? `<div><b class="tn">${r.twice}</b><span class="tiny muted">listed twice, kept once</span></div>` : ''}</div>
+    box.innerHTML = `<div class="mk-imp-n" id="mkImpN"><div><b class="tn">${r.rows.length}</b><span class="tiny muted">${r.rows.length === 1 ? 'person' : 'people'} found${m.file ? ' in ' + esc(m.file) : ''}</span></div>${r.marked ? `<div><b class="tn">${r.marked}</b><span class="tiny muted">marked unsubscribed or bounced: kept as never to email</span></div>` : ''}${r.bad ? `<div><b class="tn">${r.bad}</b><span class="tiny muted">${r.bad === 1 ? 'row' : 'rows'} with no usable address, left out</span></div>` : ''}${r.twice ? `<div><b class="tn">${r.twice}</b><span class="tiny muted">listed twice, kept once</span></div>` : ''}${r.unsure ? `<div id="mkImpUnsure"><b class="tn">${r.unsure}</b><span class="tiny muted">never confirmed they wanted email, left out</span></div>` : ''}</div>
       <ul class="mk-hist mk-imp-l">${r.rows
         .slice(0, 5)
         .map(

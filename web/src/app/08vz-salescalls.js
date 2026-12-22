@@ -136,6 +136,17 @@ A.slcStart = async (d, el) => {
 A.slcMenu = ({ id }, el) => {
   const c = slcCall(id);
   if (!c) return;
+  // one booked in Calendly or Cal.com is moved and called off there, and follows here
+  const away = bookedElsewhere(c.type) ? (connTool(c.type) || {}).n : '';
+  if (away) {
+    openMenu(el, [
+      { label: 'Open the call screen', act: 'slCallOpen', data: { id: c.id } },
+      { label: `Move or call off in ${away}`, act: 'slcAway', data: { id: c.id } },
+      { label: 'A reminder to send', act: 'slcWords', data: { id: c.id, kind: 'tomorrow' } },
+      { label: 'Take it off Ember only', act: 'slcOffAsk', data: { id: c.id } },
+    ]);
+    return;
+  }
   openMenu(el, [
     { label: 'Open the call screen', act: 'slCallOpen', data: { id: c.id } },
     { label: 'Move it', act: 'slBook', data: { lead: c.lead, call: c.id } },
@@ -143,6 +154,11 @@ A.slcMenu = ({ id }, el) => {
     { label: 'A reminder to send', act: 'slcWords', data: { id: c.id, kind: 'tomorrow' } },
     { label: 'Call it off', act: 'slcOffAsk', data: { id: c.id } },
   ]);
+};
+A.slcAway = ({ id }) => {
+  const c = slcCall(id),
+    n = c && (connTool(c.type) || {}).n;
+  if (n) toast(`They booked this in ${n}. Move or cancel it there: they are told by ${n}, and it changes here.`);
 };
 A.slcWent = async ({ id, o }, el) => {
   if (el) el.disabled = true;
@@ -172,7 +188,7 @@ A.slcOffAsk = ({ id }) => {
   const c = slcCall(id);
   if (!c) return;
   openSheet(
-    `${sh('Call it off')}<div class="sheet-b stack"><p class="small">${esc(c.name || 'They')}: ${esc(c.n)}, ${esc(callWhen(c.at, slcMyTz()))}. The time is freed and they go back to the people you are talking to. Ember tells them nothing: you are given the words to send.</p><label class="f">Why, if it helps<input class="inp" id="slcOffWhy" maxlength="120" placeholder="Such as: they asked to leave it for now"></label></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn ember" data-act="slcOffGo" data-id="${esc(id)}" id="slcOffGo">Call it off</button></div>`,
+    `${sh('Call it off')}<div class="sheet-b stack"><p class="small">${esc(c.name || 'They')}: ${esc(c.n)}, ${esc(callWhen(c.at, slcMyTz()))}. ${bookedElsewhere(c.type) ? `It is taken off Ember only. The booking in ${esc((connTool(c.type) || {}).n)} still stands, so cancel it there as well.` : 'The time is freed and they go back to the people you are talking to. Ember tells them nothing: you are given the words to send.'}</p><label class="f">Why, if it helps<input class="inp" id="slcOffWhy" maxlength="120" placeholder="Such as: they asked to leave it for now"></label></div><div class="sheet-f"><button class="btn ghost" data-act="close">Keep it</button><button class="btn ember" data-act="slcOffGo" data-id="${esc(id)}" id="slcOffGo">Call it off</button></div>`,
   );
 };
 A.slcOffGo = async ({ id }, el) => {

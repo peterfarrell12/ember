@@ -484,7 +484,7 @@ export function mktTip(rows, nameOf, x = {}) {
  * Every way someone comes in, as Capture's cards: what it is, whether it is on, how many came in by it where Ember
  * counts that exactly, where they land and what happens next. A way not built is not listed.
  * @param {{ live?: Record<string, string>|null, rows?: SrcRow[]|null, links?: number, mags?: number,
- *   refer?: boolean, email?: boolean, quizzes?: number, hooks?: number, hooksWait?: boolean }} x
+ *   refer?: boolean, email?: boolean, quizzes?: number, hooks?: number }} x
  */
 export function mktWays(x) {
   x = x || {};
@@ -565,20 +565,18 @@ export function mktWays(x) {
     next: 'They see their result straight away. You reply from their page in Sales.',
     act: 'quiz',
   });
-  // another app (Zapier, Make, a form builder) sending to an address of the coach's
+  // the tools they already use, on the Connections page (08vz-connect.js)
   ways.push({
     k: 'apps',
-    t: 'Other apps',
+    t: 'Tools you already use',
     st: {
-      w: x.hooks
-        ? `${x.hooks === 1 ? '1 address' : `${x.hooks} addresses`}${x.hooksWait ? ', not open yet' : ''}`
-        : 'None yet',
-      tone: x.hooks ? (x.hooksWait ? 'wait' : 'good') : 'none',
+      w: x.hooks ? `${x.hooks} connected` : 'None yet',
+      tone: x.hooks ? 'good' : 'none',
       on: !!x.hooks,
     },
     n: null,
-    lands: 'In Sales as someone new, tagged with the name you gave the address.',
-    next: 'Treated as an enquiry: you are told at once, as for your page’s form.',
+    lands: 'In Sales, from Calendly, Typeform, GoHighLevel, ManyChat, Zapier and others.',
+    next: 'You are told at once, as for your page’s form.',
     act: 'apps',
   });
   if (x.refer)
