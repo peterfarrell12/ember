@@ -665,11 +665,13 @@ async function slotsLoad() {
   if ($('#slBody')) {
     // the list arrives after the sheet opens: what the coach has already typed in the form stays
     const ids = ['slD', 'slT', 'slM', 'slW', 'slL'],
-      was = ids.map(id => ($('#' + id) ? $('#' + id).value : null));
+      was = ids.map(id => ($('#' + id) ? $('#' + id).value : null)),
+      at = (document.activeElement || {}).id;
     $('#slBody').innerHTML = coSlotsHtml();
     ids.forEach((id, i) => {
       if (was[i] !== null && $('#' + id)) $('#' + id).value = was[i];
     });
+    if (ids.includes(at)) $('#' + at).focus(); // and so does the field they are typing in
   }
   if (isCoach() && !sheets.length) drawSoon();
   else if (isCoach() && $('#slBody')) render(); // the fortnight ahead, behind the sheet, shows a booking
