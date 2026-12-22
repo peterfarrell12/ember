@@ -403,18 +403,50 @@ await step('people ticked are emailed as exactly those people', async () => {
         `window.__campStand = { people: [{ k: 'e:dara@example.com', n: 'Dara', who: 'lead', st: 'ok' }, { k: 'e:x@example.com', n: 'Xena', who: 'lead', st: 'ok' }], camps: [], ready: 'ok', fields: { coach: 'Dara Coach', slug: 'dara', book: '' } };`,
     },
   });
+  await act(pg, 'coachSetupLater'); // a coach, so Marketing has its Email
   await open(pg);
   await pg.check('#snTable input[data-id="a"]');
   await pg.check('#snTable input[data-id="d"]');
   await pg.click('#snMany [data-k="mail"]');
+  await pg.waitForSelector('#mkNewFor');
+  assert.match(await pg.innerText('body'), /1 has no email address, so is left out/);
+  await pg.click('#mkNewList [data-from="blank"]');
   await pg.waitForSelector('#mkOnly');
   assert.match(await pg.innerText('#mkOnly'), /The one person you chose in Sales/);
-  await pg.waitForFunction(() => /\b1\b/.test((document.querySelector('#mkCount') || {}).innerText || ''));
-  assert.match(await pg.innerText('body'), /1 has no email address, so is left out/);
+  await pg.waitForFunction(() => /1\s*person gets it/.test(document.querySelector('#mkCount').textContent));
   await shot(pg, 'salesnew-email-1440');
   await pg.click('#mkOnly .link');
   await pg.waitForSelector('.mk-who');
   assert.deepEqual(pg.qaErrors, []);
+  await pg.context().close();
+});
+
+await step('a setter has the same three places, their own list and the pool, and no money', async () => {
+  const pg = await coachPage(br, s.url, {
+    me: true,
+    width: 390,
+    height: 800,
+    init: seed({
+      ...world,
+      role: 'setter',
+      settings: { ...world.settings, setters: true },
+      people: [{ id: 'me', seat: 's1', name: 'Sam Setter', setter: true, closer: false, status: 'active' }],
+      leads: [
+        ...world.leads,
+        { id: 'p1', first: 'Pia', last: 'Pool', kind: 'new', stage: 'new', setter: null, at: ago(3) },
+      ],
+    }),
+  });
+  await pg.evaluate(() => (window.__salesStand.seatOnly = true));
+  await act(pg, 'tab', { tab: 'today' });
+  await pg.waitForSelector('nav.tabs #seatAdd');
+  await settle(pg, 700);
+  assert.match(await pg.innerText('nav.tabs'), /Leads[\s\S]*Calls[\s\S]*Results[\s\S]*More/);
+  assert.equal(await pg.locator('#snTabs').count(), 0);
+  await pg.waitForSelector('#snList');
+  assert.doesNotMatch(await pg.innerText('#slPage'), /€/);
+  assert.deepEqual(await wide(pg), []);
+  await shot(pg, 'salesnew-seat-390');
   await pg.context().close();
 });
 

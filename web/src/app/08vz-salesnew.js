@@ -108,16 +108,19 @@ function snPage(view) {
     desk = slDesk(),
     soon = slcCalls().filter(c => !c.cancelledAt && !c.outcome && leadDay(c.at) === today()).length,
     right = `<button class="icon-btn" data-act="snHelp" id="snHelp" data-tour="area.how" aria-label="Help with Sales"><span class="sn-q" aria-hidden="true">?</span></button><button class="icon-btn" data-act="snSet" id="snSet" data-tour="area.setup" aria-label="Sales settings">${ic('sliders')}</button>${desk && sltOn() ? `<button class="btn sm ghost" data-act="slImport" id="slImportBtn">${ic('upload')} Bring in a list</button>` : ''}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`,
-    tabs = `<div class="seg sn-tabs" id="snTabs" role="tablist" aria-label="Sales" data-tour="sales.views">${[
-      ['leads', 'Leads'],
-      ['calls', 'Calls'],
-      ['report', 'Results'],
-    ]
-      .map(
-        ([k, w]) =>
-          `<button type="button" role="tab" data-act="snTab" data-v="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${w}${k === 'calls' && soon ? ` <b class="tn" aria-label="${soon} today">${soon}</b>` : ''}</button>`,
-      )
-      .join('')}</div>`;
+    // someone who only sells has these three in their own bar already
+    tabs = slSeatMode()
+      ? ''
+      : `<div class="seg sn-tabs" id="snTabs" role="tablist" aria-label="Sales" data-tour="sales.views">${[
+          ['leads', 'Leads'],
+          ['calls', 'Calls'],
+          ['report', 'Results'],
+        ]
+          .map(
+            ([k, w]) =>
+              `<button type="button" role="tab" data-act="snTab" data-v="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${w}${k === 'calls' && soon ? ` <b class="tn" aria-label="${soon} today">${soon}</b>` : ''}</button>`,
+          )
+          .join('')}</div>`;
   if (l && !desk) return `<div class="sn">${snLead(l)}</div>`;
   if (l) setTimeout(snKeepY, 0);
   return `<div class="sn">${slHead('Sales', '', right)}${slSampleNote()}${tabs}${

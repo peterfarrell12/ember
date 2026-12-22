@@ -219,7 +219,7 @@ function slbMorning(g) {
   const key = [SLS.ws, today()].join('|');
   if (!SLB.morn || SLB.morn.key !== key) slbMornLoad(key);
   const x = SLB.morn && SLB.morn.key === key ? SLB.morn.x : null,
-    list = workList(g),
+    list = snOn() ? snNeeds() : workList(g),
     lines = morningLines({ list }, x && { replyMed: x.replyMed, replied: x.replied });
   const hr = new Date().getHours(),
     hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
