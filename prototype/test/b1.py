@@ -12,7 +12,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel='chrome'); pg = await b.new_page()
         await pg.add_init_script(path='mock.js'); await pg.add_init_script(path='seed.js')
-        await pg.goto('http://localhost:8765/index.html'); await pg.wait_for_selector('nav.tabs'); 
+        await pg.goto('http://localhost:8765/index.html'); await pg.wait_for_selector('nav.tabs'); await pg.wait_for_function('window.EmberDebug')
         res = await pg.evaluate('''async (cases) => { const E = window.EmberDebug; await Promise.all([E.loadDB('gen'), E.loadDB('br'), E.loadDB('more')]); const t0 = performance.now();
           const out = cases.map(([b, n, k]) => { const bf = E.brandFind(b, n, {k}); const m = E.matchItem({brand: b, name: n, grams: 100, kcal100: k, p100: 1, c100: 1, f100: 1, packaged: true, known: true});
             return [b + ' | ' + n, bf ? (bf.conf ? 'SURE ' : 'maybe ') + bf.cov.toFixed(2) + ' ' + bf.food.n + ' (' + bf.food.b + ') ' + bf.food.k : 'no brand', '=> ' + m.food.src + ' ' + m.food.n + ' ' + m.food.k + (m.unsure ? ' [ask: ' + m.alts.map(a => a.n).join(' / ').slice(0, 150) + ']' : '')]; });

@@ -355,6 +355,7 @@ try {
 
   await step('the device-only mode the older tests use keeps the four tabs and the older Train', async () => {
     const p = await open({ guided: false });
+    await p.waitForSelector('#main .boot', { state: 'detached' });
     const tabs = await p.$$eval('nav.tabs .tab', els => els.map(e => e.dataset.tab));
     assert.deepEqual(tabs, ['today', 'train', 'progress', 'quests']);
     assert.equal(await p.locator('#chipGems').isVisible(), true);

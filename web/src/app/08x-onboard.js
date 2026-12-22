@@ -114,7 +114,6 @@ A.consentGo = () => {
   P.age = age;
   saveProfile();
   obStep('consent');
-  document.body.classList.remove('gate');
   $('#main').innerHTML =
     `<div class="boot"><div class="busy"><div class="spinner"></div>Opening your diary</div></div>`;
   boot();

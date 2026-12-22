@@ -114,7 +114,6 @@ A.csAccountGo = () => {
   const dob = csAccountRead();
   if (!dob) return;
   csAccountSave(dob);
-  document.body.classList.remove('gate');
   $('#main').innerHTML = `<div class="boot"><div class="busy"><div class="spinner"></div>Opening your desk</div></div>`;
   boot();
 };

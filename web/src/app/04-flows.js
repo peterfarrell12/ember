@@ -2,21 +2,36 @@
 /* ---------- actions ---------- */
 const A = {},
   I = {};
-document.addEventListener('click', e => {
+let taps = 0;
+const onTap = e => {
   const el = /** @type {HTMLButtonElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-act]'));
   if (!el || el.disabled) return;
-  const fn = A[el.dataset.act];
-  if (fn) {
-    usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
-    rpTap(el.dataset.act); // where the person was, should they report a problem (08wr-report.js)
-    const r = fn(el.dataset, el, e);
-    if (r && r.catch) r.catch(err => rpFailed(el.dataset.act, err));
-  }
-});
+  const act = el.dataset.act,
+    n = ++taps;
+  if (A[act]) runAct(el, e);
+  // tapped before the rest of the app was in (later.js): done as soon as it is, unless something else was tapped since
+  else if (!laterIn())
+    later().then(
+      () => n === taps && A[act] && runAct(el, e),
+      err => rpFailed(act, err),
+    );
+};
+document.addEventListener('click', onTap);
+function runAct(el, e) {
+  usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
+  rpTap(el.dataset.act); // where the person was, should they report a problem (08wr-report.js)
+  const r = A[el.dataset.act](el.dataset, el, e);
+  if (r && r.catch) r.catch(err => rpFailed(el.dataset.act, err));
+}
 const onInput = e => {
   if (e.type === 'change' && e.target.tagName !== 'SELECT') return;
   const k = e.target.dataset && e.target.dataset.on;
   if (k && I[k]) I[k](e.target);
+  else if (k && !laterIn())
+    later().then(
+      () => I[k] && I[k](e.target),
+      () => {},
+    );
 };
 document.addEventListener('input', onInput);
 document.addEventListener('change', onInput);
@@ -33,6 +48,11 @@ const SEG = {};
 A.seg = ({ name, val }, el) => {
   $$('button', el.parentNode).forEach(b => b.setAttribute('aria-pressed', b === el));
   if (SEG[name]) SEG[name](val);
+  else if (!laterIn())
+    later().then(
+      () => SEG[name] && SEG[name](val),
+      () => {},
+    );
 };
 A.close = () => closeSheet();
 A.celeNext = () => {
@@ -2407,17 +2427,28 @@ function dayChecks() {
   checkBoss();
   if (used || lg || (hadBoss && !P.boss)) saveProfile();
 }
+const FIRST_TABS = ['today', 'train', 'nutrition', 'hub', 'you'];
 async function boot() {
   const h = location.hash.slice(1);
   if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices', 'cal'].includes(h)) S.tab = h;
   await Store.init();
-  if (mustSignIn()) return signInGate();
+  if (mustSignIn()) {
+    signInGate();
+    return laterSoon();
+  }
   rpWire(); // from here on, an error nobody expected is reported (08wr-report.js)
+  let whole = true;
   try {
     await offerMove();
     const p = await Store.get('profile');
     P = p ? fixProfile(p) : defaultProfile();
-    if (await consentGate()) return; // health information is agreed to before anything else is asked or shown
+    const gate = await consentGate();
+    // the app comes in two parts (later.js). A coach's desk, a first run and any page but the five tabs are in the
+    // second, so it is waited for below; a person's own first screen is not, and the second follows it
+    whole = gate || !Store.durable || isCoach() || !P.onboarded || !FIRST_TABS.includes(S.tab);
+    if (Store.durable) LS.set('ember:whole', isCoach() ? 1 : 0); // whether the page asks for both at once next time (build/preload.js)
+    if (whole) laterSoon();
+    if (gate) return; // health information is agreed to before anything else is asked or shown
     const [rs, fs] = await Promise.all([Store.list('recipes'), Store.list('foods')]);
     rs.forEach(r => (S.recipes[r.id] = r));
     fs.forEach(f => (S.foods[f.id] = f));
@@ -2430,14 +2461,17 @@ async function boot() {
     await mckLoad(); // a person's own check-ins, a document of their own (08wp-myck.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
+    if (whole) await later();
   } catch (e) {
     rpSeen(e);
+    document.body.classList.remove('gate');
     $('#main').innerHTML =
       `<div class="boot"><div class="busy">${ic('db')}<span>Your diary could not be reached.</span><button class="btn sm" data-act="retryBoot">Try again</button></div></div>`;
     return;
   } finally {
     Store.opened();
   }
+  document.body.classList.remove('gate'); // the tabs and the header come with the first page, never before it
   S.ready = true;
   lastSync = Date.now();
   lastDay = today();
@@ -2447,6 +2481,7 @@ async function boot() {
   }
   if (P.onboarded) dayChecks();
   render();
+  laterSoon();
   if (!P.onboarded) obStart();
   else flushCele();
   offerNewPassword();
