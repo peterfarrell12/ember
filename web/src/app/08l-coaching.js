@@ -790,10 +790,18 @@ function cgOfferInvite() {
     LS.del('ember:askcoach');
     if (!hasCoach() && !isCoach()) return void A.cgJoin({});
   }
-  if (!code || !coachingOn() || !S.ready || !P.onboarded || sheets.length || celeOpen || DEMO || isCoach()) return;
+  if (!code || !coachingOn() || !S.ready || !P.onboarded || DEMO || isCoach()) return;
+  // something else is open (the first run's last sheet, a celebration): offered once it has been put away, without
+  // waiting for something to draw the page again
+  if (sheets.length || celeOpen) {
+    clearTimeout(cgOfferInvite.t);
+    cgOfferInvite.t = setTimeout(cgOfferInvite, 800);
+    return;
+  }
   LS.del('ember:coachcode');
   A.cgJoin({ code });
 }
+cgOfferInvite.t = 0;
 const cgToggles = share =>
   SHARE_AREAS.map(
     a =>
