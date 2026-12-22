@@ -93,6 +93,41 @@ function heroCard(d, t, z) {
     <button class="h-mac${fiT ? ' four' : ''}" data-act="dayNut" aria-label="Protein ${r0(t.p)} of ${P.t.p} g, carbs ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g${fiT ? `, fibre ${r0(t.fi)} of ${fiT} g, ${P.t.fi ? 'set by your coach' : 'the guideline for adults'}` : ''}. Open the full nutrition for the day, with ${fiT ? '' : 'fibre, '}sugars and salt.">${mac('Protein', t.p, P.t.p, 'p')}${mac('Carbs', t.c, P.t.c, 'c')}${mac('Fat', t.f, P.t.f, 'f')}${fiT ? mac('Fibre', t.fi, fiT, 'fi') : ''}</button>
   </section>`;
 }
+/* The last time this meal was logged before a date: the day before for everyone, and with an account up to two
+   weeks back, so a few days away do not cost the one-tap "Same again". A day not read yet is fetched and the page
+   draws again once it is here. */
+const LAST_BACK = 14;
+function lastHad(m, date) {
+  for (let i = 1; i <= (guided() ? LAST_BACK : 1); i++) {
+    const k = addDays(date, -i),
+      d = S.days[k];
+    if (!d) {
+      if (i === 1 || (P.hist[k] || {}).n > 0) {
+        warmDay(k);
+        if (!WARM.bad[k]) return null;
+      }
+      continue;
+    }
+    const es = d.e.filter(e => e.m === m);
+    if (es.length) return { es, i, k, day: lastDayWord(k, i) };
+  }
+  return null;
+}
+/* "yesterday's", "Saturday's", "last Tuesday's" */
+const lastDayWord = (k, i) =>
+  i === 1 ? "yesterday's" : (i > 6 ? 'last ' : '') + pdate(k).toLocaleDateString('en-IE', { weekday: 'long' }) + "'s";
+A.copyLast = ({ meal }) => {
+  const l = lastHad(meal, S.date);
+  if (l) logEntries(l.es.map(copyOf));
+};
+/* How many days since anything was logged, when that is more than one: null with nothing ever logged. */
+function daysAway(date) {
+  const last = Object.keys(P.hist)
+    .filter(k => k < date && P.hist[k].n > 0)
+    .sort()
+    .pop();
+  return last ? Math.round((pdate(date) - pdate(last)) / 864e5) : null;
+}
 /* The single most useful thing to do next, or nothing. */
 function nextUp(d, t, z) {
   // the coach ended the coaching: said once, before anything else (08l-coaching.js)
@@ -130,21 +165,24 @@ function nextUp(d, t, z) {
   if (d.date !== today()) return null;
   const h = new Date().getHours(),
     st = streak(),
-    m = mealNow(),
-    y = S.days[addDays(d.date, -1)];
+    m = mealNow();
   const has = k => d.e.some(e => e.m === k);
   if (wkNow) return wkNow;
   if (!d.done) {
     const slot = !has(m) && (m !== 's' || !d.e.length) ? m : null;
     if (slot) {
-      const ys = y ? y.e.filter(e => e.m === slot) : [],
+      const last = lastHad(slot, d.date),
+        ys = last ? last.es : [],
+        away = guided() && !d.e.length ? daysAway(d.date) : null,
         name = MEALS[slot].toLowerCase();
       const title = !d.e.length
         ? onBreak()
           ? 'You are on a break'
           : st.count > 0
             ? 'Log something to keep your ' + st.count + '-day streak'
-            : "Start today's diary"
+            : away > 1
+              ? 'Good to see you back'
+              : "Start today's diary"
         : MEALS[slot] + ' is not logged yet';
       if (ys.length)
         return {
@@ -152,7 +190,9 @@ function nextUp(d, t, z) {
           fill: !d.e.length,
           t: title,
           s:
-            "Yesterday's " +
+            last.day[0].toUpperCase() +
+            last.day.slice(1) +
+            ' ' +
             name +
             ': ' +
             ys
@@ -164,7 +204,7 @@ function nextUp(d, t, z) {
             fmt(ys.reduce((s, e) => s + e.k, 0)) +
             ' kcal.',
           b: [
-            ['copyYesterday', 'Same again', slot],
+            [guided() ? 'copyLast' : 'copyYesterday', 'Same again', slot],
             ['add', 'Something else', slot],
           ],
         };
@@ -172,7 +212,10 @@ function nextUp(d, t, z) {
         i: 'flame',
         fill: !d.e.length,
         t: title,
-        s: 'Search for it, say it, or take a photo.',
+        s:
+          away > 1 && !onBreak()
+            ? 'Everything is where you left it. One meal is enough to start again.'
+            : 'Search for it, say it, or take a photo.',
         b: [['add', 'Log ' + name, slot]],
       };
     }
@@ -215,7 +258,8 @@ function nextUp(d, t, z) {
     };
   const lw = P.wts.length ? P.wts[P.wts.length - 1] : null,
     gap = lw ? Math.round((pdate(d.date) - pdate(lw.d)) / 864e5) : 99;
-  if (P.goalKg && gap >= 7)
+  // with an account anyone losing or gaining is asked, goal weight or not: the trend is how they see it working
+  if ((P.goalKg || (guided() && P.goal !== 'keep')) && gap >= 7)
     return {
       i: 'scale',
       t: 'Time for a weigh-in',

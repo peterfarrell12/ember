@@ -911,6 +911,12 @@ A.wkMenu = ({ i }, el, e) => {
   e.stopPropagation();
   openMenu(el, [
     ...(guided() ? fitSwaps(+i) : []), // what the coach said it can be swapped for comes first
+    ...(guided() &&
+    !WK.items[+i].t.min &&
+    repsOf(WK.items[+i].t.reps).u === 'reps' &&
+    !fitShowW(WK.items[+i], repsOf(WK.items[+i].t.reps))
+      ? [{ act: 'wkKg', icon: 'dumbbell', label: 'Add a weight', data: { i } }]
+      : []),
     { act: 'wkTools', icon: 'scale', label: 'Warm-up sets and plates', data: { i } },
     { act: 'wkNote', icon: 'pen', label: 'Note for this exercise', data: { i } },
     { act: 'wkSwap', icon: 'copy', label: 'Swap for another exercise', data: { i } },
@@ -1697,6 +1703,20 @@ async function rtDone() {
 }
 
 /* ---------- daily tasks ---------- */
+/* what ticks each one, said on To do today: "Ticks itself" leaves people waiting for something to happen */
+const TASK_HOW = {
+  ready: 'Ticks when you do the check-in',
+  train: 'Ticks when you finish a session',
+  move: 'Ticks at 30 minutes of activity',
+  mob: 'Ticks when you do a routine',
+  rehab: 'Ticks when you do your rehab',
+  nocaf: 'Ticks after 2 pm if you have had none',
+  protein: 'Ticks when your food reaches it',
+  water: 'Ticks when your water reaches it',
+  steps: 'Ticks when your steps reach 8,000',
+  weigh: 'Ticks when you log your weight',
+  close: 'Ticks when you close the day',
+};
 const TASK_AUTO = {
   ready: ['Recovery check-in', d => !!TR.ready[d.date]],
   train: ['Training session', d => d.x.some(x => x.tr === 'train')],

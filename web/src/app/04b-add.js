@@ -79,7 +79,8 @@ I.q = el => {
 };
 document.addEventListener('dbready', () => {
   if (!ADD || !$('#addList')) return;
-  if (ADD.q.trim() || ADD.cut) renderAddList();
+  // with an account the first list has common foods in it, which are waiting for the same file
+  if (ADD.q.trim() || ADD.cut || (guided() && !ADD.pick && ADD.tab === 'recent')) renderAddList();
   // the shortcuts are offered while the list is on its way; without the everyday foods they have nothing to show
   if (DB.st.gen === 'ready' && !DB.core.length && $('#addCuts')) $('#addCuts').remove();
 });
@@ -153,6 +154,72 @@ function foodRow(food, note) {
     pr = guided() ? `<small class="kp">${fmt(r0(pt.p))} g protein</small>` : '';
   return `<div class="frow"><button class="res" data-act="pickFood" data-i="${i}"><span class="n">${esc(food.n)}</span><span class="k tn${pr ? ' kpro' : ''}">${fmt(k)}<small> kcal</small>${pr}</span><span class="s">${srcBadge(food.src)}<span class="ell">${esc([food.b, a.label, note].filter(Boolean).join(' · '))}</span></span></button>${ADD.pick ? '' : `<button class="qadd" data-act="quickPick" data-i="${i}" aria-label="Add ${esc(food.n)}, ${esc(a.label)}">${ic('plus')}</button>`}</div>`;
 }
+/* A meal typed as a list of foods, each found in this person's own foods or the everyday ones, at the amount
+   written or its usual one. Null unless every part is found and every amount written can be kept. */
+function typedMeal(q) {
+  if (!guided() || ADD.pick || !DB.core.length) return null;
+  const parts = splitMeal(q);
+  if (!parts) return null;
+  // the whole phrase is a food ("fish and chips", "sweet and sour chicken"): that is what they mean
+  const whole = searchAll(q, 4, { exact: true });
+  if (whole.mine.length || (whole.gen[0] && whole.gen[0].food.core != null)) return null;
+  const out = [];
+  for (const p of parts) {
+    const name = norm(p.q).trim(),
+      own = P.rec.find(r => (r.ct || 0) > 0 && norm(r.n).trim() === name),
+      r = own ? null : searchAll(p.q, 4, { exact: true }),
+      saved = r && r.mine.find(x => norm(x.food.n).trim() === name),
+      core = r && r.gen[0] && r.gen[0].food.core != null ? r.gen[0].food : null;
+    let food = own ? resolveRecent(own) : saved ? saved.food : core;
+    if (!food) return null;
+    // had before under the name the lists give it: at the amount they had last time
+    const had = core && P.rec.find(x => x.n === core.n && !x.b);
+    if (had) food = resolveRecent(had);
+    if (p.said) {
+      const set = withAmount(food, p);
+      if (set === food && !(p.n === 1 && !p.weighed)) return null;
+      food = set;
+    }
+    if (!(defAmount(food).g > 0)) return null;
+    out.push(food);
+  }
+  return out;
+}
+function typedMealCard(foods) {
+  ADD.typed = foods;
+  const k = foods.reduce((s, f) => s + portion(f, defAmount(f).g).k, 0);
+  return `<section class="tymeal" id="addTyped"><div class="list">${foods.map(f => foodRow(f)).join('')}</div><button class="btn ember" data-act="addTyped">Add all ${foods.length} to ${MEALS[ADD.meal].toLowerCase()}, ${fmt(k)} kcal</button></section>`;
+}
+A.addTyped = () => {
+  const foods = ADD && ADD.typed,
+    meal = ADD && ADD.meal;
+  if (!foods) return;
+  logEntries(
+    foods.map(f => {
+      const a = defAmount(f);
+      remember(f, a.qty, a.u.short, meal, a.sv);
+      return { ...portion(f, a.g), m: meal, u: a.label, q: a.qty, us: a.u.short, sv: a.sv };
+    }),
+  );
+};
+/* Common foods for the meal, while this person has few of their own there and few altogether: in the first week or
+   so. After that the list is theirs alone. */
+const COMMON_UNTIL = 8,
+  COMMON_ALL = 20;
+function commonHtml(shown) {
+  const own = P.rec.filter(r => (r.ms || {})[ADD.meal]).length;
+  if (ADD.pick || own >= COMMON_UNTIL || P.rec.length >= COMMON_ALL) return '';
+  const foods = COMMON[ADD.meal]
+    .map(x => {
+      const [name, port] = x.split('#'),
+        food = cutFood(name);
+      return food && port ? { ...food, lu: port, lq: 1 } : food;
+    })
+    .filter(f => f && !shown.has(f.n.toLowerCase() + '|'))
+    .slice(0, 12 - own);
+  if (!foods.length) return '';
+  return `<div class="grp" id="addCommon">Common at ${ADD.meal === 's' ? 'snack time' : MEALS[ADD.meal].toLowerCase()}</div><div class="list">${foods.map(f => foodRow(f)).join('')}</div><p class="tiny muted">Typical portions. Open a food to change the amount.</p>`;
+}
 function resolveRecent(r) {
   if (r.id && r.id[0] === 'r') {
     const x = S.recipes[r.id.slice(1)];
@@ -209,10 +276,18 @@ function renderAddList() {
     let h = meant ? `<p class="small muted" id="addMeant">Showing results for <b>${esc(meant)}</b>.</p>` : '';
     // "2 eggs" or "200g chicken breast" is plainly one food with its amount: nothing to work out as a meal
     ADD.one = !!(guided() && ADD.amt && !/,|&|\b(and|with|plus)\b/i.test(q));
+    // a plain list of foods is worked out here and now; Ember AI stays one tap away, under it
+    const typed = ADD.one ? null : typedMeal(q),
+      card = typed ? typedMealCard(typed) : '';
+    ADD.typed = typed;
     const ask =
       !ADD.pick && mealLike(q) && !ADD.one
-        ? `<button class="say slim" data-act="sayQ"><span class="say-i">${ic('spark')}</span><span class="grow"><b>Work this out as a meal</b><small>Splits "${esc(q.length > 44 ? q.slice(0, 42) + '…' : q)}" into foods and amounts</small></span>${ic('chev-r')}</button>`
+        ? `<button class="say slim" data-act="sayQ"><span class="say-i">${ic('spark')}</span><span class="grow"><b>${typed ? 'Not quite right?' : 'Work this out as a meal'}</b><small>${typed ? 'Ember AI can work it out from your words' : `Splits "${esc(q.length > 44 ? q.slice(0, 42) + '…' : q)}" into foods and amounts`}</small></span>${ic('chev-r')}</button>`
         : '';
+    if (typed) {
+      box.innerHTML = card + ask;
+      return;
+    }
     // what they have logged before comes first, at the amount they had last time, and is not listed again below
     const had = (guided() && !ADD.raw ? searchHistory(words) : []).filter(
       x => !ADD.hp || highProtein(resolveRecent(x)),
@@ -276,15 +351,15 @@ function renderAddList() {
     lead = [];
   if (!ADD.pick) {
     const name = MEALS[ADD.meal].toLowerCase(),
-      y = S.days[addDays(S.date, -1)],
-      ys = y ? y.e.filter(e => e.m === ADD.meal) : [];
+      last = lastHad(ADD.meal, S.date),
+      ys = last ? last.es : [];
     if (ys.length && !day().e.some(e => e.m === ADD.meal))
-      top += `<div class="yrow"><div class="grow"><b>Same as yesterday's ${name}</b><small class="ell">${esc(
+      top += `<div class="yrow"><div class="grow"><b>Same as ${esc(last.day)} ${name}</b><small class="ell">${esc(
         ys
           .slice(0, 3)
           .map(e => e.n)
           .join(', '),
-      )}${ys.length > 3 ? ' and ' + (ys.length - 3) + ' more' : ''}</small></div><span class="tn">${fmt(ys.reduce((s, e) => s + e.k, 0))}<small> kcal</small></span><button class="btn sm ember" data-act="copyYesterday" data-meal="${ADD.meal}">Add all</button></div>`;
+      )}${ys.length > 3 ? ' and ' + (ys.length - 3) + ' more' : ''}</small></div><span class="tn">${fmt(ys.reduce((s, e) => s + e.k, 0))}<small> kcal</small></span><button class="btn sm ember" data-act="${guided() ? 'copyLast' : 'copyYesterday'}" data-meal="${ADD.meal}">Add all</button></div>`;
     // what you had around this time on earlier days, with when: only while adding to today
     const near = ADD.tab === 'recent' && S.date === today() ? aroundNow(4) : [];
     if (near.length) {
@@ -320,7 +395,11 @@ function renderAddList() {
       const all = [...lead, ...favs.map(r => [r, 'Favourite']), ...rs.map(r => [r, ''])];
       list = all.length
         ? `<div class="list" id="addOne">${all.map(([r, why]) => foodRow(resolveRecent(r), why)).join('')}</div>`
-        : `<p class="empty">Foods you log are listed here, ready to add again in one tap.</p>`;
+        : '';
+      const seen = new Set([...shown, ...rs.map(keyOf)]);
+      list +=
+        commonHtml(seen) ||
+        (all.length ? '' : `<p class="empty">Foods you log are listed here, ready to add again in one tap.</p>`);
     } else
       list = favs.length
         ? `<div class="grp">Favourites</div><div class="list">${favs.map(r => foodRow(resolveRecent(r))).join('')}</div>${rs.length ? `<div class="grp">Recent</div>` : ''}`
