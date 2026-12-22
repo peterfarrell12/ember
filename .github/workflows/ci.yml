@@ -176,6 +176,9 @@ jobs:
       - name: Marketing (one sources report from visit to client, a booking that keeps its link, one enquiry email, the admin's switch-on list)
         working-directory: supabase
         run: npm run test:marketing
+      - name: Connections (what a coach's other tools send becomes a lead or a call, once, and never a health answer)
+        working-directory: supabase
+        run: npm run test:connections && npm run test:connections:e2e
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms

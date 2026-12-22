@@ -456,6 +456,7 @@ function slSetupPage() {
       ${can ? `<button class="sl-su-r" data-act="slCallsEd" data-tab="pages"><span class="sl-su-t"></span><span class="sl-su-b"><b>Your lead's pages</b><span class="small muted">Booking and asking about coaching from a link</span></span>${ic('chev-r')}</button>` : ''}
       ${typeof A.mkOpen === 'function' ? `<button class="sl-su-r" data-act="mkOpen" data-sub="links"><span class="sl-su-t"></span><span class="sl-su-b"><b>Where leads come from</b><span class="small muted">Your page, tracked links and forms, in Marketing</span></span>${ic('chev-r')}</button>` : ''}
       ${slgSetupRow()}
+      ${cnOn() && slOwner() ? `<button class="sl-su-r" data-act="cnOpen"><span class="sl-su-t"></span><span class="sl-su-b"><b>The tools you already use</b><span class="small muted">Calendly, forms, HubSpot, GoHighLevel and more</span></span>${ic('chev-r')}</button>` : ''}
       ${!SLS.sample && slOwner() ? `<button class="sl-su-r" data-act="slSampleOn"><span class="sl-su-t"></span><span class="sl-su-b"><b>Try it with sample people</b><span class="small muted">Invented, marked Sample, never saved</span></span>${ic('chev-r')}</button>` : ''}
     </div></section></div>`;
 }

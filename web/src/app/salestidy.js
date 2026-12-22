@@ -3,10 +3,10 @@
 // leads who are the same person, the pipeline as a CSV, and saved views. Only the owner of a workspace brings
 // people in, joins two leads, changes several at once or takes a list away; the database refuses anyone else
 // (supabase/migrations/20270125100000_sales_tidy.sql). The screens are in 08vz-salestidy.js.
-import { emailOk, phoneKey, igKey, leadName, sameLead, srcWords, stageOf, leadDay } from './sales.js';
+import { emailOk, phoneKey, igKey, leadName, sameLead, srcWords, stageOf, leadDay, tagsClean } from './sales.js';
 import { slCsvCell, slTzOk } from './salescalls.js';
 
-/** As many people as one file brings in; a longer one is brought in in parts. */
+/** As many people as go to the database at once; a longer list goes in parts (importParts). */
 export const SL_IMPORT_MAX = 500;
 /** As many leads as are changed in one go. */
 export const SL_BULK_MAX = 200;
@@ -27,7 +27,17 @@ const HEAD = {
   last: ['lastname', 'last', 'surname', 'familyname'],
   name: ['fullname', 'name', 'lead', 'leadname', 'contact', 'contactname', 'client'],
   email: ['email', 'emailaddress', 'mail'],
-  phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'cell', 'whatsapp', 'telephone', 'tel'],
+  phone: [
+    'phone',
+    'phonenumber',
+    'mobile',
+    'mobilenumber',
+    'cell',
+    'whatsapp',
+    'telephone',
+    'tel',
+    'phonenumberphonenumber',
+  ],
   ig: ['instagram', 'ig', 'instagramhandle', 'instagramname', 'handle', 'insta'],
   note: ['note', 'notes', 'comment', 'comments', 'message', 'enquiry', 'about'],
   at: ['date', 'created', 'createdat', 'datecreated', 'dateadded', 'added', 'enquired', 'camein', 'submitted'],
@@ -44,6 +54,7 @@ const HEAD = {
     'x',
   ],
   tz: ['timezone', 'tz', 'zone'],
+  tags: ['tags', 'tag', 'labels'],
 };
 
 /**
@@ -90,7 +101,7 @@ export function importDay(s, today = new Date().toISOString().slice(0, 10)) {
 
 /**
  * @typedef {{ first: string, last: string, email: string, phone: string, ig: string, note: string, at: string,
- *   country: string, handle: string, tz: string, row: number, issues: string[], same: string, ok: boolean }} Found
+ *   country: string, handle: string, tz: string, tags: string[], row: number, issues: string[], same: string, ok: boolean }} Found
  */
 
 /**
@@ -117,7 +128,8 @@ export function importRead(rows, o = {}) {
       at = '',
       country = '',
       handle = '',
-      tz = '';
+      tz = '',
+      tags = '';
     if (head) {
       first = cell('first');
       last = cell('last');
@@ -134,6 +146,7 @@ export function importRead(rows, o = {}) {
       country = cell('country');
       handle = cell('handle');
       tz = cell('tz');
+      tags = cell('tags');
     } else {
       const names = [];
       for (const c of r.map(x => String(x || '').trim()).filter(Boolean)) {
@@ -162,6 +175,7 @@ export function importRead(rows, o = {}) {
       country: tidy(country, 40),
       handle: tidy(handle, 60),
       tz: slTzOk(tz) ? tz : '',
+      tags: tagsClean(tags),
       row: i + (head ? 2 : 1),
       issues,
       same: '',
@@ -189,11 +203,15 @@ export function importCheck(people, leads) {
   }
   return people;
 }
+/** A long list goes to the database a part at a time. */
+export const importParts = rows =>
+  Array.from({ length: Math.ceil(rows.length / SL_IMPORT_MAX) }, (_, i) =>
+    rows.slice(i * SL_IMPORT_MAX, (i + 1) * SL_IMPORT_MAX),
+  );
 /** What is sent for the people ticked: the file's own cells, and the one source and tag chosen for the file. */
 export const importRows = (people, picked, more = {}) =>
   people
     .filter(p => p.ok && !p.same && picked.has(p.row))
-    .slice(0, SL_IMPORT_MAX)
     .map(p => ({
       first: p.first,
       last: p.last,
@@ -205,6 +223,7 @@ export const importRows = (people, picked, more = {}) =>
       country: p.country,
       handle: p.handle,
       tz: p.tz,
+      tags: p.tags || [],
       src: more.src || '',
       tag: tidy(more.tag, 40),
     }));

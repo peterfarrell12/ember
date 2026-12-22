@@ -1,0 +1,100 @@
+/* Connections (08vz-connect.js): a row a tool, and a sheet a tool with its steps. */
+.cn-l {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cn-r > .pill {
+  flex: none;
+  white-space: nowrap;
+}
+.cn-tool > .card {
+  background: var(--surface);
+}
+.cn-tool h3 {
+  font-size: 17px;
+}
+.cn-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cn-steps li::marker {
+  font-weight: 700;
+  color: var(--muted);
+}
+.cn-ex {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  max-height: 190px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font:
+    12px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cn-once {
+  display: grid;
+  gap: var(--s2);
+}
+.cn-once > .btn {
+  justify-self: start;
+}
+.cn-tool .card > .btn.ember {
+  align-self: flex-start;
+}
+#cnState:empty {
+  display: none;
+}
+.cn-st {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.cn-st[data-st='on'],
+.cn-st[data-st='test'] {
+  background: var(--good-soft);
+}
+.cn-st[data-st='err'] {
+  background: var(--gold-soft);
+}
+.cn-st-t {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.cn-sure {
+  display: flex;
+  gap: var(--s2);
+}
+@media (min-width: 900px) {
+  .cn-tool {
+    max-width: 760px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}

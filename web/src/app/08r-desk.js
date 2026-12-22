@@ -1009,6 +1009,7 @@ const CK_DO = [
   ['mcPlan', 'Content plan: what to post this week', 'edit'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
+  ['cnOpen', 'Connections: Calendly, forms, HubSpot, Mailchimp and more', 'link'],
   ['ctxOpen', 'Set up from what you already use (your forms, guides, links)', 'upload'],
   ['mvProgs', 'Bring programmes from another app', 'swap'],
   ['lbNewProg', 'Write a programme', 'dumbbell'],
@@ -1098,6 +1099,7 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'cnOpen' || cnOn()) &&
         (act !== 'askOpen' || (guided() && askOn() && AI.sample)) &&
         (act !== 'feedback' || feedbackOn()) &&
         (act !== 'memOpen' || (guided() && memOn())) &&

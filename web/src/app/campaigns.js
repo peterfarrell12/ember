@@ -178,7 +178,7 @@ const HEAD = {
   first: ['firstname', 'first', 'forename', 'givenname', 'fname'],
   last: ['lastname', 'last', 'surname', 'familyname', 'lname'],
   name: ['name', 'fullname', 'contact', 'contactname', 'subscriber'],
-  phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone'],
+  phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone', 'phonenumberphonenumber'],
   tags: ['tags', 'tag', 'groups', 'group', 'segments', 'segment', 'lists', 'list', 'labels'],
   status: [
     'status',
@@ -191,13 +191,15 @@ const HEAD = {
     'memberrating',
   ],
 };
+/** stands for someone who never confirmed @type {any} */
+const NEVER = {};
 /**
  * Contacts from the rows of a spreadsheet or a pasted list. With a heading row each column is read by its
  * heading; without one, each row's email is the cell that is an address and the name the first other words.
  * Nothing is guessed: a row with no address is counted and left out, the same address twice is once.
  * @param {string[][]} rows
  * @returns {{ rows: Array<{ first: string, last: string, email: string, phone: string, tags: string[], unsub?: boolean, bounced?: boolean }>,
- *   bad: number, twice: number, headed: boolean, marked: number }}
+ *   bad: number, twice: number, headed: boolean, marked: number, unsure: number }}
  */
 export function readContacts(rows) {
   /** @type {Record<string, number> | null} */
@@ -221,11 +223,13 @@ export function readContacts(rows) {
       start = i + 1;
     }
   }
-  const out = [],
-    seen = new Set();
+  // the same address can be in a file twice, or in two of a tool's lists: having unsubscribed or bounced in one of them
+  // stands, whichever comes first; never having confirmed one list gives way to having joined another
+  const by = new Map();
   let bad = 0,
     twice = 0,
-    marked = 0;
+    marked = 0,
+    unsure = 0;
   for (let r = start; r < (rows || []).length; r++) {
     const cells = rows[r].map(c => String(c == null ? '' : c).trim());
     if (!cells.some(Boolean)) continue;
@@ -237,11 +241,22 @@ export function readContacts(rows) {
       bad++;
       continue;
     }
-    if (seen.has(email)) {
-      twice++;
+    const status = get('status').toLowerCase(),
+      // someone who never confirmed, or was only ever sent receipts, did not ask for a coach's email
+      never = /pending|unconfirm|transactional|not subscribed|never subscribed/.test(status),
+      unsub = !never && /unsub|opt(ed)?[\s-]?out|^no$|^false$|archiv/.test(status),
+      bounced = !never && !unsub && /bounc|clean|invalid|undeliver/.test(status),
+      had = by.get(email);
+    if (had) twice++;
+    if (had && had !== NEVER) {
+      if (!had.unsub && !had.bounced && unsub) had.unsub = true;
+      if (!had.unsub && !had.bounced && bounced) had.bounced = true;
       continue;
     }
-    seen.add(email);
+    if (never) {
+      by.set(email, NEVER);
+      continue;
+    }
     if (!first && !last) {
       const name = (
         at ? get('name') : cells.find(c => c && c.toLowerCase() !== email && !/^[+\d][\d\s()-]{5,}$/.test(c)) || ''
@@ -251,11 +266,7 @@ export function readContacts(rows) {
       first = name.split(' ')[0] || '';
       last = name.split(' ').slice(1).join(' ');
     }
-    const status = get('status').toLowerCase(),
-      unsub = /unsub|opt(ed)?[\s-]?out|^no$|^false$|archiv/.test(status),
-      bounced = !unsub && /bounc|clean|invalid|undeliver/.test(status);
-    if (unsub || bounced) marked++;
-    out.push({
+    by.set(email, {
       first: first.slice(0, 40),
       last: last.slice(0, 40),
       email,
@@ -265,7 +276,13 @@ export function readContacts(rows) {
       ...(bounced ? { bounced: true } : {}),
     });
   }
-  return { rows: out, bad, twice, headed: !!at, marked };
+  const out = [];
+  for (const x of by.values()) {
+    if (x === NEVER) unsure++;
+    else out.push(x);
+    if (x.unsub || x.bounced) marked++;
+  }
+  return { rows: out, bad, twice, headed: !!at, marked, unsure };
 }
 /** the statement as the database takes it, or the reason it is not one yet */
 export function sayClean(s) {
