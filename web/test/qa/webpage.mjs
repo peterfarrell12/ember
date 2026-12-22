@@ -459,7 +459,9 @@ try {
           await shot(p2, `editor-page-390-${theme}`);
           await closeSheets(p2);
           await act(p2, 'wpFormOpen', {
-            id: (await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).single()).data.id,
+            id: (
+              await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).is('quiz', null).limit(1).single()
+            ).data.id,
           });
           await p2.waitForSelector('#wfQs');
           await shot(p2, `form-390-${theme}`);
