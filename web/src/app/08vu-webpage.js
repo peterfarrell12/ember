@@ -82,7 +82,7 @@ function wpCard() {
 
 /* ---------- links and sources ---------- */
 function wpLinksHtml(f) {
-  if (WEB.links === null) return `<p class="tiny muted">Reading your links…</p>`;
+  if (WEB.links === null) return `<p class="tiny muted">Reading your links</p>`;
   const rows = f.rows
     .map(
       r =>

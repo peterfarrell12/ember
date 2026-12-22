@@ -50,7 +50,7 @@ body.cow .dh-h {
   margin-bottom: 20px;
 }
 body.cow .dh-h h1 {
-  font-size: 30px;
+  font-size: var(--t-page);
 }
 body.cow .dh-h p {
   font-size: 16px;
@@ -122,7 +122,7 @@ i.dh-k {
   padding: 0 12px 0 10px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--muted);
   font-weight: 600;
 }
@@ -226,7 +226,7 @@ body.cow .dh-health {
   display: flex;
   align-items: baseline;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.35;
   margin-top: 1px;
 }
@@ -247,7 +247,7 @@ body.cow .dh-health {
   align-items: baseline;
   gap: var(--s2);
   padding: var(--s1) 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.35;
   text-align: left;
   color: var(--ink);
@@ -270,6 +270,7 @@ body.cow .dh-health {
 .dh-ra .btn {
   margin-right: 2px;
   height: 36px;
+  min-height: 0;
 }
 .dh-ra .icon-btn {
   width: 36px;
@@ -359,7 +360,7 @@ body.cow .dh-health {
 .dh-idea.ai {
   background: var(--gold-soft);
   border-color: transparent;
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .dh-idea.ai.ask {
   background: transparent;
@@ -379,7 +380,7 @@ body.cow .dh-health {
   padding: 7px 11px;
   border-radius: 12px 12px 12px 4px;
   background: var(--surface-2);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -414,7 +415,7 @@ body.cow .dh-health {
   margin-top: 8px;
   padding: 10px 0 2px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   text-align: left;
 }
@@ -473,7 +474,7 @@ body.cow .dh-health {
 }
 .dh-sq small {
   text-align: center;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -628,7 +629,7 @@ div.dh-b::after {
   border-color: var(--muted);
 }
 .dh-bzl {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   color: var(--muted);
 }
@@ -676,7 +677,7 @@ div.dh-b::after {
   line-height: 1.15;
 }
 .dh-bzst span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -723,7 +724,7 @@ div.dh-b::after {
 .dh-ar .grow {
   flex: 1;
   min-width: 0;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 .dh-ar .icon-btn.up svg {
   transform: rotate(-90deg);
@@ -756,7 +757,7 @@ div.dh-b::after {
   border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.2;
   text-align: left;

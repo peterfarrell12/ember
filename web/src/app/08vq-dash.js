@@ -57,7 +57,7 @@ function dhHead(rows, phone) {
     }),
     name = String(P.coachName || '').split(' ')[0];
   // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${ahButtons('command')}${phone || (bkOn() && cmHalf() !== 'c') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line).replace(/check-ins?/g, '<span class="nb">$&</span>')}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${ahButtons('command')}${phone || (bkOn() && cmHalf() !== 'c') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
@@ -620,11 +620,11 @@ function dhArrangeHtml() {
   const setup = csSetupLeft()
     ? `<div class="grp">At the top</div><div class="dh-arl" id="dhArSetup"><div class="dh-ar"><span class="grow"><b>Get set up</b><small class="tiny muted" style="display:block">Until everything on it is done</small></span>${stSwitch('csFlip', !CO.setupHide, 'Show Get set up')}</div></div>`
     : '';
-  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today, Recent activity and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
+  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows Needs you, Wins, Today, Recent activity and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
 }
 A.dhArrange = () =>
   openSheet(
-    `${sh('Arrange your dashboard')}<div class="sheet-b" id="dhArr">${dhArrangeHtml()}</div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
+    `${sh('Arrange Command')}<div class="sheet-b" id="dhArr">${dhArrangeHtml()}</div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
     true,
   );
 function dhArrSave(lay) {

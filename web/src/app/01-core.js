@@ -280,7 +280,7 @@ const Store = {
           toast(
             e && e.code === 'quota_exceeded'
               ? 'Storage is full. Delete old data to keep saving.'
-              : 'Could not save. Check your connection.',
+              : 'That did not save. Check your connection and try again.',
           );
         }
       }
@@ -479,7 +479,7 @@ async function loadDay(date) {
   try {
     d = await Store.get('days', date);
   } catch (e) {
-    toast('Could not load that day. Check your connection.');
+    toast('Could not load that day. Check your connection and try again.');
     throw e;
   }
   d = d ? { ...newDay(date), ...d } : newDay(date);

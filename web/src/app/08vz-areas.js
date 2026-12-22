@@ -39,9 +39,7 @@ function areaView(t) {
 }
 
 const areaHead = (title, sub, right = '') =>
-  coDesk()
-    ? cdHead(title, sub, right)
-    : `<div class="between"><h2 class="sec-h" style="font-size:22px">${title}</h2>${right}</div>`;
+  coDesk() ? cdHead(title, sub, right) : `<div class="between"><h2 class="sec-h pg-t">${title}</h2>${right}</div>`;
 
 /* ---------- Marketing: Your page, until the Marketing thread adds its other pages as chips ---------- */
 function mkPage() {
@@ -79,9 +77,8 @@ A.mnOpen = () => A.tab({ tab: 'money' });
 function cmyPage(at) {
   if (at === 'community') return cmhHome();
   const page = (at === 'journeys' ? jrPage() : grPage())
-    // the page is reached from Community, not the Library, and the journeys page is Challenges here
-    .replace(/^<button class="link lb-back"[^>]*>[\s\S]*?<\/button>/, '')
-    .replace(/<(h1|h2 class="sec-h")>Journeys</, '<$1>Challenges<');
+    // the page is reached from Community, not the Library
+    .replace(/^<button class="link lb-back"[^>]*>[\s\S]*?<\/button>/, '');
   // the switch sits under the page's title (and its buttons), else at the top
   const head =
     page.match(/^<div class="pg-h">[\s\S]*?<div class="pg-a">[\s\S]*?<\/div><\/div>/) ||

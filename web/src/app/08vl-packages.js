@@ -47,7 +47,7 @@ const PK_ICON = {
 const PK_NAME = PKG_KIND_NAME;
 /* what each kind is for, on the coach's buttons */
 const PK_HINT = {
-  lesson: 'From your vault, or written here',
+  lesson: 'From your guides and files, or written here',
   workout: 'A day of one of your programmes',
   cardio: 'A walk, a run, a ride',
   habit: 'For a run of days',
@@ -215,7 +215,7 @@ function pkgPage() {
     }</div>
     ${
       courses.length
-        ? `<div class="grp">Courses in your vault</div><section class="card stack">${courses.map(f => `<div class="between small"><span>${esc(courseName(f))}</span><button class="link" data-act="pkgFromCourse" data-f="${esc(f)}">Turn into a phase</button></div>`).join('')}<p class="tiny muted">A phase keeps the lessons' order and pace, and adds a start date, the calendar and Today. The course keeps working as it is until you remove it.</p></section>`
+        ? `<div class="grp">Courses in your guides and files</div><section class="card stack">${courses.map(f => `<div class="between small"><span>${esc(courseName(f))}</span><button class="link" data-act="pkgFromCourse" data-f="${esc(f)}">Turn into a phase</button></div>`).join('')}<p class="tiny muted">A phase keeps the lessons' order and pace, and adds a start date, the calendar and Today. The course keeps working as it is until you remove it.</p></section>`
         : ''
     }
     <div class="row" style="gap:8px"><button class="btn sm ghost" data-act="vidUpload" style="width:auto">${ic('upload')} Upload a lesson video</button></div>
@@ -684,7 +684,7 @@ async function pkgStepSheet(k, s) {
   } else if (k === 'note') {
     body = `<label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come.">${esc(v.t || '')}</textarea></label><p class="tiny muted">It shows in their phase on its day.</p>`;
   } else if (k === 'message') {
-    body = `<label class="f">The message<textarea class="inp" id="pmT" rows="4" maxlength="600" placeholder="Day 3: how did the first workout feel? Reply here and tell me.">${esc(v.t || '')}</textarea></label><p class="tiny muted">On its day it waits in your To do for each client on the phase, ready to send in one tap. You can change it before it goes. Nothing is sent by itself.</p>`;
+    body = `<label class="f">The message<textarea class="inp" id="pmT" rows="4" maxlength="600" placeholder="Day 3: how did the first workout feel? Reply here and tell me.">${esc(v.t || '')}</textarea></label><p class="tiny muted">On its day it waits under Needs you for each client on the phase, ready to send in one tap. You can change it before it goes. Nothing is sent by itself.</p>`;
   } else if (k === 'menu') {
     const menus = (LIB.items || []).filter(x => x.kind === 'menu');
     body = menus.length
@@ -726,7 +726,8 @@ A.pkgStepSave = async ({ k, id }) => {
     s.nt = ($('#plN').value || '').trim().slice(0, 2000);
     s.key = ($('#plK').value || '').trim().slice(0, 200);
     s.q = ($('#plQ').value || '').trim().slice(0, 200);
-    if (!s.iid && !(s.t && s.nt)) return toast('Pick a lesson from your vault, or give it a title and notes.');
+    if (!s.iid && !(s.t && s.nt))
+      return toast('Pick a lesson from your guides and files, or give it a title and notes.');
   } else if (k === 'workout') {
     const v = $('#pwW').value;
     if (v.startsWith('k:')) s.w = v.slice(2);
@@ -820,7 +821,7 @@ A.pkgAddLessons = () => {
                 `<button class="chk" data-act="pkgPick" data-id="${it.id}" aria-pressed="false" ${have.has(it.id) ? 'disabled' : ''}><span class="tb"></span><span style="min-width:0"><span class="ell" style="display:block">${esc(it.title)}</span><small class="muted ell" style="display:block;font-weight:400">${have.has(it.id) ? 'In this phase already' : esc(libSub(it))}</small></span><span class="pill tn" id="pkN${it.id}" hidden></span></button>`,
             )
             .join('')}</div>`
-        : `<p class="empty">Your vault is empty. Upload a video, write a lesson here, or add a link or a guide in the vault.</p>`
+        : `<p class="empty">You have no lessons yet. Upload a video, write a lesson here, or add a link or a guide in Guides and files.</p>`
     }</div><div class="sheet-f"><button class="btn" data-act="pkgPickDone">Add them</button></div>`,
     true,
   );
@@ -934,7 +935,7 @@ A.pkgDel = async () => {
   if (!id) return;
   if (!$('#pkGo').dataset.sure) {
     $('#pkGo').dataset.sure = '1';
-    return toast('This stops it for everyone on it. Lessons stay in your vault.', '', {
+    return toast('This stops it for everyone on it. Lessons stay in your guides and files.', '', {
       label: 'Delete it',
       act: 'pkgDel',
     });
@@ -1792,7 +1793,7 @@ A.vidUpload = async ({ pk } = {}) => {
   if (!file) return;
   if (!VID_TYPES[file.type]) return toast('That kind of video cannot be uploaded. Use MP4, MOV or WebM.');
   if (file.size > PKG_VID_MAX)
-    return toast('That video is over 200 MB. Export it at 720p, or share it as a link in the vault.');
+    return toast('That video is over 200 MB. Export it at 720p, or share it as a link in Guides and files.');
   if (pk) closeSheet(); // the list of lessons; the phase editor stays open beneath
   PKG.vid = { file, secs: await vidLength(file), pk: !!pk };
   openSheet(
@@ -1805,7 +1806,7 @@ A.vidUpload = async ({ pk } = {}) => {
     )}"></label>
     <label class="f">A line about it, optional<input class="inp" id="viN" maxlength="200" placeholder="Six minutes. Watch it before your first session."></label>
     <label class="f">Folder, optional<input class="inp" id="viF" maxlength="40" placeholder="Mindset"></label>
-    <p class="tiny muted">${pk ? 'It goes into this phase and your vault. Clients on the phase get it on its day.' : 'It goes into your vault, sent to nobody yet. Put it in a phase, or send it from the vault.'} Only you and the clients it is sent to can play it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
+    <p class="tiny muted">${pk ? 'It goes into this phase and your guides and files. Clients on the phase get it on its day.' : 'It goes into your guides and files, sent to nobody yet. Put it in a phase, or send it from Guides and files.'} Only you and the clients it is sent to can play it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
     <div class="sheet-f"><button class="btn" data-act="vidSave" id="viGo">Upload</button></div>`,
     true,
   );
@@ -1871,7 +1872,7 @@ function vidEditor(it) {
     <label class="f">A line about it, optional<input class="inp" id="viN" maxlength="200" value="${esc(b.note || '')}"></label>
     <label class="f">Folder, optional<input class="inp" id="viF" maxlength="40" value="${esc(it.folder || '')}"></label>
     <button class="btn sm ghost" data-act="vidPlay" data-id="${it.id}" style="align-self:flex-start">${ic('play')} Play it</button>
-    <p class="tiny muted">${esc(b.name || '')}${b.size ? ' · ' + ktSize(b.size) : ''}${b.secs ? ' · ' + vidMins(b.secs) : ''}. In ${pkgList().filter(p => pkgClean(p.body).steps.some(s => s.iid === it.id)).length} package(s). To send it on its own, use the vault.</p></div>
+    <p class="tiny muted">${esc(b.name || '')}${b.size ? ' · ' + ktSize(b.size) : ''}${b.secs ? ' · ' + vidMins(b.secs) : ''}. In ${pkgList().filter(p => pkgClean(p.body).steps.some(s => s.iid === it.id)).length} phase(s). To send it on its own, open Guides and files.</p></div>
     <div class="sheet-f row" style="gap:8px"><button class="btn ghost" style="width:auto" data-act="vidDel" id="viDel">Delete</button><button class="btn" data-act="vidKeep">Save</button></div>`,
     true,
   );

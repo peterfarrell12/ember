@@ -444,7 +444,7 @@ function ktRecipePage(it) {
     who = LB.pv === 'who',
     acts = `<button class="btn sm ghost" data-act="ktDup" data-id="${it.id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" data-act="ktToPlan" data-id="${it.id}">${ic('cal')} Add to a meal plan</button><button class="btn sm ghost" data-act="mfCard" data-id="${it.id}">${ic('image')} Recipe card</button><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Edit</button><button class="btn sm ember" data-act="ktSendIt" data-id="${it.id}">${ic('users')} Assign</button>`;
   return `<button class="link" data-act="ktBack" style="align-self:flex-start" id="ktBack">${ic('chev-l')} Library / Recipes</button>
-    ${coDesk() ? cdHead(esc(it.title), esc(ktSub(it)), acts) : `<h2 class="sec-h" style="font-size:22px">${esc(it.title)}</h2><div class="row" style="gap:8px;flex-wrap:wrap">${acts}</div>`}
+    ${coDesk() ? cdHead(esc(it.title), esc(ktSub(it)), acts) : `<h2 class="sec-h pg-t">${esc(it.title)}</h2><div class="row" style="gap:8px;flex-wrap:wrap">${acts}</div>`}
     ${lbViews(who ? 'who' : 'in', reach.length)}
     ${who ? '' : `<div id="ktPg">${ktRecipeHtml(it, false)}</div>`}
     ${
@@ -1171,7 +1171,7 @@ A.ktUpload = async ({ area } = {}) => {
   if (!KT_FILE_TYPES[file.type])
     return toast('That kind of file cannot be uploaded. Use a PDF, a JPEG, a PNG or a WebP.');
   if (file.size > KT_FILE_MAX)
-    return toast('That file is over 25 MB. Make it smaller, or share it as a link in the vault.');
+    return toast('That file is over 25 MB. Make it smaller, or share it as a link in Guides and files.');
   closeAll();
   ktFileEditor(
     {

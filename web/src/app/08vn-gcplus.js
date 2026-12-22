@@ -206,7 +206,7 @@ function gcRhythmHtml(g) {
   const rs = RHY.list[g.id];
   return `<section class="card stack" id="gcRhythm"><div class="between"><h2>Weekly posts</h2>${!g.closed && (rs || []).length < 3 ? `<button class="btn sm ghost" data-act="gcRhythmEd" data-g="${g.id}">${ic('plus')} Add</button>` : ''}</div>${
     !rs
-      ? '<p class="empty">Loading.</p>'
+      ? '<p class="empty">Loading</p>'
       : rs.length
         ? rs
             .map(
@@ -221,7 +221,7 @@ A.gcRhythmEd = ({ g, id }) => {
   const r = (RHY.list[g] || []).find(x => x.id === id) || { wd: 1, tm: '09:00', body: '', pin: false, on: true },
     days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   openSheet(
-    `${sh(id ? 'A weekly post' : 'New weekly post')}<div class="sheet-b stack"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="f grow">Every<select class="inp" id="gqRd">${days.map((d, i) => `<option value="${(i + 1) % 7}" ${(i + 1) % 7 === r.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label><label class="f" style="width:130px">At<input class="inp" id="gqRt" type="time" value="${esc(r.tm)}"></label></div><label class="f">What it says<textarea class="inp" id="gqRb" rows="4" maxlength="2000" placeholder="Monday check-in: one win from last week, and one thing you will do this week.">${esc(r.body)}</textarea></label><label class="row" style="gap:8px"><input type="checkbox" id="gqRp" ${r.pin ? 'checked' : ''}> Pin it to the top while it is the latest</label>${id ? `<label class="row" style="gap:8px"><input type="checkbox" id="gqRo" ${r.on ? 'checked' : ''}> On</label>` : ''}<p class="tiny muted">Posted as you, in your time zone (${esc(gcZone())}), once a week. If you set it after this week's time has passed, it starts next week.</p></div><div class="sheet-f">${id ? `<button class="btn ghost" data-act="gcRhythmDel" data-g="${g}" data-id="${id}">${ic('trash')} Delete</button>` : ''}<button class="btn ember" data-act="gcRhythmSave" data-g="${g}" data-id="${id || ''}">Save</button></div>`,
+    `${sh(id ? 'A weekly post' : 'New weekly post')}<div class="sheet-b stack"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="f grow">Every<select class="inp" id="gqRd">${days.map((d, i) => `<option value="${(i + 1) % 7}" ${(i + 1) % 7 === r.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label><label class="f" style="width:130px">At<input class="inp" id="gqRt" type="time" value="${esc(r.tm)}"></label></div><label class="f">What it says<textarea class="inp" id="gqRb" rows="4" maxlength="2000" placeholder="Monday check-in: one win from last week, and one thing you will do this week.">${esc(r.body)}</textarea></label><label class="row" style="gap:8px"><input type="checkbox" id="gqRp" ${r.pin ? 'checked' : ''}> Pin it to the top while it is the latest</label>${id ? `<label class="row" style="gap:8px"><input type="checkbox" id="gqRo" ${r.on ? 'checked' : ''}> On</label>` : ''}<p class="tiny muted">Posted as you, in your time zone (${esc(gcZone())}), once a week. If you set it after this week's time has passed, it starts next week.</p></div><div class="sheet-f">${id ? `<button class="btn ghost" data-act="gcRhythmDel" data-g="${g}" data-id="${id}">${ic('trash')} Delete</button>` : ''}<button class="btn" data-act="gcRhythmSave" data-g="${g}" data-id="${id || ''}">Save</button></div>`,
   );
 };
 const gcZone = () => {
@@ -250,7 +250,7 @@ A.gcRhythmSave = async ({ g, id }) => {
   } catch (e) {
     toast(
       { full: 'Three weekly posts a chat at most.', closed: 'This chat is closed.' }[e && e.code] ||
-        'That was not saved. Try again.',
+        'That did not save. Try again.',
     );
   }
 };

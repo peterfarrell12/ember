@@ -365,7 +365,7 @@ function calPhHtml(o) {
         ['Training', it => ['train', 'rehab', 'miss'].includes(it.kind)],
         ['Check-ins and calls', it => it.kind === 'ck' || (it.kind === 'ev' && !['fork', 'flag'].includes(it.icon))],
         ['Habits', it => it.kind === 'hab'],
-        ['Meal plan and package', it => it.kind === 'pkg' || it.icon === 'fork'],
+        ['Meal plan and phase', it => it.kind === 'pkg' || it.icon === 'fork'],
         ['Also on this day', () => true],
       ]),
       adds = [

@@ -260,7 +260,7 @@ I.mdPhoto = async el => {
     h = bm.height;
     bm.close();
   } catch (e) {}
-  if (!blob) return toast('That photo could not be read here. Try a JPEG or PNG.');
+  if (!blob) return toast('That photo could not be read here. Try a JPEG or a PNG.');
   if (blob.size > MD_BYTES) return toast('That photo is too large, even made smaller.');
   MDP = {
     k: 'photo',

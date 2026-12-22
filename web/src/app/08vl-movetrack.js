@@ -82,7 +82,7 @@ A.mtDone = async ({ on }) => {
     const row = moveClean(await (await mtApi()).moveMark(null, !!on));
     if (row) MT.row = row;
   } catch (e) {
-    toast('That could not be saved. Check your connection and try again.');
+    toast('That did not save. Check your connection and try again.');
   }
   mvDraw();
 };
@@ -129,7 +129,7 @@ async function mtAdmLoad() {
   mtAdmDraw();
 }
 function mtAdmHtml() {
-  if (!MT.adm) return '<p class="empty">Loading.</p>';
+  if (!MT.adm) return '<p class="empty">Loading</p>';
   const card = m => {
     const pf = platformOf(m.from),
       id = esc(m.coach);

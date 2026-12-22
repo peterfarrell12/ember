@@ -341,7 +341,7 @@ A.mkpBookReadGo = async () => {
     b = $('#mkpBookReadGo');
   if (!/^https:\/\/\S{6,}$/.test(url)) return toast('That should be a link starting with https://');
   b.disabled = true;
-  if (note) note.textContent = 'Reading…';
+  if (note) note.textContent = 'Reading';
   try {
     const res = await readContextLink(contextAccess, url);
     const got = bookingFromText(String(res.title || ''), String(res.text || ''));
@@ -449,7 +449,7 @@ A.mkpBuildGo = async () => {
     }
     let text = MPG.words ? 'What the coach typed:\n' + MPG.words : '';
     if (MPG.link) {
-      go.textContent = 'Reading your link…';
+      go.textContent = 'Reading your link';
       const res = await readContextLink(contextAccess, MPG.link);
       text += `\n\nThe words of their page at ${MPG.link}:\n` + String(res.text || '').slice(0, 6000);
     }

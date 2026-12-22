@@ -257,7 +257,7 @@
   white-space: nowrap;
 }
 .mp-st.t-good {
-  color: var(--good);
+  color: var(--good-ink);
   background: color-mix(in srgb, var(--good) 12%, var(--surface));
 }
 .mp-st.t-wait {
@@ -275,7 +275,7 @@
   letter-spacing: -0.01em;
 }
 .mp-state.t-good .mp-big {
-  color: var(--good);
+  color: var(--good-ink);
 }
 .mp-state.t-none {
   border-style: dashed;
@@ -440,9 +440,9 @@
   border-radius: 999px;
 }
 .mp-days .chip[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
 }
 /* every way in */
 .mp-ways {

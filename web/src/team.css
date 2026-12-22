@@ -73,7 +73,7 @@
 }
 .tm-ps {
   display: flex;
-  gap: var(--s2);
+  gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;
@@ -90,7 +90,7 @@
   background: var(--surface);
   color: inherit;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -286,7 +286,7 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -352,7 +352,7 @@
   margin: 2px 0;
 }
 .pill.tm-role {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .tm-sub {
   margin-top: var(--s2);
@@ -469,7 +469,7 @@
   border-radius: 12px;
 }
 .pill.tm-st {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .tm-man {
   display: flex;

@@ -250,7 +250,7 @@ export function needRows(home, now) {
             k: x.k,
             g,
             t: `${nWord(x.n || 0, 'traveller has', 'travellers have')} gone quiet on ${gn}`,
-            s: `Nothing kept for ${CMH_TRAVEL_DAYS} days or more. The journey's page says who, for you alone.`,
+            s: `Nothing kept for ${CMH_TRAVEL_DAYS} days or more. The challenge's page says who, for you alone.`,
             go: 'See who',
             act: 'jrOpen',
             data: { id: g },

@@ -114,9 +114,9 @@ const msTz = () => {
 /* the Follow-ups view of Email */
 function mkSetsHtml() {
   if (MS.sets === undefined || Date.now() - MS.at > 20000) msLoad();
-  if (MS.sets === undefined) return `<section class="card"><p class="empty">Opening your follow-ups.</p></section>`;
+  if (MS.sets === undefined) return `<section class="card"><p class="empty">Opening your follow-ups</p></section>`;
   if (MS.sets === null)
-    return `<section class="card stack"><p class="empty">Your follow-ups could not be opened. Check your connection.</p><button class="btn ghost" data-act="msRetry" style="align-self:center">Try again</button></section>`;
+    return `<section class="card stack"><p class="empty">Your follow-ups could not be opened. Check your connection and try again.</p><button class="btn ghost" data-act="msRetry" style="align-self:center">Try again</button></section>`;
   return `<section class="card stack" id="msHead"><h2>${esc(SET_WORDS.head)}</h2><p class="small">${esc(SET_WORDS.lead)}</p><p class="tiny muted">${esc(SET_WORDS.rule)}</p></section>${SETS.map(([k, name, when, who]) => msCard(msSet(k) || { k, emails: [], n: {} }, name, when, who)).join('')}`;
 }
 function msCard(s, name, when, who) {
@@ -262,7 +262,7 @@ async function msPut(k, p) {
         ? SET_WORDS.locked
         : /no_days/.test(String(e && e.message))
           ? 'Keep at least one day.'
-          : 'Not saved. Check your connection.',
+          : 'That did not save. Check your connection and try again.',
     );
     msLoad(true);
     return false;
@@ -325,13 +325,13 @@ A.msOffGo = async ({ k }) => {
     await mkRpc('mkt_set_on', { p_k: k, p_on: false });
     toast(setName(k) + ' is off.');
   } catch (e) {
-    toast('It could not be switched off. Check your connection.');
+    toast('It could not be switched off. Check your connection and try again.');
   }
   await msLoad(true);
 };
 A.msLog = async ({ k }) => {
   openSheet(
-    `${sh(SET_WORDS.who + ': ' + setName(k))}<div class="sheet-b stack" id="msLog"><p class="empty">Opening.</p></div>`,
+    `${sh(SET_WORDS.who + ': ' + setName(k))}<div class="sheet-b stack" id="msLog"><p class="empty">Opening</p></div>`,
   );
   let rows = null;
   try {
@@ -341,7 +341,7 @@ A.msLog = async ({ k }) => {
   if (!box) return;
   const of = ((msSet(k) || {}).emails || []).length || 1;
   box.innerHTML = !Array.isArray(rows)
-    ? '<p class="empty">It could not be opened. Check your connection.</p>'
+    ? '<p class="empty">It could not be opened. Check your connection and try again.</p>'
     : !rows.length
       ? `<p class="empty">${esc(SET_WORDS.none)}</p>`
       : `<div class="mk-rows">${rows
@@ -380,6 +380,6 @@ A.msLeadStop = async ({ id, run }) => {
     if (el) el.outerHTML = '<span id="msLeadRow" hidden></span>';
     toast('Stopped. Nothing more from that set goes to them.');
   } catch (e) {
-    toast('It could not be stopped. Check your connection.');
+    toast('It could not be stopped. Check your connection and try again.');
   }
 };

@@ -192,7 +192,7 @@ async function rpPicTake(file) {
   try {
     blob = await gcShrink(file);
   } catch (e) {}
-  if (!blob) return toast('That picture could not be read here. Try a JPEG or PNG.');
+  if (!blob) return toast('That picture could not be read here. Try a JPEG or a PNG.');
   if (blob.size > 5242880) return toast('That picture is too large, even made smaller.');
   A.rpPicX();
   FB.pic = { blob, url: URL.createObjectURL(blob) };
@@ -395,8 +395,8 @@ const rpOpenRep = r => r.state === 'new' || r.state === 'seen',
   rpOpenErr = e => e.state !== 'fixed';
 function rpAdmHtml() {
   if (RA.bad)
-    return '<p class="empty">The reports could not be read. Check your connection.</p><button class="btn sm" data-act="rpAgain">Try again</button>';
-  if (!RA.reps || !RA.errs) return '<p class="empty">Loading.</p>';
+    return '<p class="empty">The reports could not be read. Check your connection and try again.</p><button class="btn sm" data-act="rpAgain">Try again</button>';
+  if (!RA.reps || !RA.errs) return '<p class="empty">Loading</p>';
   const rep = RA.v === 'rep',
     all = rep ? RA.reps : RA.errs,
     open = rep ? RA.reps.filter(rpOpenRep) : RA.errs.filter(rpOpenErr),

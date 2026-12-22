@@ -106,18 +106,18 @@ function cmhHome() {
   const h = cmhData(),
     now = Date.now(),
     td = today(),
-    sub = 'Who is waiting on you in your group chats and journeys, and how each one is going';
+    sub = 'Who is waiting on you in your group chats and challenges, and how each one is going';
   const head = `${areaHead('Community', sub, grOn() ? `<button class="btn sm ember" data-act="grNew" id="cmhNew">${ic('plus')} New group chat</button>` : '')}${cmyChips('community')}${ahWelcome('community')}`;
   if (!h) {
     if (grOn() && (GR.list === null || (cmhReal() && CMH.home === undefined)))
-      return `<div class="cmy cmh" id="cmhPage">${head}<p class="empty">Loading your groups.</p></div>`;
+      return `<div class="cmy cmh" id="cmhPage">${head}<p class="empty">Loading your groups</p></div>`;
     return `<div class="cmy cmh" id="cmhPage">${head}${cmhStart()}</div>`;
   }
   const rows = needRows(h, now),
     w = h.week || {},
     lines = (h.groups || []).filter(l => !l.closed).concat((h.groups || []).filter(l => l.closed));
   const sample = h.sample
-    ? `<div class="banner" id="cmhSample">${ic('users')}<span>Your sample clients in a sample chat and journey, with invented messages. Nothing here is stored or sent, and it is never counted with your own.${grOn() ? ' Your own groups take its place once you start one.' : ''}</span></div>`
+    ? `<div class="banner" id="cmhSample">${ic('users')}<span>Your sample clients in a sample chat and challenge, with invented messages. Nothing here is stored or sent, and it is never counted with your own.${grOn() ? ' Your own groups take its place once you start one.' : ''}</span></div>`
     : '';
   const needs = `<section class="card stack cmh-needs" id="cmhNeeds" data-tour="cmy.needs"><div class="between"><h2>Needs you</h2>${rows.length ? `<span class="pill ${rows.some(r => ['report', 'question', 'welcome'].includes(r.k)) ? 'ember' : ''}">${rows.length}</span>` : ''}</div>${
     rows.length
@@ -135,13 +135,13 @@ function cmhHome() {
   }</section>`;
   const fig = (k, n, words) =>
     `<div data-k="${k}"><b class="tn">${n}</b><span class="tiny muted">${esc(words)}</span></div>`;
-  const week = `<section class="card stack" id="cmhWeek" data-tour="cmy.week"><h2>This week</h2><div class="mh-figs cmh-figs">${fig('members', w.members || 0, 'in your chats')}${fig('active', w.active || 0, 'wrote or reacted')}${fig('posts', w.posts || 0, (w.posts || 0) === 1 ? 'post from you' : 'posts from you')}${fig('travellers', w.travellers || 0, 'on a journey now')}</div><p class="tiny muted">Counted from who wrote, reacted or kept a habit, never from what they ate, weighed or shared with you alone. Nobody is ranked.</p></section>`;
-  const groups = `<section class="card stack" id="cmhGroups" data-tour="cmy.groups"><div class="between"><h2>Your groups</h2>${grOn() ? `<button class="btn sm ghost" data-act="jrNew" id="cmhJr">${ic('flag')} New journey</button>` : ''}</div>${
+  const week = `<section class="card stack" id="cmhWeek" data-tour="cmy.week"><h2>This week</h2><div class="mh-figs cmh-figs">${fig('members', w.members || 0, 'in your chats')}${fig('active', w.active || 0, 'wrote or reacted')}${fig('posts', w.posts || 0, (w.posts || 0) === 1 ? 'post from you' : 'posts from you')}${fig('travellers', w.travellers || 0, 'on a challenge now')}</div><p class="tiny muted">Counted from who wrote, reacted or kept a habit, never from what they ate, weighed or shared with you alone. Nobody is ranked.</p></section>`;
+  const groups = `<section class="card stack" id="cmhGroups" data-tour="cmy.groups"><div class="between"><h2>Your groups</h2>${grOn() ? `<button class="btn sm ghost" data-act="jrNew" id="cmhJr">${ic('flag')} New challenge</button>` : ''}</div>${
     lines.length
       ? `<div class="cmh-gs">${lines
           .map(
             l =>
-              `<button class="cmh-g" data-act="${l.kind === 'journey' ? 'jrOpen' : 'grOpen'}" data-id="${esc(String(l.id))}"><span class="cmh-ic">${l.kind === 'journey' ? wayIcon('train') : ic('chat')}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="small ell">${esc(l.name)}</b>${l.kind === 'journey' ? '<span class="pill">Journey</span>' : ''}${l.to_all && l.kind === 'chat' ? '<span class="pill">Everyone</span>' : ''}</span><span class="tiny muted" style="display:block">${esc(groupLine(l, now, td))}${(
+              `<button class="cmh-g" data-act="${l.kind === 'journey' ? 'jrOpen' : 'grOpen'}" data-id="${esc(String(l.id))}"><span class="cmh-ic">${l.kind === 'journey' ? wayIcon('train') : ic('chat')}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="small ell">${esc(l.name)}</b>${l.kind === 'journey' ? '<span class="pill">Challenge</span>' : ''}${l.to_all && l.kind === 'chat' ? '<span class="pill">Everyone</span>' : ''}</span><span class="tiny muted" style="display:block">${esc(groupLine(l, now, td))}${(
                 h.rhythms || []
               )
                 .filter(r => r.on && r.group === l.id && !l.closed)
@@ -155,7 +155,7 @@ function cmhHome() {
 }
 const CMH_IC = { report: 'alert', question: 'chat', welcome: 'hand', travel: 'flag', quiet: 'clock', asked: 'send' };
 function cmhStart(inner = false) {
-  const body = `<p class="small muted">A group chat is a conversation for a set of your clients who join by choice, under a name they pick. A journey takes them along a route as they keep their habits, to a finish everyone can reach.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="grNew">${ic('plus')} New group chat</button><button class="btn ghost" data-act="jrNew">${ic('flag')} New journey</button></div>` : '<p class="small muted">Group chats work between real accounts: sign in, and invite a client.</p>'}`;
+  const body = `<p class="small muted">A group chat is a conversation for a set of your clients who join by choice, under a name they pick. A challenge takes them along a route as they keep their habits, to a finish everyone can reach.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="grNew">${ic('plus')} New group chat</button><button class="btn ghost" data-act="jrNew">${ic('flag')} New challenge</button></div>` : '<p class="small muted">Group chats work between real accounts: sign in, and invite a client.</p>'}`;
   return inner ? body : `<section class="card stack" id="cmhStart"><h2>Start your first group</h2>${body}</section>`;
 }
 

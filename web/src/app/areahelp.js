@@ -72,8 +72,8 @@ export const AREA_HELP = {
   community: {
     n: 'Community',
     tab: 'community',
-    s: 'Bring clients together: group chats they join by choice under a name they pick, and journeys where keeping their habits takes everyone further along a route. The Overview says who is waiting on you. Nobody is ranked, and nothing in a group goes to Ember AI.',
-    flow: ['A group chat', 'They join by choice', 'You welcome and answer', 'A journey together'],
+    s: 'Bring clients together: group chats they join by choice under a name they pick, and challenges where keeping their habits takes everyone further along a route. The Overview says who is waiting on you. Nobody is ranked, and nothing in a group goes to Ember AI.',
+    flow: ['A group chat', 'They join by choice', 'You welcome and answer', 'A challenge together'],
     ch: 'co-community',
     ready: true,
   },
@@ -759,7 +759,7 @@ export function communitySetup(f) {
     {
       k: 'journey',
       part: 'yours',
-      t: 'A journey together',
+      t: 'A challenge together',
       s: 'Keeping their habits takes everyone along a route to a finish anyone can reach. Nobody is ranked.',
       done: n(f.journeys) > 0,
       go: 'Start one',
@@ -785,7 +785,7 @@ export function communitySetup(f) {
 export function communityLinks(f) {
   return [
     { k: 'clients', t: 'Clients', s: 'Who can be asked into a group: the clients you coach.', tab: 'clients' },
-    { k: 'habits', t: 'Habits', s: 'A journey counts the habits you set, done on their own days.', tab: 'hbs' },
+    { k: 'habits', t: 'Habits', s: 'A challenge counts the habits you set, done on their own days.', tab: 'hbs' },
     ...(f && f.casts
       ? [{ k: 'casts', t: 'Broadcasts', s: 'One message to many, each read on their own.', tab: 'casts' }]
       : []),

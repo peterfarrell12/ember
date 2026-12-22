@@ -417,7 +417,7 @@ A.cmpPick = ({ id }) => {
 function photoCard() {
   if (!PHO.list) {
     loadPhotos();
-    return `<section class="card"><div class="between"><h2>Progress photos</h2><button class="link" data-act="photos">Open</button></div><p class="empty">Loading…</p></section>`;
+    return `<section class="card"><div class="between"><h2>Progress photos</h2><button class="link" data-act="photos">Open</button></div><p class="empty">Loading</p></section>`;
   }
   const ps = PHO.list,
     last = ps[0],

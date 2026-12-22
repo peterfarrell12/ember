@@ -176,7 +176,7 @@ A.pushHere = async () => {
       toast('Notifications are off on this device.');
     } else if (await pushOnHere()) toast('On for this device. You can choose below what you are told about.', 'good');
   } catch (e) {
-    toast('Could not change that. Check your connection.');
+    toast('That did not change. Check your connection and try again.');
   }
   PU.busy = false;
   stOk('stPushHere');
@@ -200,7 +200,7 @@ async function pushPrefsSave(change, rowId) {
     if (error) throw error;
   } catch (e) {
     PU.prefs = before;
-    toast('Could not save that. Check your connection.');
+    toast('That did not save. Check your connection and try again.');
     render();
   }
   if (isCoach()) bellChip(); // a kind set to Off leaves the bell's count
