@@ -175,11 +175,15 @@ let EX = null;
 A.addExercise = () => {
   const rec = [...new Set(P.xlog.map(x => x.n))].filter(n => SPORTS.some(s => s[0] === n)).slice(0, 5);
   EX = { mult: 1, auto: true };
+  // with an account it opens on what they did last, for as long as they did it, or else on a half-hour walk
+  const lastOne = guided() && rec.length ? P.xlog.find(x => x.n === rec[0]) : null,
+    start = guided() ? rec[0] || 'Walking' : '',
+    mins = guided() ? (lastOne && lastOne.min) || 30 : 60;
   const opt = n => `<option value="${esc(n)}">${esc(n)}</option>`;
   openSheet(`${sh('Add exercise')}<div class="sheet-b">
     <label class="f">Activity<select class="inp" id="exAct" data-on="ex">${rec.length ? `<optgroup label="Recent">${rec.map(opt).join('')}</optgroup>` : ''}<optgroup label="All activities">${SPORTS.map(s => opt(s[0])).join('')}</optgroup><option value="__other">Something else</option></select></label>
     <label class="f hide" id="exOtherWrap">What was it<input class="inp" id="exOther" autocomplete="off" placeholder="Paddleboarding"></label>
-    <div class="grid2"><label class="f">Minutes<input class="inp" id="exMin" inputmode="numeric" value="60" data-on="ex"></label><label class="f">Distance km, optional<input class="inp" id="exKm" inputmode="decimal"></label></div>
+    <div class="grid2"><label class="f">Minutes<input class="inp" id="exMin" inputmode="numeric" value="${mins}" data-on="ex"></label><label class="f">Distance km, optional<input class="inp" id="exKm" inputmode="decimal"></label></div>
     <div><div class="tiny muted" style="font-weight:700;margin-bottom:5px">Effort</div>${segHtml(
       'exInt',
       [
@@ -196,6 +200,7 @@ A.addExercise = () => {
     EX.mult = +v;
     exUpdate();
   };
+  if (start) $('#exAct').value = start;
   exUpdate();
 };
 function exUpdate() {

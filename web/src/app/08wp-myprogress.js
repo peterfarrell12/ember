@@ -126,8 +126,9 @@ function prRings(tk, wk) {
       : '';
   const rs = [
     one(wk.logged, 'em', 'days logged', 'food', `${wk.logged && wk.logged.v} of ${wk.days} days logged this week`),
+    // one part-logged day is not a verdict: nothing hit yet is said only once there are three days behind it
     one(
-      wk.target,
+      wk.target && (wk.target.v || wk.target.of > 2) ? wk.target : null,
       'gd',
       'on target',
       'food',

@@ -225,6 +225,7 @@ try {
     const p = await open();
     await born(p, '03', '03', '1990');
     await details(p);
+    await p.click('[data-act="tgOpen5"]');
     await p.waitForSelector('#tgK');
     await p.fill('#tgK', '900');
     await p.click('[data-act="saveTargets"]');
@@ -454,9 +455,11 @@ try {
     await p.click('[data-seg="tsDays"] button[data-val="4"]');
     await p.click('[data-act="trainSetupGo"]');
     await p.waitForFunction(() => /Best fit/.test(document.querySelector('#sheets').innerText));
-    const first = await text(p, '#sheets .scrim:last-child .list .res');
-    assert.match(first, /Hybrid race/i);
-    assert.match(first, /Best fit/);
+    // the best fit is laid out there, with Start on it, and nothing else listed needs kit they did not say they have
+    assert.match(await text(p, '#tsRes h2'), /Hybrid race/i);
+    assert.ok((await p.locator('#tsRes .card .entry').count()) > 4, 'its sessions are on the screen');
+    assert.ok((await p.locator('#tsRes .list .res').count()) <= 2);
+    assert.match(await text(p, '#sheets .scrim:last-child .sheet-f'), /Start this programme/);
     await p.context().close();
   });
 

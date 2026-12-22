@@ -14,6 +14,7 @@ import {
   furthest,
   consentOf,
   rankTemplates,
+  tplCanDo,
 } from '../src/app/onboarding.js';
 import { TEMPLATES } from '../src/app/traindata.js';
 
@@ -76,6 +77,10 @@ test('three answers put the programme that fits first, and none is left out', ()
   assert.equal(first({ goal: 'hyrox', kit: 'gym', days: 4 }), 't-hyrox');
   assert.equal(first({ goal: 'field', kit: 'gym', days: 2 }), 't-field2');
   assert.equal(first({ goal: 'racket', kit: 'gym', days: 2 }), 't-padel2');
+  // someone new with a gym gets the gym programme, and with dumbbells the one that uses them
+  assert.equal(first({ goal: 'start', kit: 'gym', days: 3 }), 't-full3');
+  assert.equal(first({ goal: 'start', kit: 'db', days: 3 }), 't-home3');
+  assert.ok(tplCanDo('t-bw3', 'none') && !tplCanDo('t-hyrox', 'none'));
   // no kit: nothing that needs a gym comes first, whatever the goal
   assert.equal(first({ goal: 'strength', kit: 'none', days: 3 }), 't-bw3');
   assert.equal(rankTemplates(TEMPLATES, { goal: 'hyrox', kit: 'gym', days: 4 }).length, TEMPLATES.length);

@@ -501,16 +501,18 @@ A.trainSetup = () => {
 };
 A.trainSetupGo = () => {
   const list = rankTemplates(TEMPLATES, TS),
-    res = (t, best) =>
-      `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill ${best ? 'good' : ''}">${best ? 'Best fit' : esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`;
+    best = list[0],
+    // two others at most, and never one that needs kit they said they do not have
+    rest = list.slice(1).filter(t => tplCanDo(t.id, TS.kit)),
+    res = t =>
+      `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill">${esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`;
   openSheet(
-    `${sh('Your programme')}<div class="sheet-b"><p class="small muted">Picked from your three answers. Open one to see every session before you start it.</p>
-    <div class="list">${res(list[0], true)}</div>
-    <div class="grp">Others that could suit</div><div class="list">${list
-      .slice(1)
-      .map(t => res(t, false))
-      .join('')}</div>
-    ${AI.sample ? `<button class="act" data-act="progAI">${ic('spark')}<span>Build one with Ember AI<small>Around your goal, days and kit</small></span></button>` : ''}</div>`,
+    `${sh('Your programme')}<div class="sheet-b" id="tsRes"><div class="stack" style="gap:var(--s1)"><div class="between"><h2>${esc(best.n)}</h2><span class="pill good">Best fit</span></div><p class="small muted">${esc(best.about)} Runs for ${best.weeks} weeks, ${best.days.length} days a week.</p></div>
+    ${daysHtml(best)}
+    ${rest.length ? `<div class="grp">Others that could suit</div><div class="list">${rest.slice(0, 2).map(res).join('')}</div>` : ''}
+    ${AI.sample ? `<button class="act" data-act="progAI">${ic('spark')}<span>Build one with Ember AI<small>Around your goal, days and kit</small></span></button>` : ''}
+    <button class="link" data-act="progs" style="align-self:flex-start">See every programme</button></div>
+    <div class="sheet-f"><button class="btn ember" data-act="progUse" data-tpl="${best.id}">Start this programme</button></div>`,
     true,
   );
 };
