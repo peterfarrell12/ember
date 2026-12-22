@@ -73,7 +73,7 @@
 }
 .tm-ps {
   display: flex;
-  gap: var(--s2);
+  gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;

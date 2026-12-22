@@ -47,7 +47,7 @@
   --t-page: 22px;
   --hero: #0f3d2e;
   --hero-ink: #f3f8f4;
-  --hero-mute: rgba(243, 248, 244, 0.7);
+  --hero-mute: rgba(243, 248, 244, 0.78);
   --hero-line: rgba(243, 248, 244, 0.16);
   --hero-fill: #ff8a57;
   --hero-good: #7fe3b4;
@@ -1686,7 +1686,7 @@ select.inp {
 }
 .cal i.zone {
   background: var(--good);
-  color: #fff;
+  color: var(--on-primary);
 }
 .cal i.t {
   outline: 2px solid var(--ink);
