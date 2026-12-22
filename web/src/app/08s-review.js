@@ -378,11 +378,22 @@ function fbCard(text, answers, id, th, noChg) {
 /* order: the ids as the Check-ins page listed them when the review was opened from there, so "next" is the next row */
 const RVW = { q: [], targets: false, order: [] };
 const rvAt = k => (i => (i < 0 ? 1e6 : i))(RVW.order.indexOf(k.id));
+/** Check-ins in the order they are answered: whoever has waited longest first, and of one person's the newest leads. */
+function ckByWait(list) {
+  const since = {};
+  for (const k of list) if (!since[k.link_id] || k.created_at < since[k.link_id]) since[k.link_id] = k.created_at;
+  return list.slice().sort((a, b) => {
+    if (a.link_id === b.link_id) return a.created_at < b.created_at ? 1 : -1;
+    const x = since[a.link_id],
+      y = since[b.link_id];
+    return x < y ? -1 : x > y ? 1 : a.link_id < b.link_id ? -1 : 1;
+  });
+}
 const rvQueue = () =>
-  ckInbox()
-    .filter(k => ckWaits(k) && ckClient(k.link_id))
-    // oldest first, and a real client's always before a sample's
-    .sort((a, b) => rvAt(a) - rvAt(b) || ckSample(a) - ckSample(b) || (a.created_at < b.created_at ? -1 : 1));
+  // the page's own order where it was opened from there, and a real client's always before a sample's
+  ckByWait(ckInbox().filter(k => ckWaits(k) && ckClient(k.link_id))).sort(
+    (a, b) => rvAt(a) - rvAt(b) || ckSample(a) - ckSample(b),
+  );
 const spark = vals => {
   const vs = vals.filter(v => v != null);
   if (vs.length < 2) return '';

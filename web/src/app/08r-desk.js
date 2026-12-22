@@ -106,15 +106,8 @@ function coQueue(opts = {}) {
     // `all`: the rows put aside with Later too, for the calendar link to show when each comes back
     add = q => (opts.all || !queueHidden(q.id)) && out.push(q);
   if (coachingOn() || ckInbox().length) {
-    // 1. check-ins waiting for an answer (a sample client's are sample check-ins): whoever has waited longest first,
-    // and of one person's from the same day the newest leads, with the others under it
-    const waits = ckInbox().filter(k => ckWaits(k) && byLink[k.link_id]),
-      since = {};
-    for (const k of waits) if (!since[k.link_id] || k.created_at < since[k.link_id]) since[k.link_id] = k.created_at;
-    waits.sort((a, b) =>
-      a.link_id === b.link_id ? (a.created_at < b.created_at ? 1 : -1) : since[a.link_id] < since[b.link_id] ? -1 : 1,
-    );
-    for (const k of waits) {
+    // 1. check-ins waiting for an answer (a sample client's are sample check-ins), in the order they are reviewed
+    for (const k of ckByWait(ckInbox().filter(k => ckWaits(k) && byLink[k.link_id]))) {
       const c = byLink[k.link_id],
         age = daysAgo(dkey(new Date(k.created_at))) || 0;
       const sample = ckSample(k); // a sample check-in never comes before anything real
