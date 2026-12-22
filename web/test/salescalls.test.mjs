@@ -18,6 +18,7 @@ import {
   hoursClean,
   callsOf,
   callTypes,
+  dayHours,
   hasHours,
   slTzOk,
   zoneParts,
@@ -337,4 +338,22 @@ test('the workspace kept in memory books, moves, cancels and marks a call as the
   await assert.rejects(ws.salesFormSend('l1', { kind: 'screen', secs: [{ qs: [{ q: 'x?' }] }] }), e =>
     ['no_screening', 'bad_form'].includes(e.code),
   );
+});
+
+test('the hours of one day in words, and none on a day off or a weekday with no hours', () => {
+  const set = {
+    calls: {
+      week: {
+        2: [
+          ['09:00', '12:00'],
+          ['18:00', '21:00'],
+        ],
+      },
+      off: ['2026-12-29'],
+    },
+  };
+  assert.equal(dayHours(set, '2026-12-22'), '09:00 to 12:00 and 18:00 to 21:00');
+  assert.equal(dayHours(set, '2026-12-23'), '');
+  assert.equal(dayHours(set, '2026-12-29'), '');
+  assert.equal(dayHours({}, '2026-12-22'), '');
 });

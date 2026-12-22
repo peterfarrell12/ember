@@ -102,7 +102,7 @@ async function mqLoad(force) {
     MQ.at = Date.now();
     MQ.loading = false;
   }
-  if (S.tab === 'mkt' && !sheets.length) render();
+  if (['mkt', 'ccal', 'home'].includes(S.tab) && !sheets.length) render();
 }
 /* what the server says it posted is kept on the piece, so the plan still says so when the server's row has gone */
 function mqPosted() {
@@ -330,7 +330,7 @@ function mqPromote() {
     out.length
       ? `<div class="mq-rows">${(MQ.all ? out : out.slice(0, 4)).map(p => mqRow(p, x, true)).join('')}</div>`
       : `<p class="muted">${esc(PROMO_WORDS.empty)}</p>`
-  }${out.length > 4 && !MQ.all ? `<button class="link" data-act="mqAll" id="mqAll">See all ${out.length}</button>` : ''}</section>`;
+  }${out.length > 4 && !MQ.all && MQ.sample ? `<button class="link" data-act="mqAll" id="mqAll">See all ${out.length}</button>` : out.length && !MQ.sample ? '<button class="link" data-act="cclGo" data-f="m" id="mqCal">See it all on the calendar</button>' : ''}</section>`;
   const card = p => {
     const f = promoFigs(p, res),
       st = promoState(p, f, today_),

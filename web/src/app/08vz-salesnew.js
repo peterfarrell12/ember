@@ -706,7 +706,7 @@ function snResults() {
       `<div class="sn-bar3" data-k="${k}"><span>${w}</span><span class="slr-bar"><i style="width:${n ? Math.max(3, Math.round((100 * n) / max)) : 0}%"></i></span><b class="tn">${n || 0}</b></div>`;
   return `<div class="stack" id="snResults"><div class="slr-top" id="slrTop" data-tour="sales.report"><label class="slr-per"><span class="tiny muted">Period</span><select class="inp" id="slrP" data-on="slrP" aria-label="The period">${SR_PERIODS.map(([k, w]) => `<option value="${k}" ${k === p ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label><button class="btn sm ghost" data-act="slrCsv" id="slrCsv">Export</button></div>
     <section class="card stack" id="snHead"><h2 id="snLine">${esc(resultsLine(x, cash && x.contracted ? moneyWords(x.contracted, slCur()) + ' agreed' : ''))}</h2>${bar('leads', 'Leads', x.leads)}${bar('showed', 'Had a call', x.showed)}${bar('won', 'Joined', x.won)}</section>
-    ${snFrom(d, r, cash)}${slnDayCard()}
+    ${snFrom(d, r, cash)}${snByPromo(r)}${slnDayCard()}
     <button class="sn-det" id="snRest" data-act="snRest" aria-expanded="${SNW.more}">Everything else: rates, reply time, why people said no, money${ic(SNW.more ? 'chev-u' : 'chev-d')}</button>${
       SNW.more ? `<div class="stack sn-rest" id="snRestB">${slReport(true)}</div>` : ''
     }</div>`;

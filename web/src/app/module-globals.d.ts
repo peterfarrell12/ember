@@ -1771,6 +1771,7 @@ declare global {
   const hoursClean: typeof m113.hoursClean;
   const callsOf: typeof m113.callsOf;
   const callTypes: typeof m113.callTypes;
+  const dayHours: typeof m113.dayHours;
   const WEEK_STARTER: typeof m113.WEEK_STARTER;
   const hasHours: typeof m113.hasHours;
   const zoneParts: typeof m113.zoneParts;

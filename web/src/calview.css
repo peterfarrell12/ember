@@ -643,3 +643,65 @@ body.mew .mw > .cal-pg {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* ---------- Sales and Marketing on the same calendar (08vv-calbiz.js) ----------
+   Each part of the week has one colour, on the edge of its rows and in the key. */
+.a-c {
+  --area: var(--primary);
+}
+.a-s {
+  --area: var(--ice);
+}
+.a-m {
+  --area: var(--gold);
+}
+.ccl-it.a-c,
+.ccl-it.a-s,
+.ccl-it.a-m {
+  position: relative;
+  padding-left: var(--s3);
+}
+.ccl-it.a-c::before,
+.ccl-it.a-s::before,
+.ccl-it.a-m::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--area);
+}
+.ccl-key {
+  gap: var(--s3);
+  color: var(--muted);
+}
+.ccl-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ccl-key i,
+.cal-ch.a-c i,
+.cal-ch.a-s i,
+.cal-ch.a-m i {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--area);
+}
+.ccl-f,
+.ccl-act {
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-width: 100%;
+}
+.ccl-only {
+  width: auto;
+  min-height: 36px;
+}
+.ccl-book {
+  margin: var(--s2) 0 0;
+}

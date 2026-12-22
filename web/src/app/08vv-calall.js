@@ -19,12 +19,12 @@ const CCL_F = [
   ['call', 'Calls'],
   ['set', 'What you set'],
 ];
-const CCL = { v: 'm', f: 'all', sel: '', mon: '', open: false, dir: 0 };
+const CCL = { v: 'm', f: 'all', only: 'all', sel: '', mon: '', open: false, dir: 0, asked: 0 };
 {
   const kept = LS.get('ember:ccal', null);
   if (kept && typeof kept === 'object') {
     if (['m', 'w'].includes(kept.v)) CCL.v = kept.v;
-    if (CCL_F.some(([k]) => k === kept.f)) CCL.f = kept.f;
+    if ([...CCL_F.map(([k]) => k), 'c', 's', 'm'].includes(kept.f)) CCL.f = kept.f;
   }
 }
 /* which filter an item of calDay belongs to; null for anything this calendar leaves out */
@@ -100,17 +100,24 @@ function cclSales(k) {
     }));
 }
 const cclSalesAny = () =>
-  typeof slAgendaRows === 'function' && slAgendaRows('0000-01-01', '9999-12-31').some(r => r.k === 'call');
+  typeof slAgendaRows === 'function' &&
+  slAgendaRows('0000-01-01', '9999-12-31').some(r => r.k === 'call' || (jnOn() && r.k === 'lead'));
 /* everything on one day, for every client, as { c, it, g } in the order a coach reads it */
-function cclDay(k, f = CCL.f) {
+function cclDay(k, f = cclNow()) {
   const out = [];
   for (const { c, D, ctx } of cclPrep())
     for (const it of calDay(c, D, k, ctx)) {
       const g = cclGroup(it);
-      if (g && (f === 'all' || f === g)) out.push({ c, it, g });
+      if (g && cclKeeps(g, f)) out.push({ c, it, g });
     }
-  if (f === 'all' || f === 'call') for (const x of [...cclSlots(k), ...cclSales(k)]) out.push({ ...x, g: 'call' });
-  const order = { call: 0, ck: 1, train: 2, set: 3 };
+  for (const x of [
+    ...cclSlots(k).map(x => ({ ...x, g: 'call' })),
+    ...cclSales(k).map(x => ({ ...x, g: 'sales' })),
+    ...cclFollows(k),
+    ...cclOut(k),
+  ])
+    if (cclKeeps(x.g, f)) out.push(x);
+  const order = { call: 0, sales: 0, follow: 1, ck: 2, out: 3, train: 4, set: 5 };
   return out.sort(
     (a, b) =>
       order[a.g] - order[b.g] || (a.it.tm || '99').localeCompare(b.it.tm || '99') || a.c.name.localeCompare(b.c.name),
@@ -123,10 +130,15 @@ function cclSum(list) {
   const n = (a, one, many) => a + ' ' + (a === 1 ? one : many),
     tr = list.filter(x => x.g === 'train' && x.it.kind !== 'miss'),
     done = tr.filter(x => x.it.done).length,
-    miss = list.filter(x => x.it.kind === 'miss').length,
+    miss = list.filter(x => x.g === 'train' && x.it.kind === 'miss').length,
     due = list.filter(x => x.g === 'ck' && !x.it.done && x.it.kind === 'ck'),
     ckIn = list.filter(x => x.g === 'ck' && (x.it.done || x.it.kind === 'co')),
-    calls = list.filter(x => x.g === 'call').length,
+    sold = jnOn() ? list.filter(x => x.g === 'sales').length : 0, // Sales' own colour once it has one
+    calls = list.filter(x => x.g === 'call' || x.g === 'sales').length - sold,
+    follow = list.filter(x => x.g === 'follow').length,
+    going = list.filter(x => x.g === 'out'),
+    mails = going.filter(x => x.mail).length,
+    posts = going.length - mails,
     set = list.filter(x => x.g === 'set').length,
     out = [];
   if (tr.length)
@@ -149,8 +161,18 @@ function cclSum(list) {
         n(due.length + ckIn.length, 'check-in', 'check-ins') +
         (due.length && ckIn.length ? `, ${due.length} due` : due.length ? ' due' : ''),
     });
+  if (sold)
+    out.push({ cls: 'a-s', t: n(sold, 'sales call', 'sales calls'), say: n(sold, 'sales call', 'sales calls') });
   if (calls)
-    out.push({ cls: 'ev done', t: n(calls, 'call', 'calls'), say: n(calls, 'call or event', 'calls or events') });
+    out.push({
+      cls: jnOn() ? 'a-c' : 'ev done',
+      t: n(calls, 'call', 'calls'),
+      say: n(calls, 'call or event', 'calls or events'),
+    });
+  if (follow)
+    out.push({ cls: 'a-s', t: n(follow, 'follow-up', 'follow-ups'), say: n(follow, 'follow-up', 'follow-ups') });
+  if (posts) out.push({ cls: 'a-m', t: n(posts, 'post', 'posts'), say: n(posts, 'post', 'posts') });
+  if (mails) out.push({ cls: 'a-m', t: n(mails, 'email', 'emails'), say: n(mails, 'email', 'emails') });
   if (set)
     out.push({
       cls: 'co',
@@ -164,20 +186,26 @@ function cclRow(x, k, compact) {
   const { c, it } = x,
     to = x.lead
       ? `data-act="slOpen" data-lead="${esc(x.lead)}"`
-      : `data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"`;
-  return `<button class="cal-it ccl-it ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" ${to}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc([it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
+      : x.out
+        ? `data-act="mqOpen" data-id="${esc(x.out)}"`
+        : `data-act="cclOpen" data-id="${esc(c.id)}" data-d="${k}"`;
+  return `<button class="cal-it ccl-it ${jnOn() ? 'a-' + cclArea(x.g) : ''} ${it.kind} ${it.kind === 'co' ? it.st || '' : ''} ${it.done ? 'done' : ''}" ${to}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(compact && !x.out ? cclName(c.name) : c.name)}${c.kind === 'sample' && !compact ? ' <span class="pill">Sample</span>' : ''}</b><small class="muted ${compact ? 'ell' : ''}" style="display:block">${esc([it.label, it.sub].filter(Boolean).join(compact ? ' · ' : '. '))}</small></span></button>`;
 }
 /* the chosen day in full, grouped as the filters are */
 function cclDayFull(k) {
   const tk = today(),
     list = cclDay(k),
+    say = cclBook(k),
+    book = say ? `<p class="small muted ccl-book">${esc(say)}</p>` : '',
     groups = [
       ['call', 'Calls and events'],
+      ['follow', 'Follow-ups'],
       ['ck', 'Check-ins'],
+      ['out', 'Going out'],
       ['train', 'Training'],
       ['set', 'What you set'],
     ]
-      .map(([g, name]) => ({ name, items: list.filter(x => x.g === g) }))
+      .map(([g, name]) => ({ name, items: list.filter(x => (x.g === 'sales' ? 'call' : x.g) === g) }))
       .filter(x => x.items.length);
   return groups.length
     ? groups
@@ -185,8 +213,16 @@ function cclDayFull(k) {
           g =>
             `<div class="cs-grp"><h3>${g.name}<span class="muted"> ${g.items.length}</span></h3>${g.items.map(x => cclRow(x, k, false)).join('')}</div>`,
         )
-        .join('')
-    : `<p class="empty">Nothing ${k > tk ? 'planned' : 'recorded'} for ${k === tk ? 'today' : 'this day'}${CCL.f === 'all' ? '' : ' under ' + CCL_F.find(([f]) => f === CCL.f)[1].toLowerCase()}.</p>`;
+        .join('') + book
+    : book ||
+        `<p class="empty">Nothing ${k > tk ? 'planned' : 'recorded'} for ${k === tk ? 'today' : 'this day'}${
+          cclNow() === 'all'
+            ? ''
+            : ' under ' +
+              cclFilters()
+                .find(([f]) => f === cclNow())[1]
+                .toLowerCase()
+        }.</p>`;
 }
 /* the figures across the top: this week, for everyone */
 function cclWeekFigures(k) {
@@ -197,7 +233,7 @@ function cclWeekFigures(k) {
     planned = all.filter(x => x.g === 'train' && x.it.kind !== 'rehab'),
     done = planned.filter(x => x.it.done),
     due = all.filter(x => x.g === 'ck' && x.it.label === 'Check-in due'),
-    calls = all.filter(x => x.g === 'call'),
+    calls = all.filter(x => x.g === 'call' || x.g === 'sales'),
     stat = (v, l) => `<div class="stat"><div class="num">${v}</div><span>${l}</span></div>`,
     sessions = planned.filter(x => x.it.kind !== 'miss');
   return `${stat(done.length + (sessions.length > done.length ? `<small> of ${sessions.length}</small>` : ''), w0 <= tk && tk < addDays(w0, 7) ? 'Sessions done this week, of those on the calendar' : 'Sessions that week')}${stat(all.filter(x => x.g === 'ck' && x.it.kind === 'ck' && x.it.label !== 'Check-in due').length + (due.length ? `<small> + ${due.length} due</small>` : ''), 'Check-ins in')}${stat(calls.length, calls.length === 1 ? 'Call or event' : 'Calls and events')}${stat(planned.filter(x => x.it.kind === 'miss').length, 'Training days with nothing logged')}`;
@@ -215,10 +251,12 @@ function cclHead(title, away, navAct) {
 }
 /* the filters, and the calendar link (Google, Apple or Outlook) once that part of Ember is there */
 const cclTools = () =>
-  `<div class="between ccl-tools" style="gap:8px;flex-wrap:wrap">${segHtml('cclF', CCL_F, CCL.f)}${typeof A.calFeed === 'function' ? `<button class="btn sm ghost" data-act="calFeed">${ic('cal')} Add to your calendar</button>` : ''}</div>`;
+  `<div class="between ccl-tools" style="gap:8px;flex-wrap:wrap"><div class="row wrap ccl-f">${segHtml('cclF', cclFilters(), cclNow())}${cclOnly()}</div>${cclKey()}<div class="row wrap ccl-act">${cclHoursBtn()}${typeof A.calFeed === 'function' ? `<button class="btn sm ghost" data-act="calFeed">${ic('cal')} Add to your calendar</button>` : ''}</div></div>`;
 function cclAbout(prep) {
   const n = prep.length,
     samples = prep.some(p => p.c.kind === 'sample');
+  if (jnOn())
+    return `${n} client${n === 1 ? '' : 's'}${slOn() ? ', your leads' : ''}${mnOn() ? ' and what you are putting out' : ''}. Press anything to go to that person or post, where it is changed. A client’s days show only what they share with you; habits, meals and anything about a cycle stay on their own calendar.${samples ? ' Clients marked Sample are invented.' : ''}`;
   return `${n} client${n === 1 ? '' : 's'}. Drawn from what each client shares and your own record of them: their training days, sessions they logged, check-ins, calls and what you put on their days. Habits, meals and anything about a cycle stay on each client's own calendar. Paused and archived clients are left out.${samples ? ' Clients marked Sample are invented.' : ''} Open a row to go to that client's calendar on that day, where things are moved or added.`;
 }
 
@@ -227,8 +265,9 @@ function cclPage() {
   const tk = today();
   if (!/^\d{4}-\d\d-\d\d$/.test(CCL.sel)) CCL.sel = tk;
   if (!/^\d{4}-\d\d$/.test(CCL.mon)) CCL.mon = CCL.sel.slice(0, 7);
+  cclAreasLoad();
   const prep = cclPrep();
-  if (!prep.length && !cclSalesAny())
+  if (!prep.length && !cclSalesAny() && !(mnOn() && mqList().some(p => p.d)))
     return `<div class="pg-ccal stack">${cclHead('Calendar', false, 'cclNav')}<section class="card stack"><p class="empty">Your clients' days show here once you have clients: their training days, check-ins due, calls and what you put on their calendar.</p><button class="btn sm" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button>${smpOffer()}</section></div>`;
   return coDesk() ? cclDesk(prep) : cclPhone(prep);
 }
@@ -247,7 +286,7 @@ function cclDesk(prep) {
     body = `<div class="cal-wk ccl-wk">${weekKeys(sel)
       .map(k => {
         const list = cclDay(k);
-        return `<div class="cal-wd ${k === tk ? 'now' : ''}"><button class="cal-wh" data-act="cclSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${list.map(x => cclRow(x, k, true)).join('') || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}</div></div>`;
+        return `<div class="cal-wd ${k === tk ? 'now' : ''}"><button class="cal-wh" data-act="cclSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${list.map(x => cclRow(x, k, true)).join('') || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}${cclBook(k) ? `<small class="muted ccl-book">${esc(cclBook(k, true))}</small>` : ''}</div></div>`;
       })
       .join('')}</div>`;
   } else {
@@ -269,7 +308,7 @@ function cclDesk(prep) {
       })
       .join('');
     body = `<div class="cal-m ccl-m" data-tour="ccal.view"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>
-      <div class="row tiny muted cal-lg"><span class="cal-ch train"><i></i>Sessions planned</span><span class="cal-ch train done"><i></i>All done</span><span class="cal-ch miss"><i></i>Training days with nothing logged</span><span class="cal-ch ck"><i></i>Check-ins</span><span class="cal-ch ev done"><i></i>Calls and events</span><span class="cal-ch co"><i></i>What you set</span></div></div>
+      <div class="row tiny muted cal-lg"><span class="cal-ch train"><i></i>Sessions planned</span><span class="cal-ch train done"><i></i>All done</span><span class="cal-ch miss"><i></i>Training days with nothing logged</span><span class="cal-ch ck"><i></i>Check-ins</span><span class="cal-ch ${jnOn() ? 'a-c' : 'ev done'}"><i></i>Calls and events</span><span class="cal-ch co"><i></i>What you set</span>${jnOn() ? '<span class="cal-ch a-s"><i></i>Sales calls and follow-ups</span>' : ''}${mnOn() ? '<span class="cal-ch a-m"><i></i>Posts and emails</span>' : ''}</div></div>
       <div class="stack cal-day ccl-day" id="cclDay" data-tour="ccal.day"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${cclDayFull(sel)}</div></div>`;
   }
   return `<div class="pg-ccal stack" id="cclPg">${cclHead(title, away, 'cclNav')}
@@ -326,7 +365,7 @@ function cclPhone(prep) {
     <details class="cs-stats"><summary>This week: ${(() => {
       const w = weekKeys(sel).flatMap(k => cclDay(k, 'all')),
         s = w.filter(x => x.g === 'train' && x.it.kind !== 'miss' && x.it.kind !== 'rehab');
-      return `${s.filter(x => x.it.done).length} of ${s.length} sessions, ${w.filter(x => x.g === 'call').length} calls`;
+      return `${s.filter(x => x.it.done).length} of ${s.length} sessions, ${w.filter(x => x.g === 'call' || x.g === 'sales').length} calls`;
     })()}</summary><div class="stat4 cal-st">${cclWeekFigures(sel)}</div></details>
     <p class="tiny muted">${cclAbout(prep)}</p>
     ${csKey({ done: 'Every session that day was done', miss: 'A training day went by with nothing logged, or something you set was not done', note: 'The ring counts everyone’s sessions on the day; the number counts everything on it.' })}</section></div>`;
@@ -341,7 +380,7 @@ SEG.cclV = v => {
   render();
 };
 SEG.cclF = v => {
-  CCL.f = CCL_F.some(([k]) => k === v) ? v : 'all';
+  CCL.f = cclFilters().some(([k]) => k === v) ? v : 'all';
   cclSave();
   render();
 };

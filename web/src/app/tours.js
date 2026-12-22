@@ -502,6 +502,12 @@ export const TOURS = {
           go: 'co.ccal',
           t: 'One month for everyone',
           s: 'Filter it by sessions, check-ins or calls. Pick a day to see it in full, and open a row to go to that client’s own calendar on that day.',
+          nw: {
+            at: 'ccal.view',
+            go: 'co.ccal',
+            t: 'Your whole week in one place',
+            s: 'Clients, Sales and Marketing each have a colour: sessions and check-ins, calls and follow-ups, posts and emails. Show one at a time, or press anything to go to it.',
+          },
         },
         {
           at: 'client.tab.cal',

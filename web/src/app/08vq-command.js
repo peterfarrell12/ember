@@ -457,13 +457,20 @@ function cmMore() {
     grid = (k, name, tiles, hot = 0) =>
       sbGroup(k, name, tiles ? `<div class="dh-scs">${tiles}</div>` : '', hot, false, 'cm'),
     due = on || ckInbox().length ? cdToAnswer() : 0;
+  const business = grid(
+      'business',
+      'Business',
+      `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Money', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
+      salesWaiting(),
+    ),
+    up = jnOn(); // under Clients, as in the side bar
   return `<div class="between"><h1 class="sec-h pg-t">More</h1></div>
   <div id="dhShort" class="stack">${grid(
     'clients',
     'Clients',
     `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', due) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}`,
     due + hbSlipCount(),
-  )}${grid(
+  )}${up ? business : ''}${grid(
     'library',
     'Library',
     `${tile('lbShelf', 'dumbbell', 'Programmes', 'data-s="progs" data-tour="nav.ltrain"')}${tile('lbShelf', 'fork', 'Nutrition', 'data-s="recipe" data-tour="nav.recipes"')}${tile('lbShelf', 'book', 'Vault', 'data-s="pkgs" data-tour="nav.vault"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${tile('tab', 'search', 'Everything', 'data-tab="library" data-tour="nav.library"')}`,
@@ -472,12 +479,7 @@ function cmMore() {
     'Community',
     `${areaOn('community') ? tile('tab', 'grid', 'Overview', 'data-tab="community" data-tour="nav.cmyhome"', cmhCount()) + tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.community"') + tile('tab', 'trophy', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
     cmhCount(),
-  )}${grid(
-    'business',
-    'Business',
-    `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Money', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
-    salesWaiting(),
-  )}${grid(
+  )}${up ? '' : business}${grid(
     'adding',
     'Adding clients',
     `${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move clients in')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,

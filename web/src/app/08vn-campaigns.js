@@ -242,7 +242,7 @@ async function mkRpc(name, args) {
   if (error) throw error;
   return data;
 }
-const mkDraw = () => S.tab === 'mkt' && !sheets.length && render();
+const mkDraw = () => ['mkt', 'ccal'].includes(S.tab) && !sheets.length && render();
 const mkErr = e => sendWhy(String((e && e.message) || '').match(/[a-z_]+$/)?.[0] || '');
 
 async function mkLoad(force) {

@@ -43,6 +43,7 @@ export default {
     'app/08vz-mktnew',
     'app/08vz-mktpage',
     'app/promos',
+    'app/08vv-calbiz',
     'marketingnew.css',
   ],
   // one area reading another: a word of the source must be in a file that reads it
@@ -313,6 +314,36 @@ export default {
       'A post goes to Instagram by itself at its time, once, or the phone reminds the coach',
       ['sql:coach_post_put', 'src:mqClock', 'test:scheduled; it is on the server'],
       { off: 'Needs the owner’s Meta app and its approval for publishing' },
+    ),
+    f(
+      'Joined up',
+      'One calendar: follow-ups, sales calls, posts and emails beside clients, with who each belongs to, one area at a time, and the hours people can book',
+      [
+        'src:cclFollows',
+        'src:cclOut',
+        'src:cclFilters',
+        'src:dayHours',
+        'test:a post is opened and moved from the calendar',
+      ],
+      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
+    ),
+    f(
+      'Joined up',
+      'Results says what each promotion brought, and its leads open in Sales',
+      ['src:snByPromo', 'test:Results says what each promotion brought'],
+      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
+    ),
+    f(
+      'Joined up',
+      'A post Ember could not send, or one only the coach can post, is in Needs you on Coach Command',
+      ['src:mqQueueRows', 'test:is on Coach Command'],
+      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
+    ),
+    f(
+      'Joined up',
+      'Business sits under Clients in the side bar and in More',
+      ['src:jnOn', 'test:Business is under Clients'],
+      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
     ),
   ],
 };
