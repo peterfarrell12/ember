@@ -240,6 +240,7 @@ jobs:
       - name: Nothing lost or doubled on a bad signal (two devices, answers lost, reloads part-way, a new version arriving)
         run: |
           cd web
+          npm install --no-save playwright
           npm run qa:saving
       - name: Payments in a real browser, with the test playing Stripe (set up, ask, pay, stop, end)
         run: |
