@@ -403,7 +403,7 @@ function cmFindHtml(cs) {
     if (!n && CMF.k !== k) return '';
     return `<button class="chip-b" data-act="cmReady" data-k="${k}" aria-pressed="${CMF.k === k}">${esc(l)} <span class="tn">${n}</span></button>`;
   }).join('');
-  return `<div class="cm-find" id="cmFind"><input class="inp" type="search" data-on="cmQ" value="${esc(CMF.q)}" placeholder="Search clients and tags" autocomplete="off" aria-label="Search clients">${chips ? `<div class="cm-fc">${chips}</div>` : ''}</div>`;
+  return `<div class="cm-find" id="cmFind"><input class="inp" type="search" data-on="cmFindQ" value="${esc(CMF.q)}" placeholder="Search clients and tags" autocomplete="off" aria-label="Search clients">${chips ? `<div class="cm-fc">${chips}</div>` : ''}</div>`;
 }
 /* only the list is drawn again, so the keyboard stays up while a name is typed */
 function cmListAgain() {
@@ -413,7 +413,7 @@ function cmListAgain() {
   t.innerHTML = cmClientsPhone();
   old.replaceWith(t.querySelector('#cmList'));
 }
-I.cmQ = el => {
+I.cmFindQ = el => {
   CMF.q = el.value;
   cmListAgain();
 };
