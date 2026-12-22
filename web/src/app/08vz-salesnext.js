@@ -275,7 +275,7 @@ async function slnDayLoad(key) {
     SLN.day = { key, x: null, by: [] };
   }
   SLN.dayBusy = '';
-  if (S.tab === 'biz' && slView() === 'today') render();
+  if (S.tab === 'biz' && (snOn() || slView() === 'today')) render();
 }
 function slnDayCard() {
   if (SLS.sample || !SLS.leads.length) return '';

@@ -14,7 +14,16 @@ export default {
   sql: ['sales_'],
   tables: ['coach_leads', 'coach_lead_events', 'coach_lead_tasks', 'coach_calls', 'coach_sales', 'coach_sale_payments'],
   // the app's side (file names under web/src, matched from the start)
-  files: ['app/sales', 'app/08vz-sales', 'app/connect', 'app/08vz-connect', 'sales.css', 'lead.css', 'lead-page.js'],
+  files: [
+    'app/sales',
+    'app/08vz-sales',
+    'app/connect',
+    'app/08vz-connect',
+    'sales.css',
+    'salesnew.css',
+    'lead.css',
+    'lead-page.js',
+  ],
   // one area reading another: a word of the source must be in a file that reads it
   seams: [
     {
@@ -344,6 +353,33 @@ export default {
     f('First week', 'After Showed, Today asks how the call ended and opens it at that question', [
       'src:slnEndCard',
       'test:endAsks',
+    ]),
+    // the simpler Sales (22 December 2026), behind FEATURES.salesNew until the owner has tried it
+    f('Simpler Sales', 'Three places: Leads, Calls and Results, behind a switch, with the older Sales one press away', [
+      'src:snTurn',
+      'test:snTabs',
+    ]),
+    f('Simpler Sales', 'Leads as a table: sorted by a heading, the stage changed in the row, whoever waits first', [
+      'src:snTable',
+      'test:snTable',
+    ]),
+    f('Simpler Sales', 'A board of five columns, whatever the coach named their stages', [
+      'src:fiveCols',
+      'test:snBoard',
+    ]),
+    f('Simpler Sales', 'Several leads ticked to move, follow up, email or export', ['src:snMany', 'test:snMany']),
+    f('Simpler Sales', 'A lead opens beside the list with the conversation and the next thing to do', [
+      'src:snLead',
+      'test:snThem',
+    ]),
+    f('Simpler Sales', 'Said yes in one sheet: the sale and its payments, the first one in, and the invitation', [
+      'src:syGo',
+      'test:syPaid',
+    ]),
+    f('Simpler Sales', 'The booking link at the top of Calls', ['src:snCalls', 'test:Calls has the booking link']),
+    f('Simpler Sales', 'One Results page: a line in words, where they came from, and everything else folded', [
+      'src:snFrom',
+      'test:snFrom',
     ]),
   ],
 };

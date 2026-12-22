@@ -832,7 +832,7 @@ A.slxInvite = async (d, el) => {
     // the client's term and fee from the sale, for the coach to check (Money A1): the term names the sale
     if (slxCash() && typeof CIT !== 'undefined') {
       const st = saleTerm(o, { value: slMoneyNum(ed.value), plan: ed.plan });
-      CIT.fee = st.fee;
+      CIT.fee = ed.fee || st.fee;
       CIT.every = st.every;
       CIT.len = st.len;
       CI.sale = ed.id;
@@ -841,6 +841,9 @@ A.slxInvite = async (d, el) => {
     }
     ciKeep();
     ciDraw();
+    // from Said yes the invitation is made at once, with the name a new coach gave there
+    if (ed.me && $('#ciMe') && !P.coachName) $('#ciMe').value = ed.me;
+    if (ed.go && ($('#ciMe') || {}).value && CI.first) A.cgInviteGo();
   }, 400);
 };
 

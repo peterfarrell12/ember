@@ -155,9 +155,9 @@ function slMoveCtx(l, one) {
     sold: !!(typeof SLX !== 'undefined' && SLX.sale && SLX.sale[l.id]),
   };
 }
-function slMoveCard(l, one) {
-  const m = nextMove(l, slMoveCtx(l, one)),
-    ways = openChat(l),
+/* the buttons a next move has, the main one first: the page's card and the simpler Sales' strip draw the same ones */
+function slMoveActs(l, m) {
+  const ways = openChat(l),
     chat = (w, main) =>
       w
         ? `<a class="btn sm ${main ? 'ember' : 'ghost'}" href="${esc(w.href)}" target="_blank" rel="noopener noreferrer" data-act="slChatWent" data-id="${esc(l.id)}" data-ch="${w.ch}">${w.ch === 'phone' ? 'Call' : 'Open ' + esc(w.label)}</a>`
@@ -233,6 +233,11 @@ function slMoveCard(l, one) {
       break;
     default:
   }
+  return acts;
+}
+function slMoveCard(l, one) {
+  const m = nextMove(l, slMoveCtx(l, one)),
+    acts = slMoveActs(l, m);
   return `<section class="card sl-mv k-${m.k}" id="slMove" data-k="${m.k}" data-tour="sales.move"><p class="tiny sl-mv-l">Next move</p><h2 id="slMoveHead">${esc(m.head)}</h2><p class="small muted">${esc(m.why)}</p>${acts.length ? `<div class="sl-mv-a">${acts.join('')}</div>` : ''}</section>`;
 }
 A.slFocusLog = () => {
@@ -320,6 +325,7 @@ A.slPrep = ({ id }) => {
 /* ---------- next and last person: J and K, and Work my list ---------- */
 function slOrder() {
   if (SLW.on && SLW.ids.length) return SLW.ids.filter(id => slLead(id));
+  if (snOn()) return snRows().map(l => l.id);
   const v = slView();
   if (v === 'list' || v === 'board') return slShown().map(l => l.id);
   return workList(

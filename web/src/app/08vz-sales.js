@@ -86,7 +86,8 @@ const slNames = () =>
   Object.fromEntries(SLS.people.filter(p => p.id).map(p => [p.id, p.name || 'Someone on the team']));
 const slWho = id =>
   !id ? '' : id === slMe() ? 'You' : slNames()[id] || (id === SLS.ws ? 'The owner' : 'Someone on the team');
-const slView = () => SLS.view || LS.get('ember:slView') || 'today';
+const slView = () =>
+  snOn() ? SLS.view || LS.get('ember:snView') || 'today' : SLS.view || LS.get('ember:slView') || 'today';
 const SL_WHY = {
   not_allowed: 'That is not yours to do in this workspace.',
   two_sales: 'Both of these have a sale that counts. Move one out of Won first, then join them.',
@@ -137,6 +138,7 @@ async function slLoad(force) {
     SLS.ws = mine.ws;
     SLS.role = mine.role;
     SLS.stages = mine.stages && mine.stages.length ? mine.stages : SL_STAGES;
+    if (snOn()) SLS.stages = plainStages(SLS.stages);
     SLS.settings = mine.settings || {};
     SLS.people = mine.people || [];
     if (!SLS.sample && !slStand() && slOwner() && !SLS.carried) await slCarry(api);
@@ -196,6 +198,7 @@ function slWaiting() {
   if (!slOn()) return (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
   if (SLS.sample) return 0;
   if (SLS.home === undefined) slLoad();
+  if (snOn()) return snNeeds().length;
   return waitingCount(SLS.leads, { me: slMe(), quietDays: slQuietDays() });
 }
 /* Sales, opened as another page asks for it: A.slOpen({ stage, from, to, who, src }) for a list with those
@@ -227,8 +230,9 @@ function slPage() {
     return wrap(
       `${slHead('Sales', '')}<section class="card stack"><p class="empty">Your pipeline could not be opened. Check your connection and try again.</p><button class="btn ghost" data-act="slRetry" style="align-self:center">Try again</button></section>`,
     );
-  if (SLS.open && slLead(SLS.open)) return wrap(slOnePage());
   const view = slView();
+  if (snOn() && !['setup', 'page', 'money'].includes(view)) return wrap(snPage(view));
+  if (SLS.open && slLead(SLS.open)) return wrap(slOnePage());
   if (view === 'setup') return wrap(slSetupPage());
   if (view === 'page' || view === 'money') {
     bzPrep();
@@ -707,7 +711,7 @@ function slMoveTo(id, to) {
   const needs = moveNeeds(s.kind);
   if (needs === 'why') return slLostSheet(l, s);
   if (needs === 'back') return slBackSheet(l, s);
-  if (needs === 'value') return slWonSheet(l, s);
+  if (needs === 'value') return snOn() ? snYes(l, s) : slWonSheet(l, s);
   slMoveGo(id, to, {}, l.stage);
 }
 /* A follow-up still open on someone who has said yes or is not going ahead would sit overdue for good, so the
