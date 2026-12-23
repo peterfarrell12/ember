@@ -54,7 +54,7 @@ export const AREA_HELP = {
     ready: true,
   },
   money: {
-    n: 'Money',
+    n: 'Finance',
     tab: 'money',
     s: 'What each client pays you and when: their term and fee, what is owed and who renews soon. Every amount is your own typing unless a client pays through Ember.',
     flow: ['Agree a fee', 'Log or take payment', 'See what is owed', 'Renewals'],
@@ -215,7 +215,7 @@ export function salesLinks(f) {
   return [
     { k: 'mkt', t: 'Marketing', s: 'Your page and tracked links bring people in.', tab: 'mkt' },
     { k: 'clients', t: 'Clients', s: 'A yes becomes a client, with the package they bought.', tab: 'clients' },
-    ...(f && f.money ? [{ k: 'money', t: 'Money', s: 'Payments you log land here.', tab: 'money' }] : []),
+    ...(f && f.money ? [{ k: 'money', t: 'Finance', s: 'Payments you log land here.', tab: 'money' }] : []),
     { k: 'command', t: 'Coach Command', s: 'Targets for calls and sales, and how you are doing.', tab: 'home' },
   ];
 }
@@ -533,7 +533,7 @@ export function commandSetup(f) {
 export const commandLinks = f => [
   { k: 'clients', t: 'Clients', s: 'Everyone on the board, and their check-ins.', tab: 'clients' },
   { k: 'sales', t: 'Sales', s: 'Calls, show rate and sales on the Business half.', tab: 'biz' },
-  ...(f && f.money ? [{ k: 'money', t: 'Money', s: 'What came in and what is owed.', tab: 'money' }] : []),
+  ...(f && f.money ? [{ k: 'money', t: 'Finance', s: 'What came in and what is owed.', tab: 'money' }] : []),
   { k: 'mkt', t: 'Marketing', s: 'Where people are finding you.', tab: 'mkt' },
 ];
 

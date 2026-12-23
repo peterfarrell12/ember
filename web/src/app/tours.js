@@ -637,7 +637,7 @@ export const TOURS = {
     {
       id: 'co-money',
       v: 2,
-      t: 'Money',
+      t: 'Finance',
       s: 'What each client pays, what came in, and who renews soon.',
       mins: 2,
       needs: 'samples',
@@ -998,7 +998,7 @@ export const TOUR_LEFT_OUT = {
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
     'nav.journeys':
       'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
-    'nav.money': 'The Money chapter opens the page by its own move; never inside the phone apps',
+    'nav.money': 'The Finance chapter opens the page by its own move; never inside the phone apps',
     'nav.ai': 'The Ember AI chapter opens the page by its own move and lights each of its parts',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',

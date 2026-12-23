@@ -672,7 +672,7 @@ function ciTermHtml() {
   if (!trmCash() || !coachingOn()) return '';
   const opt = (list, v) =>
     list.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  return `<details class="ci-term" id="ciTerm"${CIT.fee || CIT.len ? ' open' : ''}><summary class="small">Fee and term <span class="muted">(optional, only you see it)</span></summary>${CI && CI.sale ? '<p class="tiny muted" id="ciFromSale">Filled in from the sale. Check it: it is what Money counts as owed after their payment plan.</p>' : ''}
+  return `<details class="ci-term" id="ciTerm"${CIT.fee || CIT.len ? ' open' : ''}><summary class="small">Fee and term <span class="muted">(optional, only you see it)</span></summary>${CI && CI.sale ? '<p class="tiny muted" id="ciFromSale">Filled in from the sale. Check it: it is what Finance counts as owed after their payment plan.</p>' : ''}
     <div class="two"><label class="f">Fee<input class="inp" id="ciFee" inputmode="decimal" maxlength="12" placeholder="${esc(CURRENCIES.find(c => c[0] === (CO.trmCur || 'EUR'))[1])}" value="${esc(CIT.fee)}"></label>
       <label class="f">Paid<select class="inp" id="ciEvery">${opt(TERM_EVERY, CIT.every)}</select></label></div>
     <label class="f">Term<select class="inp" id="ciLen">${opt(

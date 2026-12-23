@@ -205,15 +205,15 @@ export function cmSources(s) {
   if (s.money && !s.native)
     out.push({
       k: 'money',
-      name: 'Money',
+      name: 'Finance',
       on: s.money === 'on',
       line:
         s.money === 'on'
           ? 'Cash collected and recurring income, typed in by you'
           : s.money === 'wait'
             ? 'Being read'
-            : 'Not counted yet: cash and recurring income come from the fees you type in Money',
-      go: s.money === 'off' ? 'Open Money' : '',
+            : 'Not counted yet: cash and recurring income come from the fees you type in Finance',
+      go: s.money === 'off' ? 'Open Finance' : '',
     });
   if (s.mkt)
     out.push({

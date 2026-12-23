@@ -87,7 +87,7 @@ test('what a package starts, in words', () => {
       { pkg: 'p1', prog: 'g1', fee: 150, inv: true },
       { pkgName: () => 'Ignite', progName: () => 'Strength 3-day' },
     ),
-    'Starts the phase Ignite, the programme Strength 3-day and their fee in Money. Their invitation is ready for you to send once it is paid.',
+    'Starts the phase Ignite, the programme Strength 3-day and their fee in Finance. Their invitation is ready for you to send once it is paid.',
   );
 });
 

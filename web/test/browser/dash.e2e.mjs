@@ -140,7 +140,7 @@ try {
         'Automations',
         'Sales',
         'Marketing',
-        'Money',
+        'Finance',
         'Ember AI',
         'Settings',
       ]);
@@ -755,7 +755,7 @@ try {
       'Challenges',
       'Sales',
       'Marketing',
-      'Money',
+      'Finance',
       'Settings',
     ])
       assert.ok(tiles.includes(want), want + ' is under More: ' + tiles.join(', '));

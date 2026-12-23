@@ -360,7 +360,7 @@ function adNumsHtml() {
       : ''
   }${
     quiet
-      ? `<p class="small muted" id="adQuiet">${rows.length ? 'Every figure for last week is nought so far, so there is nothing for Ember AI to read yet.' : 'Nothing is counted for last week yet.'} Your figures fill in from Sales, Money and your clients as you use them. <button class="link" data-act="cmHalf" data-h="b">Open Business on Coach Command</button></p>`
+      ? `<p class="small muted" id="adQuiet">${rows.length ? 'Every figure for last week is nought so far, so there is nothing for Ember AI to read yet.' : 'Nothing is counted for last week yet.'} Your figures fill in from Sales, Finance and your clients as you use them. <button class="link" data-act="cmHalf" data-h="b">Open Business on Coach Command</button></p>`
       : ''
   }${
     rd
