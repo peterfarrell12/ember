@@ -44,7 +44,7 @@ export const SCREEN_NAMES = {
   biz: 'Sales',
   slmore: 'Sales',
   mkt: 'Marketing',
-  money: 'Money',
+  money: 'Finance',
   team: 'Team',
   ai: 'Ember AI',
   feed: 'Activity',

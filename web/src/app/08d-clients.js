@@ -257,7 +257,7 @@ const CC_BACK = {
   ccal: 'Calendar',
   hbs: 'Habits',
   biz: 'Sales',
-  money: 'Money',
+  money: 'Finance',
   forms: 'Forms',
   clients: 'Clients',
 };

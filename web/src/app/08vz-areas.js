@@ -67,7 +67,7 @@ function mkPage() {
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */
 function viewMoney() {
   bzPrep();
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mnPage">${areaHead('Money', 'Who is paying, what came in, and what needs a look', `<span class="row ah-bar">${ahButtons('money')}${mnHeadRight()}</span>`)}${ahWelcome('money')}${mnLiveStrip()}${mnPageBody()}</div>`;
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mnPage">${areaHead('Finance', 'Who is paying, what came in, and what needs a look', `<span class="row ah-bar">${ahButtons('money')}${mnHeadRight()}</span>`)}${ahWelcome('money')}${mnLiveStrip()}${mnPageBody()}</div>`;
 }
 A.mnOpen = () => A.tab({ tab: 'money' });
 

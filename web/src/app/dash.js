@@ -42,7 +42,7 @@ const KIND_OF = {
   money: 'biz', // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js)
 };
 /* which area of Ember a queue item comes from, named on its row in Needs you */
-const AREA_OF = { pay: 'Money', app: 'Sales', lead: 'Sales', sl: 'Sales', rev: 'Your week' };
+const AREA_OF = { pay: 'Finance', app: 'Sales', lead: 'Sales', sl: 'Sales', rev: 'Your week' };
 /**
  * The area a queue item comes from: Clients unless it is Sales, Money or the coach's own week.
  * @param {string} id

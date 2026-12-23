@@ -12,8 +12,8 @@
 export const WON_STEPS = Object.freeze([
   { k: 'yes', n: 'Said yes', by: 'Sales' },
   { k: 'pkg', n: 'Package', by: 'Sales' },
-  { k: 'paid', n: 'Paid', by: 'Money' },
-  { k: 'agr', n: 'Agreement', by: 'Money', opt: true },
+  { k: 'paid', n: 'Paid', by: 'Finance' },
+  { k: 'agr', n: 'Agreement', by: 'Finance', opt: true },
   { k: 'inv', n: 'Invited', by: 'Sales' },
   { k: 'in', n: 'Accepted', by: 'Clients' },
   { k: 'hand', n: 'Handed over', by: 'Clients' },
@@ -154,7 +154,7 @@ export function startsWords(o, names = {}) {
   const parts = [
     o.pkg ? 'the phase ' + (nm(names.pkgName, o.pkg) || 'you chose') : '',
     o.prog ? 'the programme ' + (nm(names.progName, o.prog) || 'you chose') : '',
-    o.fee ? 'their fee in Money' : '',
+    o.fee ? 'their fee in Finance' : '',
   ].filter(Boolean);
   const inv = o.inv ? 'Their invitation is ready for you to send once it is paid.' : '';
   if (!parts.length) return inv;
