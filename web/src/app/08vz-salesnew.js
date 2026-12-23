@@ -768,7 +768,7 @@ A.snHelp = (d, el) =>
     { act: 'ahHow', data: { a: 'sales' }, label: 'How Sales works', icon: 'book' },
   ]);
 
-/* ---------- Said yes: the sale, Money and the invitation in one ---------- */
+/* ---------- Said yes: the sale, Finance and the invitation in one ---------- */
 let SY = null;
 function snYes(l, s, call = '') {
   const offers = slOffersOf(SLS.settings),
@@ -847,7 +847,7 @@ function syDraw() {
     }
     ${syShut()}
     ${syInvites(l) && !P.coachName ? `<label class="f">Your name, as they will see it on the invitation<input class="inp" id="syMe" data-on="syF" data-k="me" maxlength="40" value="${esc(SY.me)}" autocomplete="name"></label>` : ''}
-    <p class="small muted">${syInvites(l) ? (cash ? 'This puts them in Money and opens an invitation to send them. ' : 'This opens an invitation to send them. ') + (o && (o.pkg || o.prog) ? 'What the package starts is ready for the day they join.' : '') : cash ? 'This puts them in Money.' : 'This marks them as joined.'}</p>`;
+    <p class="small muted">${syInvites(l) ? (cash ? 'This puts them in Finance and opens an invitation to send them. ' : 'This opens an invitation to send them. ') + (o && (o.pkg || o.prog) ? 'What the package starts is ready for the day they join.' : '') : cash ? 'This puts them in Finance.' : 'This marks them as joined.'}</p>`;
 }
 /* their own payment link for that package, to copy into the chat */
 const syLink = (l, o) =>
@@ -965,7 +965,7 @@ A.syGo = async (d, el) => {
     el.disabled = false;
     return toast(left);
   }
-  TRN.at = 0; // Money reads the sale again the next time it is asked for
+  TRN.at = 0; // Finance reads the sale again the next time it is asked for
   delete SLS.one[y.id];
   if (y.call) SLX.res = '';
   const goInvite = syInvites(l) && !left;
