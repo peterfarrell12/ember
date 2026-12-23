@@ -119,7 +119,8 @@ function slFigRow() {
     <span class="slf-go">${ic('chev-r')}</span></button>`;
 }
 
-function slReport() {
+/* rest: the simpler Sales has its own top and table (08vz-salesnew.js), and folds everything else of it away */
+function slReport(rest) {
   const p = slrPeriod(),
     { r, prev } = srRanges(p, today()),
     d = SLR.data[slrKey()],
@@ -139,7 +140,9 @@ function slReport() {
     funnel = srFunnel(x),
     rates = srRates(x),
     mine = !slOwner();
-  return `${head}
+  const top = rest
+    ? ''
+    : `${head}
     <section class="card stack" id="slrFunnel"><div class="between"><h2>${mine ? 'Your leads' : 'The pipeline'}, ${esc(lowerFirst(r.label))}</h2></div>
       <p class="small" id="slrLine">${esc(srLine(x, d.was, r.label))}</p>
       <div class="slr-fun">${funnel
@@ -150,7 +153,8 @@ function slReport() {
         .join('')}</div>
       <p class="tiny muted">Before means ${esc(lowerFirst(prev.label))}. ${x.noout ? `${x.noout} ${x.noout === 1 ? 'call that is over has' : 'calls that are over have'} no answer yet, so ${x.noout === 1 ? 'it is' : 'they are'} left out of who showed.` : ''}</p>
       ${slrTargetsLine()}
-    </section>
+    </section>`;
+  return `${top}
     <section class="card stack" id="slrRates"><h2>How it is going</h2><div class="slr-rates">${rates
       .map(
         q =>

@@ -313,14 +313,19 @@ A.slDupJoin = async ({ g }) => {
 };
 
 /* ---------- one thing done to several ---------- */
-A.slBulk = () => {
+/** @param {string[]} [chosen] already ticked in the list (08vz-salesnew.js); a button's own data is not a list */
+A.slBulk = chosen => {
   if (!sltOn()) return;
-  const rows = slShown()
-    .slice()
-    .sort((SL_SORT[SLS.sort] || SL_SORT.last)[1])
-    .slice(0, SL_BULK_MAX);
-  if (!rows.length) return toast('Nobody matches.');
-  SLT.bulk = { ids: rows.map(l => l.id), sel: new Set(), step: '', busy: false, p: {} };
+  const given = Array.isArray(chosen) ? chosen.slice(0, SL_BULK_MAX) : null,
+    ids =
+      given ||
+      slShown()
+        .slice()
+        .sort((SL_SORT[SLS.sort] || SL_SORT.last)[1])
+        .slice(0, SL_BULK_MAX)
+        .map(l => l.id);
+  if (!ids.length) return toast('Nobody matches.');
+  SLT.bulk = { ids, given: !!given, sel: new Set(given || []), step: '', busy: false, p: {} };
   openSheet(`${sh('Change several')}<div class="sheet-b stack" id="slBk"></div>`);
   sltBulkDraw();
 };
@@ -414,6 +419,7 @@ I.slBkTo = el => {
   sltBulkDraw();
 };
 A.slBkBack = () => {
+  if (SLT.bulk && SLT.bulk.given) return closeAll();
   if (SLT.bulk) SLT.bulk.step = '';
   sltBulkDraw();
 };
@@ -441,6 +447,7 @@ A.slBkGo = async () => {
     await slLoad(true);
     closeAll();
     SLT.bulk = null;
+    SNW.sel.clear();
     render();
     toast(
       `${n} ${n === 1 ? 'person' : 'people'} ${what.do === 'delete' ? 'deleted' : 'changed'}.${left ? ` ${left} left as ${left === 1 ? 'it was' : 'they were'}.` : ''}`,

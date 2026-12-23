@@ -21,7 +21,7 @@
    A chapter has a version (v). When its screen changes shape, raise it: someone who did the old one is offered
    the new one once. */
 
-/** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone' }} TourStep */
+/** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone', nw?: TourStep }} TourStep */
 /** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples' | 'pipeline', who?: 'coached', area?: string, steps: TourStep[] }} TourChapter */
 /** @typedef {{ coached?: boolean, areas?: string[] }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach, and one marked with an `area` only where that area's page is drawn for them */
 /** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number, xp?: number }} TourState */
@@ -546,18 +546,36 @@ export const TOURS = {
           go: 'co.sales',
           t: 'Sales, three ways',
           s: 'Today, the pipeline and your numbers. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
+          nw: {
+            at: 'sales.views',
+            go: 'co.sales',
+            t: 'Sales in three tabs',
+            s: 'Your leads, your calls and your results. The people you are looking at are sample people: invented and marked Sample. Nothing here is saved, sent or counted.',
+          },
         },
         {
           at: 'sales.work',
           go: 'co.sales',
           t: 'Work my list',
           s: 'Everyone waiting on you, new first, one after another. Each opens with the one thing to do, and Next takes you to the following person.',
+          nw: {
+            at: 'sales.work',
+            go: 'co.sales',
+            t: 'Who needs you',
+            s: 'Everyone waiting on you, longest first, each with the reason beside their name. Tick several to follow up, move or email them together.',
+          },
         },
         {
           at: 'sales.board',
           go: 'co.salesBoard',
           t: 'The pipeline',
           s: 'Every stage, from new to a yes, with who is in it. A no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
+          nw: {
+            at: 'sales.board',
+            go: 'co.salesBoard',
+            t: 'The same people as a board',
+            s: 'Five columns, from new to joined. Each card says why they are there, what was said last and the one thing to do. Drag a card, or use its arrows, to move someone.',
+          },
         },
         {
           at: 'sales.add',
@@ -570,6 +588,12 @@ export const TOURS = {
           go: 'co.salesLead',
           t: 'Where they are, and what is next',
           s: 'Every stage they have been through and how long each took; tap a stage ahead to move them. Under it is the one thing to do now, worked out by rules. Ember sends nothing to a lead by itself.',
+          nw: {
+            at: 'sales.move',
+            go: 'co.salesLead',
+            t: 'What to do next',
+            s: 'The one thing to do for this person now, worked out by rules. Ember sends nothing to a lead by itself.',
+          },
         },
         {
           at: 'sales.timeline',
@@ -588,6 +612,12 @@ export const TOURS = {
           go: 'co.sales',
           t: 'Set up, always here',
           s: 'Your booking, your packages, your stages, scripts and questions in one place, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
+          nw: {
+            at: 'area.setup',
+            go: 'co.sales',
+            t: 'One settings button',
+            s: 'Your booking, packages, saved replies, questions and stages are behind this one button. The question mark beside it brings this tour back.',
+          },
         },
       ],
     },
@@ -1142,11 +1172,13 @@ export function tourKeep(state, id, i) {
   st.began = 1;
   return st;
 }
-/** the steps of a chapter that belong in this frame
+/** the steps of a chapter that belong in this frame; a step with other words for a page that is being rebuilt
+ * behind a switch (nw) gives those while the switch is on
  * @param {TourChapter} ch
- * @param {boolean} desk */
-export function tourSteps(ch, desk) {
-  return ch.steps.filter(s => !s.wide || s.wide === (desk ? 'desk' : 'phone'));
+ * @param {boolean} desk
+ * @param {boolean} [rebuilt] the page's newer version is the one on the screen */
+export function tourSteps(ch, desk, rebuilt = false) {
+  return ch.steps.filter(s => !s.wide || s.wide === (desk ? 'desk' : 'phone')).map(s => (rebuilt && s.nw ? s.nw : s));
 }
 
 /**

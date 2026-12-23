@@ -111,7 +111,7 @@ async function slbFormerLoad() {
     SLB.former = [];
   }
   SLB.formerBusy = false;
-  if (S.tab === 'biz' && slView() === 'today') render();
+  if (S.tab === 'biz' && ['today', 'board'].includes(slView())) render();
 }
 function slbWin() {
   if (SLS.sample) return null;
@@ -127,8 +127,10 @@ function slbWin() {
   );
 }
 const slbCoachName = () => String(P.coachName || P.name || '').split(/\s+/)[0];
-function slbWinCard() {
+/** @param {boolean} [gone] only former clients: the new list already has those who said not now until today */
+function slbWinCard(gone = false) {
   const w = slbWin();
+  if (w && gone) w.back = [];
   if (!w || !(w.back.length + w.gone.length)) return '';
   const rows = [
     ...w.back.map(l => ({
@@ -149,7 +151,7 @@ function slbWinCard() {
   ];
   const shown = SLB.winOpen ? rows : rows.slice(0, 4);
   return `<section class="card stack" id="slWin"><div class="between"><h2>Worth getting back in touch</h2><span class="tiny muted">${rows.length}</span></div>
-    <p class="small muted">People who said not now, on the day they asked for, and clients who left between two months and a year ago. The words are a start: change them before you send them yourself.</p>
+    <p class="small muted">${gone ? 'Clients' : 'People who said not now, on the day they asked for, and clients'} who left between two months and a year ago. The words are a start: change them before you send them yourself.</p>
     <div class="slb-win">${shown
       .map(
         x =>
@@ -210,14 +212,14 @@ async function slbMornLoad(key) {
     SLB.morn = { key, x: null };
   }
   SLB.mornBusy = '';
-  if (S.tab === 'biz' && slView() === 'today') render();
+  if (S.tab === 'biz' && ['today', 'board'].includes(slView())) render();
 }
 function slbMorning(g) {
   if (slOwner() || SLS.sample) return '';
   const key = [SLS.ws, today()].join('|');
   if (!SLB.morn || SLB.morn.key !== key) slbMornLoad(key);
   const x = SLB.morn && SLB.morn.key === key ? SLB.morn.x : null,
-    list = workList(g),
+    list = snOn() ? snNeeds() : workList(g),
     lines = morningLines({ list }, x && { replyMed: x.replyMed, replied: x.replied });
   const hr = new Date().getHours(),
     hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';

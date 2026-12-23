@@ -29,6 +29,7 @@ async function slOneLoad(id, quiet) {
 A.slLeadOpen = ({ id }) => {
   if (!slLead(id)) return;
   closeAll();
+  if (!SLS.open) SNW.back = S.tab === 'biz' ? window.scrollY : 0;
   SLS.open = id;
   SLO.tab = 'talk';
   SLO.words = '';
@@ -41,6 +42,23 @@ A.slLeadOpen = ({ id }) => {
 async function slOneFresh(id) {
   await Promise.all([slLoad(true), slOneLoad(id, true)]);
   render();
+}
+
+/* what is planned for them, and the last few done */
+function slNextCard(l, one) {
+  const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
+    done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
+  return `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Follow-ups</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
+      ${
+        tasks.length
+          ? `<div class="sl-tasks">${tasks
+              .map(t => {
+                const late = t.due < today();
+                return `<div class="sl-task ${late ? 'late' : ''}"><button class="sl-tick" data-act="slTaskTick" data-id="${esc(t.id)}" data-lead="${esc(l.id)}" aria-label="Done: ${esc(t.what)}"></button><button class="sl-task-b" data-act="slTask" data-lead="${esc(l.id)}" data-id="${esc(t.id)}"><b>${esc(t.what)}</b><span class="tiny ${late ? '' : 'muted'}">${late ? 'Was ' : ''}${esc(inDate(t.due))}${t.tm ? ' at ' + esc(t.tm) : ''}${slTeam() && t.who && t.who !== slMe() ? ' · ' + esc(slWho(t.who)) : ''}</span></button></div>`;
+              })
+              .join('')}</div>`
+          : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned yet.' : 'Nothing planned.'}</p>`
+      }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
 }
 
 function slOnePage() {
@@ -60,22 +78,9 @@ function slOnePage() {
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
       ${slStepBtns(l)}
     </div>${slSampleNote()}${slJourney(l, one)}`;
-  const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
-    done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
-  const next = `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Follow-ups</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
-      ${
-        tasks.length
-          ? `<div class="sl-tasks">${tasks
-              .map(t => {
-                const late = t.due < today();
-                return `<div class="sl-task ${late ? 'late' : ''}"><button class="sl-tick" data-act="slTaskTick" data-id="${esc(t.id)}" data-lead="${esc(l.id)}" aria-label="Done: ${esc(t.what)}"></button><button class="sl-task-b" data-act="slTask" data-lead="${esc(l.id)}" data-id="${esc(t.id)}"><b>${esc(t.what)}</b><span class="tiny ${late ? '' : 'muted'}">${late ? 'Was ' : ''}${esc(inDate(t.due))}${t.tm ? ' at ' + esc(t.tm) : ''}${slTeam() && t.who && t.who !== slMe() ? ' · ' + esc(slWho(t.who)) : ''}</span></button></div>`;
-              })
-              .join('')}</div>`
-          : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned yet.' : 'Nothing planned.'}</p>`
-      }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
   // the main column reads down: the next move, then the conversation to the box where what was said is kept
   const main = `${slMoveCard(l, one)}${slnLadder(l)}${slTimeline(l, one)}${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slnNextStrip(l)}`;
-  const side = `${slGlance(l, one)}${slaTrackCard(l)}${slxSaleCard(l)}${slcLeadCard(l)}${SLS.sample ? '' : callWordsCard('lead', l.id)}${next}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  const side = `${slGlance(l, one)}${slaTrackCard(l)}${slxSaleCard(l)}${slcLeadCard(l)}${SLS.sample ? '' : callWordsCard('lead', l.id)}${slNextCard(l, one)}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
   return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${main}</div><div class="sl-one-side">${side}</div></div>${slActBar(l)}`;
 }
 A.slWentNo = () => {
