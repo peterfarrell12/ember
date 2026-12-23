@@ -255,8 +255,8 @@ const PER = /** @type {Record<string, number>} */ ({
 /** as many parts as a sale's plan can hold */
 const PARTS = 36;
 /**
- * What saying yes to a package puts in Money: the first thing owed is always a part of the sale's plan, so it is in
- * Money from that moment, before they have accepted anything. A package with a fee owes one part each time it falls
+ * What saying yes to a package puts in Finance: the first thing owed is always a part of the sale's plan, so it is in
+ * Finance from that moment, before they have accepted anything. A package with a fee owes one part each time it falls
  * due, for as many as its own total comes to, else for its length; a fee with no end owes its first one, and the
  * client's own term takes the ones after it; one with a deposit or instalments owes those. What was agreed is the
  * package's own total where it has one.
