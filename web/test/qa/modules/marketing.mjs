@@ -279,11 +279,11 @@ export default {
       ['test:B7: a lead who became a client'],
     ),
     f('B7 Consent', 'Broadcasts and Campaigns each say what the other is for', ['src:castElse', 'src:mkElse']),
-    f(
-      'Simpler Marketing',
-      'Two tabs, Promote and My page, and nothing drawn with nothing behind it',
-      ['src:mqPage', 'src:mqPromote', 'test:two tabs'],
-    ),
+    f('Simpler Marketing', 'Two tabs, Promote and My page, and nothing drawn with nothing behind it', [
+      'src:mqPage',
+      'src:mqPromote',
+      'test:two tabs',
+    ]),
     f(
       'Simpler Marketing',
       'A promotion: a goal, posts, an email and one link, planned by Ember AI from the coach’s words or laid out to write by hand',
@@ -299,11 +299,10 @@ export default {
       'My page: one list of blocks edited where they stand, the page beside them, hidden, moved and added from one button',
       ['src:mqMine', 'src:mqAddTo', 'test:blocks are added from one button'],
     ),
-    f(
-      'Simpler Marketing',
-      'A change to a live page waits for Publish changes',
-      ['src:mqBar', 'test:waits for Publish changes'],
-    ),
+    f('Simpler Marketing', 'A change to a live page waits for Publish changes', [
+      'src:mqBar',
+      'test:waits for Publish changes',
+    ]),
     f(
       'Simpler Marketing',
       'A post goes to Instagram by itself at its time, once, or the phone reminds the coach',
@@ -321,20 +320,17 @@ export default {
         'test:a post is opened and moved from the calendar',
       ],
     ),
-    f(
-      'Joined up',
-      'Results says what each promotion brought, and its leads open in Sales',
-      ['src:snByPromo', 'test:Results says what each promotion brought'],
-    ),
-    f(
-      'Joined up',
-      'A post Ember could not send, or one only the coach can post, is in Needs you on Coach Command',
-      ['src:mqQueueRows', 'test:is on Coach Command'],
-    ),
-    f(
-      'Joined up',
-      'Business sits under Clients in the side bar and in More',
-      ['src:jnOn', 'test:Business is under Clients'],
-    ),
+    f('Joined up', 'Results says what each promotion brought, and its leads open in Sales', [
+      'src:snByPromo',
+      'test:Results says what each promotion brought',
+    ]),
+    f('Joined up', 'A post Ember could not send, or one only the coach can post, is in Needs you on Coach Command', [
+      'src:mqQueueRows',
+      'test:is on Coach Command',
+    ]),
+    f('Joined up', 'Business sits under Clients in the side bar and in More', [
+      'src:jnOn',
+      'test:Business is under Clients',
+    ]),
   ],
 };
