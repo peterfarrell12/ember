@@ -60,7 +60,7 @@ async function mndAsk(body, el) {
       `${sh('Send this link')}<div class="sheet-b stack" id="mndAskOut"><p class="small"><b>${esc(q.name || 'Coaching')}</b>, ${esc(termsWords(q))}.</p>
       <input class="inp" id="mndUrl" readonly value="${esc(payLink(q.code))}" aria-label="Payment link">
       <button class="btn ember" data-act="payCopy" data-code="${esc(q.code)}">${ic('copy')} Copy link</button>
-      <p class="tiny muted">Send it however you usually talk. They pay on Stripe's own page, into your own Stripe account; Ember takes no cut. It is marked paid in Money once Stripe confirms it, usually within a minute. Asking again for the same thing gives the same link. If a card payment fails, Stripe tries again over the next days and nothing in Ember is switched off for them.</p></div>`,
+      <p class="tiny muted">Send it however you usually talk. They pay on Stripe's own page, into your own Stripe account; Ember takes no cut. It is marked paid in Finance once Stripe confirms it, usually within a minute. Asking again for the same thing gives the same link. If a card payment fails, Stripe tries again over the next days and nothing in Ember is switched off for them.</p></div>`,
     );
   } catch (e) {
     toast(typeof payWhy === 'function' ? payWhy(e) : 'That did not work. Try again.');
@@ -85,7 +85,7 @@ A.mndBack = ({ id }) => {
   openSheet(
     `${sh('Give back to ' + (trmWho(p).split(' ')[0] || 'them'))}<div class="sheet-b stack"><p class="small">${esc(amountWords(p.amount, p.currency))} was paid by card on ${esc(mnFmt(p.paid_on))}. Type how much to give back. If some of it was given back already, Stripe says how much is left.</p>
     <label class="f">Amount to give back<input class="inp tn" id="mndBackAmt" inputmode="decimal" value="${esc(String(p.amount))}" autocomplete="off"></label>
-    <p class="tiny muted" id="mndBackSay">Stripe returns it to the card they paid with, from your Stripe balance. It shows in Money once Stripe confirms it. A refund cannot be taken back.</p></div>
+    <p class="tiny muted" id="mndBackSay">Stripe returns it to the card they paid with, from your Stripe balance. It shows in Finance once Stripe confirms it. A refund cannot be taken back.</p></div>
     <div class="sheet-f"><button class="btn" data-act="mndBackGo" data-id="${esc(p.id)}">Give it back</button></div>`,
   );
 };

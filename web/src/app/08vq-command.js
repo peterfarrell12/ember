@@ -475,7 +475,7 @@ function cmMore() {
   )}${grid(
     'business',
     'Business',
-    `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Money', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
+    `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Finance', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
     salesWaiting(),
   )}${grid(
     'adding',
