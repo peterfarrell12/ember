@@ -512,10 +512,7 @@ async function cgAskAnswer(yes) {
     for (const x of a.areas || []) if (SHARE_AREAS.includes(x)) share[x] = true;
     try {
       await (await cgApi()).setShare(l.id, share);
-      l.share = share;
-      cgLinkKeep(l);
-      CG.sent = '';
-      CG.wkSent = {};
+      cgShareKept(l, share);
     } catch (e) {
       return toast(cgWhy(e));
     }
