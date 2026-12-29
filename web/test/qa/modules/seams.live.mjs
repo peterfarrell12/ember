@@ -1001,7 +1001,8 @@ try {
         JSON.stringify(cmd).slice(0, 300),
       );
       check('c4', 'Coach Command’s Business half draws cash from Money', num(cmd.cash) === 400, String(cmd.cash));
-      await act(pg, 'tab', { tab: 'money' });
+      // the figures and every payment are under Results
+      await act(pg, 'mnOpen', { v: 'results' });
       await settle(pg, 1500);
       await shot(pg, 'money');
       const money = (await words(pg, '#mnPage')) || (await words(pg, '#main')) || '';

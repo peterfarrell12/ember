@@ -3,13 +3,12 @@
    approval stop). The rules are in moneyday.js; the server's one addition is money_owed_ahead
    (supabase/migrations/20270419100000_money_owed_ahead.sql).
 
-   Round 1, say plainly what is on: a strip at the top of Money with each way money reaches the coach in a word
-   (mnLiveStrip), so nothing looks live that is not (card payments say "Not open yet" until the owner switches them
-   on, and Stripe's own answer decides Live); the old Payments card's empty lines are gone, its agreements not yet
-   signed are rows of Needs a look; an empty page is one card with three ways to start; on a phone the header is
-   Log a payment and More.
+   Round 1, say plainly what is on: each way money reaches the coach in a word, so nothing looks live that is not
+   (card payments say "Not open yet" until the owner switches them on, and Stripe's own answer decides Live). It was a
+   strip at the top of the page and is rows of Set up since the three tabs (08vy-moneytabs.js); agreements not yet
+   signed are rows of Needs a look; an empty page is one card with three ways to start.
 
-   Round 2, the monthly job in a minute: This month (A.mnMonth) is every fee and plan part owed now or falling due
+   Round 2, the monthly job in a minute: This month (mnMonthCard) is every fee and plan part owed now or falling due
    before the month is out, each ticked off with one press (logged as a typed payment, with Undo); Coming in is the
    next 30 days by week, marked Expected and never counted as collected; Your payment details (CO.payHow, the
    coach's own record) are added to a reminder's words, and shown to a client who sees their term only where the
@@ -26,7 +25,7 @@ const MNC = {
   when: 'due', // logged on its own day, or today
   busy: '', // the row being logged
   undo: null, // { id } of the last payment logged here
-  asked: 0, // when the strip last asked where card payments stand
+  asked: 0, // when Finance last asked where card payments stand
 };
 
 /* ---------- round 1: what is switched on ---------- */
@@ -40,27 +39,15 @@ function mnLiveFacts() {
     clients: cs.length,
   };
 }
-function mnLiveStrip() {
-  if (!trmCash() || !trmServer()) return '';
-  // asked once, and again at most every 20 seconds while it has no answer: a failed read never loops
-  if (coachingOn() && !PAY.at && !PAY.busy && typeof payLoad === 'function' && Date.now() - MNC.asked > 20e3) {
-    MNC.asked = Date.now();
-    payLoad().then(() => {
-      const s = $('#mnLive');
-      if (s && PAY.at) s.outerHTML = mnLiveStrip();
-    });
-  }
-  const rows = moneyLive(mnLiveFacts()),
-    acts = { how: 'mnHow', shown: 'mnShown', cards: 'mnCards' },
-    cards = rows.find(r => r.k === 'cards');
-  return `<section class="card stack" id="mnLive" data-tour="money.live"><div class="mh-live">${rows
-    .map(
-      r =>
-        `<${acts[r.k] ? `button data-act="${acts[r.k]}"` : 'div'} class="mh-live-i mh-t-${r.tone}" data-k="${r.k}"><span class="tiny muted">${esc(r.t)}</span><b>${esc(r.w)}</b></${acts[r.k] ? 'button' : 'div'}>`,
-    )
-    .join(
-      '',
-    )}</div>${cards && cards.w === 'Not open yet' ? `<p class="tiny muted" id="mnCardsLine">${esc(CARDS_NOT_OPEN)}</p>` : ''}</section>`;
+/* card payments: Stripe's own answer, asked once and again at most every 20 seconds while there is none */
+function mnAskPay() {
+  if (!coachingOn() || PAY.at || PAY.busy || typeof payLoad !== 'function' || Date.now() - MNC.asked <= 20e3) return;
+  MNC.asked = Date.now();
+  payLoad().then(() => {
+    if (!PAY.at) return;
+    trmRedraw();
+    ahRedraw('money');
+  });
 }
 A.mnCards = () => {
   const r = moneyLive(mnLiveFacts()).find(x => x.k === 'cards');
@@ -89,8 +76,7 @@ A.mnShowT = async ({ c }) => {
   await A.trmShow({ c, k: 'on' });
   const b = $('#mnShownB');
   if (b) b.innerHTML = mnShownHtml();
-  const s = $('#mnLive');
-  if (s) s.outerHTML = mnLiveStrip();
+  ahRedraw('money');
 };
 
 /* card payments that are live: who pays by subscription and what failed, drawn only once Stripe says so */
@@ -170,13 +156,13 @@ function mnMoreNeeds(D) {
       said
         .map(
           s =>
-            `<div class="mn-r" data-k="said"><span class="grow"><b>${esc(s.c.name)}</b><span class="small muted">${esc(s.words)}${s.day ? ' · for ' + esc(mnFmt(s.day)) : ''}</span></span><span class="row mn-b"><button class="btn sm ghost" data-act="mnPaidAside" data-c="${esc(s.c.id)}" data-m="${esc(s.msg)}">Put aside</button><button class="btn sm" data-act="trmPay" data-c="${esc(s.c.id)}">Log it</button></span></div>`,
+            `<div class="mn-r" data-k="said"><span class="grow">${mnName(s.c.link, s.c.name, D)}<span class="small muted">${esc(s.words)}${s.day ? ' · for ' + esc(mnFmt(s.day)) : ''}</span></span><span class="row mn-b"><button class="btn sm ghost" data-act="mnPaidAside" data-c="${esc(s.c.id)}" data-m="${esc(s.msg)}">Put aside</button><button class="btn sm" data-act="trmPay" data-c="${esc(s.c.id)}">Log it</button></span></div>`,
         )
         .join('') +
       agree
         .map(
           a =>
-            `<div class="mn-r" data-k="agree"><span class="grow"><b>${esc(a.c.name)}</b><span class="small muted">${esc(a.words)} · sent ${esc(mnFmt(a.day))}</span></span><span class="row mn-b"><button class="btn sm" data-act="coClient" data-id="${esc(a.c.id)}">Open</button></span></div>`,
+            `<div class="mn-r" data-k="agree"><span class="grow">${mnName(a.c.link, a.c.name, D)}<span class="small muted">${esc(a.words)} · sent ${esc(mnFmt(a.day))}</span></span><span class="row mn-b"><button class="btn sm" data-act="coClient" data-id="${esc(a.c.id)}">Open</button></span></div>`,
         )
         .join(''),
   };
@@ -190,74 +176,59 @@ function mnEmptyHtml() {
     <button class="mn-start" data-act="mnImport" id="mnStartImp"><b>Bring in past payments</b><span class="small muted">A bank statement or Stripe export as CSV, read on this device.</span></button>
   </div><button class="link" data-act="mnSample" id="mnSampleOn" style="align-self:flex-start">See it with sample figures</button></section></div>`;
 }
-function mnHeadPhone() {
-  return `<div class="row" style="gap:var(--s2)"><button class="icon-btn" data-act="mnMore" id="mnMoreB" aria-label="More">${ic('more', 'fill')}</button><button class="btn sm" data-act="trmPayAny" aria-label="Log a payment">${ic('plus')} Log<span class="ah-w"> a payment</span></button></div>`;
-}
-A.mnMore = () => {
-  openSheet(
-    `${sh('Finance')}<div class="sheet-b stack" id="mnMoreS"><button class="btn ghost" data-act="mnMonth">This month</button><button class="btn ghost" data-act="mnImport" id="mnImportB">Bring in past payments</button><button class="btn ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn ghost" data-act="mnHow">Your payment details</button></div>`,
-  );
-};
-
 /* ---------- round 2: This month ---------- */
 function mnMonthRows(D) {
   const d = today();
   if (D.sample) return monthRows(owedRows(D.terms, D.pays, [], monthEnd(d)), d);
   return monthRows(TRN.ahead || [], d);
 }
-/* the card on the page: how many are left to tick off this month, and the button */
+/* what is owed now or falls due before the month is out, ticked off where it stands */
 function mnMonthCard(D) {
-  const rows = mnMonthRows(D);
-  if (!rows.length) return '';
-  const now = rows.filter(r => !r.soon),
-    late = rows.filter(r => r.late),
-    left = trmMoneyWords(mnSum(rows, r => r.take));
-  return `<section class="card between" id="mnMonthCard" data-tour="money.month"><span class="grow"><b>This month</b><span class="small muted" style="display:block">${rows.length} to tick off${late.length ? ', ' + late.length + ' late' : ''}${now.length > late.length ? ', ' + (now.length - late.length) + ' due now' : ''} · ${esc(left)} ${D.sample ? 'Sample' : 'Expected'}</span></span><button class="btn sm" data-act="mnMonth" id="mnMonthB">Tick them off</button></section>`;
+  const rows = mnMonthRows(D),
+    late = rows.filter(r => r.late).length;
+  if (!rows.length && !MNC.undo && !D.terms.length) return '';
+  return `<section class="card stack" id="mnMonthCard" data-tour="money.month"><div class="between"><h2>Still to come in</h2>${rows.length ? `<span class="pill">${D.sample ? 'Sample' : 'Expected'}</span>` : ''}</div>${rows.length ? `<p class="small muted" id="mnMonthN">${rows.length} to tick off${late ? ', ' + late + ' late' : ''}. Press Paid when the money is in and it is logged as a payment you typed in.</p>` : ''}<div class="stack" id="mnMonthS">${mnMonthHtml(D)}</div></section>`;
 }
-A.mnMonth = () => {
-  MNC.undo = null;
-  openSheet(`${sh('This month')}<div class="sheet-b stack" id="mnMonthS">${mnMonthHtml()}</div>`, true);
-};
-function mnMonthHtml() {
-  const D = mnData(),
-    rows = mnMonthRows(D),
+A.mnMonth = () => A.mnOpen({ v: 'month' });
+function mnMonthHtml(D) {
+  const rows = mnMonthRows(D),
     d = today();
   if (!rows.length)
     return `${MNC.undo ? mnUndoLine() : ''}<p class="small">Nothing left to tick off before ${esc(mnFmt(monthEnd(d)))}.</p>`;
   const opts = PAY_HOW.map(
     ([k, w]) => `<option value="${k}" ${k === MNC.how ? 'selected' : ''}>${esc(w)}</option>`,
   ).join('');
-  return `<p class="small muted">Everything owed now or falling due before ${esc(mnFmt(monthEnd(d)))}. Tick one when the money is in: it is logged as a payment you typed in.</p>${
+  return `${
     D.sample
-      ? `<p class="small"><span class="pill">Sample</span> Made-up figures; ticking is off.</p>`
-      : `<div class="row mn-month-opts" style="gap:var(--s2);flex-wrap:wrap"><label class="f">Paid by<select class="inp" id="mnMonthHow">${opts}</select></label><label class="f">Logged on<select class="inp" id="mnMonthWhen"><option value="due" ${MNC.when === 'due' ? 'selected' : ''}>Its own day</option><option value="today" ${MNC.when === 'today' ? 'selected' : ''}>Today</option></select></label></div>`
+      ? ''
+      : `<div class="row mn-month-opts" style="gap:var(--s2);flex-wrap:wrap"><label class="f">Paid by<select class="inp" id="mnMonthHow" data-on="mnMonthOpt">${opts}</select></label><label class="f">Logged on<select class="inp" id="mnMonthWhen" data-on="mnMonthOpt"><option value="due" ${MNC.when === 'due' ? 'selected' : ''}>The day it was due</option><option value="today" ${MNC.when === 'today' ? 'selected' : ''}>Today</option></select></label></div>`
   }${MNC.undo ? mnUndoLine() : ''}<div class="mn-list" id="mnMonthL">${rows
     .map(
       r =>
-        `<div class="mn-r" data-key="${esc(r.key)}"><span class="grow"><b>${esc(r.name || 'A client')}</b><span class="small muted">${esc(r.k === 'part' ? 'Payment plan' : 'Fee')} · ${r.soon ? 'due ' : r.late ? 'late, due ' : 'due '}${esc(mnFmt(r.due))}</span></span><b class="tn">${esc(amountWords(r.take, r.currency))}</b>${
+        `<div class="mn-r mn-tick" data-key="${esc(r.key)}"><span class="grow">${mnName(r.client_ref, r.name, D)}<span class="small ${r.late ? 'mn-late' : 'muted'}">${esc(r.k === 'part' ? 'Payment plan' : 'Fee')} · ${r.soon ? 'due ' : r.late ? 'late, due ' : 'due '}${esc(mnFmt(r.due))}</span></span><b class="tn">${esc(amountWords(r.take, r.currency))}</b>${
           D.sample
             ? ''
-            : `${typeof mndRowBtn === 'function' ? mndRowBtn(r) : ''}<button class="btn sm${r.soon ? ' ghost' : ''}" data-act="mnTick" data-key="${esc(r.key)}" ${MNC.busy ? 'disabled' : ''}>${MNC.busy === r.key ? 'Logging…' : 'Paid'}</button>`
+            : `<span class="row mn-b">${r.late ? mnChaseBtns(r.client_ref, r.lead, D) : ''}${typeof mndRowBtn === 'function' ? mndRowBtn(r) : ''}<button class="btn sm${r.soon ? ' ghost' : ''}" data-act="mnTick" data-key="${esc(r.key)}" ${MNC.busy ? 'disabled' : ''}>${MNC.busy === r.key ? 'Logging…' : 'Paid'}</button></span>`
         }</div>`,
     )
     .join(
       '',
-    )}</div><p class="tiny muted">Expected, not collected, until ticked. A part payment is logged from Log a payment.</p>`;
+    )}</div><p class="tiny muted">${D.sample ? 'Made-up figures, so there is nothing to press.' : 'Only part of it paid? Use Log a payment.'}</p>`;
 }
+I.mnMonthOpt = el => {
+  if (el.id === 'mnMonthHow') MNC.how = el.value;
+  else MNC.when = el.value === 'today' ? 'today' : 'due';
+};
 const mnUndoLine = () =>
   `<div class="between banner" id="mnUndo"><span class="small">Logged ${esc(MNC.undo.name)}.</span>${MNC.undo.id ? `<button class="link small" data-act="mnTickUndo">Undo</button>` : `<span class="tiny muted">Remove it from their sale in Sales</span>`}</div>`;
 const mnMonthDraw = () => {
   const b = $('#mnMonthS');
-  if (b) b.innerHTML = mnMonthHtml();
+  if (b) b.innerHTML = mnMonthHtml(mnData());
 };
 A.mnTick = async ({ key }) => {
   if (MNC.busy || !trmCash()) return;
   const r = mnMonthRows(mnData()).find(x => x.key === key);
   if (!r) return;
-  const h = $('#mnMonthHow'),
-    w = $('#mnMonthWhen');
-  if (h && h.value) MNC.how = h.value;
-  if (w && w.value) MNC.when = w.value === 'today' ? 'today' : 'due';
   const plan = tickPlan(r, MNC.when, today(), MNC.how);
   MNC.busy = key;
   mnMonthDraw();
@@ -335,8 +306,7 @@ A.mnHowDrop = () => {
   mnAfterHow();
 };
 function mnAfterHow() {
-  const s = $('#mnLive');
-  if (s) s.outerHTML = mnLiveStrip();
+  ahRedraw('money');
   if (typeof trmShareAll === 'function') trmShareAll(); // a client shown their term sees the new details
 }
 

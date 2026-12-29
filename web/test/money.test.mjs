@@ -307,7 +307,7 @@ test('B3: a pack counts down by dated uses, runs out on its day, renews like the
 
 import { byOffer } from '../src/app/terms.js';
 
-test("B4: by offer names each by Sales' list, puts the rest under No offer, and the rows add up to the whole", () => {
+test("B4: by offer names each by Sales' list, puts the rest under No package, and the rows add up to the whole", () => {
   const offers = [
     { id: 'o12wk', n: '12 weeks of coaching' },
     { id: 'omon', n: 'Monthly' },
@@ -337,7 +337,7 @@ test("B4: by offer names each by Sales' list, puts the rest under No offer, and 
     [
       ['12 weeks of coaching', 2, 700],
       ['Monthly', 1, 150],
-      ['No offer', 2, 150],
+      ['No package', 2, 150],
     ],
   );
   assert.equal(

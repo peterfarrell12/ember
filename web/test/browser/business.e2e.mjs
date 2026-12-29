@@ -36,7 +36,7 @@ const addLead = async (pg, n, src, follow = '') => {
 const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 
 const desk = await coachPage(br, s.url, { width: 1440 });
-await step('under Business, Sales holds the enquiries, Marketing Your page and Money a page of its own', async () => {
+await step('under Business, Sales holds the enquiries, Marketing Your page and Finance a page of its own', async () => {
   assert.equal(await desk.locator('.sb-i[data-tab="biz"]').count(), 1);
   assert.match(await desk.innerText('.sb-i[data-tab="biz"]'), /Sales/);
   assert.equal(await desk.locator('.sb-i[data-act="coLeads"], .sb-i[data-act="cgPage"]').count(), 0);
@@ -45,7 +45,7 @@ await step('under Business, Sales holds the enquiries, Marketing Your page and M
   assert.equal(await desk.locator('#mkPage #bzPage').count(), 1);
   await desk.click('.sb-i[data-tab="money"]');
   await settle(desk);
-  assert.equal(await desk.locator('#mnPage #bzMoney').count(), 1);
+  assert.match(await desk.innerText('#mnPage'), /Finance\s+What your clients pay you/);
   await desk.click('.sb-i[data-tab="biz"]');
   await settle(desk);
   assert.equal(await desk.locator('#bzEnq').count(), 1);

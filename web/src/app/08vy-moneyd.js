@@ -6,7 +6,7 @@
 
    The rules that hold: everything here is on the web only (`trmCash()`), never inside the phone apps; anything that
    needs Stripe is drawn only once `cardsLive(PAY.srv)` holds, which needs the owner's `client_pay` switch (testers
-   first), the coach's connected account and Stripe's own yes, and otherwise the strip at the top says Not open yet;
+   first), the coach's connected account and Stripe's own yes, and otherwise Set up says Not open yet;
    only Stripe's signed notice marks a payment or a refund in the ledger, so nothing here writes one; Ember AI's draft
    goes into the conversation's box and is never sent by itself; the at-risk list is counted, never by Ember AI, and
    tells nobody. */
@@ -182,14 +182,14 @@ A.mndMoney = async () => {
   if (!mndLive() || MND.moneyBusy) return;
   MND.moneyBusy = true;
   MND.moneyErr = '';
-  trmRedraw();
+  ahRedraw('money');
   try {
     MND.money = await mndCall('stripe_money');
   } catch (e) {
     MND.moneyErr = typeof payWhy === 'function' ? payWhy(e) : 'Stripe could not be reached. Try again.';
   }
   MND.moneyBusy = false;
-  trmRedraw();
+  ahRedraw('money');
 };
 
 /* ---------- who is at risk of not carrying on (C6) ---------- */

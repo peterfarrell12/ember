@@ -57,7 +57,7 @@ export const AREA_HELP = {
     n: 'Finance',
     tab: 'money',
     s: 'What each client pays you and when: their term and fee, what is owed and who renews soon. Every amount is your own typing unless a client pays through Ember.',
-    flow: ['Agree a fee', 'Log or take payment', 'See what is owed', 'Renewals'],
+    flow: ['Give each client a fee', 'Tick off who has paid', 'Renew before a term ends', 'See how it is going'],
     ch: 'co-money',
     ready: true,
   },
@@ -540,7 +540,7 @@ export const commandLinks = f => [
 /**
  * What Money needs: a fee for each client and the payments you log; taking cards where Ember offers it.
  * Every amount here is the coach's own typing, and Money is never drawn inside the phone apps.
- * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number, how?: boolean }} f
+ * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, card?: string, offers?: number, clients?: number, shown?: number, how?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function moneySetup(f) {
@@ -574,27 +574,46 @@ export function moneySetup(f) {
       act: 'mnHow',
     },
   ];
+  rows.push({
+    k: 'shown',
+    part: 'yours',
+    t: 'Clients who see their term',
+    s: 'When they started, when it runs to and when the next payment is due. Off for each client until you switch it on.',
+    done: (f.shown || 0) > 0,
+    go: 'Choose',
+    act: 'mnShown',
+  });
+  rows.push(
+    f.connect
+      ? {
+          k: 'cards',
+          part: 'yours',
+          t: 'Card payments in Ember',
+          s: 'Connect a Stripe account of your own. Clients pay you directly and Ember never holds the money.',
+          done: !!f.cards || f.card === 'Live',
+          go: f.card === 'Finish in Stripe' ? f.card : 'Connect',
+          act: f.cards || f.card === 'Live' ? 'mnCards' : 'payConnect',
+        }
+      : {
+          k: 'cards',
+          part: 'yours',
+          t: 'Card payments in Ember',
+          s: 'Not switched on yet. Clients pay you the way they do today, and you log it here.',
+          done: false,
+          go: 'Not open yet',
+          act: 'mnCards',
+        },
+  );
   if (f.connect)
-    rows.push(
-      {
-        k: 'cards',
-        part: 'yours',
-        t: 'Take payment by card',
-        s: 'Connect a Stripe account of your own. Clients pay you directly and Ember never holds the money.',
-        done: !!f.cards,
-        go: 'Connect',
-        act: 'payConnect',
-      },
-      {
-        k: 'offers',
-        part: 'yours',
-        t: 'What clients can pay for',
-        s: 'Your coaching as something a client pays for by card, once or every month.',
-        done: (f.offers || 0) > 0,
-        go: 'Add one',
-        act: 'payOfferNew',
-      },
-    );
+    rows.push({
+      k: 'offers',
+      part: 'yours',
+      t: 'What clients can pay for',
+      s: 'Your coaching as something a client pays for by card, once or every month.',
+      done: (f.offers || 0) > 0,
+      go: 'Add one',
+      act: 'payOfferNew',
+    });
   return rows;
 }
 /** @returns {SetupLink[]} */
