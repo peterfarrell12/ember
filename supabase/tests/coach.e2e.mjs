@@ -92,6 +92,11 @@ const browser = await chromium.launch({
 // the question about sharing usage (usage.e2e.mjs checks it) is marked as asked, so it does not cover these screens
 const quietContext = async (o) => {
   const ctx = await browser.newContext(o);
+  // this run holds the older Sales and Marketing screens to what they do, for as long as ?try=off goes back to them
+  await ctx.addInitScript(() => {
+    localStorage.setItem("ember:salesNew", "0");
+    localStorage.setItem("ember:marketingNew", "0");
+  });
   await ctx.addInitScript(() => {
     // once per tab, so a device the app has wiped (signing out, deleting the account) stays wiped
     if (sessionStorage.getItem("quiet")) return;
