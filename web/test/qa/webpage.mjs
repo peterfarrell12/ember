@@ -10,6 +10,9 @@ import { act, settle } from './boot.mjs';
 import { local, closeSheets, until, celebrations } from './local.mjs';
 import { pageHtml, thanksHtml } from '../../../site/src/page.js';
 
+// this pass was written for the older Marketing, which ?try=off goes back to
+process.env.EMBER_OLDER_MARKETING = '1';
+
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;

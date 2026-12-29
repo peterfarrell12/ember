@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { serve, browser, act, settle } from '../qa/boot.mjs';
 
-
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
 const ago = h => new Date(Date.now() - h * 36e5).toISOString();
