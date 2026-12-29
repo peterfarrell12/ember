@@ -531,7 +531,7 @@ A.tuStart = ({ id, from } = {}) => {
   tuEnd();
   TU.side = side;
   TU.ch = ch;
-  TU.steps = tourSteps(ch, tuDesk());
+  TU.steps = tourSteps(ch, tuDesk(), snOn());
   TU.seen = [];
   tuSave(side, tourKeep({ ...st, off: 1 }, ch.id, from === 'top' ? 0 : Math.max(0, ch.at)));
   render(); // the offer on the desk goes once the tour is under way
@@ -652,7 +652,7 @@ document.addEventListener('mousedown', e => {
 /* turning a phone, or the window crossing between the two frames, ends a tour whose steps were for the other */
 window.addEventListener('resize', () => {
   if (!TU.ch) return;
-  const steps = tourSteps(TU.ch, tuDesk());
+  const steps = tourSteps(TU.ch, tuDesk(), snOn());
   if (steps.length !== TU.steps.length) {
     const at = TU.steps[TU.i];
     TU.steps = steps;

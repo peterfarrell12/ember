@@ -144,6 +144,19 @@ test('each frame has its own steps', () => {
   assert.equal(phone.filter(s => s.at === 'client.msgs').length, 1);
 });
 
+test('a page being rebuilt behind a switch has its own words for the same steps', () => {
+  const ch = TOURS.coach.find(c => c.id === 'co-sales'),
+    now = tourSteps(ch, true),
+    then = tourSteps(ch, true, true);
+  assert.equal(now.length, then.length);
+  assert.match(then[0].s, /leads, your calls and your results/);
+  assert.equal(then[0], tourSteps(ch, true, true)[0], 'the same step each time, so its place is kept');
+  const src = ['08vz-salesnew.js', '08vz-saleslead.js', '08vz-salesafter.js']
+    .map(n => readFileSync(new URL('../src/app/' + n, import.meta.url), 'utf8'))
+    .join('');
+  for (const s of then) assert.ok(src.includes(`data-tour="${s.at}"`), s.at);
+});
+
 test('the card sits beside what is lit, on the screen, and never under it where there is room', () => {
   const win = { w: 1440, h: 900 },
     card = { w: 340, h: 180 };

@@ -12,6 +12,9 @@ import { act, settle } from '../boot.mjs';
 import { local, closeSheets } from '../local.mjs';
 import { asUser, ledger, roundTrip, num, nOf, words, twins } from '../probe.mjs';
 
+// this pass walks the older Sales, for as long as ?try=off goes back to it
+process.env.EMBER_OLDER_SALES = '1';
+
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;

@@ -373,15 +373,15 @@ try {
     await desk.click('#mhTbl .mh-r[data-code="bio"] .mh-open');
     await desk.waitForSelector('#slPage');
     await settle(desk, 400);
-    assert.match(await desk.textContent('#slOn'), /Through the link Instagram bio/);
+    assert.match(await desk.textContent('#snOnly'), /Through the link Instagram bio/);
     const names = await desk.evaluate(() => document.querySelector('#slPage').textContent);
     for (const n of ['Aoife', 'Brian', 'Ciara']) assert.ok(names.includes(n), n);
     for (const n of ['Dara', 'Eoin', 'Fionn']) assert.ok(!names.includes(n + ' Test'), n);
     await shot(desk, 'sales-by-link-1440');
     await mkt(desk, 'links');
     await desk.click('#mhTbl .mh-r[data-kind="nolink"] .mh-open');
-    await desk.waitForSelector('#slOn');
-    assert.match(await desk.textContent('#slOn'), /From TikTok/);
+    await desk.waitForSelector('#snOnly');
+    assert.match(await desk.textContent('#snOnly'), /From TikTok/);
     assert.equal(await desk.locator('#mhTbl .mh-r[data-code="story"] .mh-open').count(), 0);
   });
   await step('Sales hands a filtered list to Email as a group, and a ready-made group is one press', async () => {
@@ -393,8 +393,8 @@ try {
       ];
     });
     await act(desk, 'slOpen', { src: 'ig' });
-    await desk.waitForSelector('#slMailGroup');
-    await desk.click('#slMailGroup');
+    await desk.click('#snFilters');
+    await desk.click('.menu [data-act="slMailGroup"]');
     await desk.waitForSelector('#mkNewFor');
     assert.match(await desk.textContent('#mkNewFor'), /Your leads, who came from Instagram/);
     await desk.click('#mkNewList [data-from="blank"]');
@@ -415,8 +415,10 @@ try {
     await settle(desk, 300);
     // with no filter a group can hold, Sales offers nothing
     await act(desk, 'slOpen', { link: 'bio', linkName: 'Instagram bio' });
-    await desk.waitForSelector('#slOn');
-    assert.equal(await desk.locator('#slMailGroup').count(), 0);
+    await desk.waitForSelector('#snOnly');
+    await desk.click('#snFilters');
+    assert.equal(await desk.locator('.menu [data-act="slMailGroup"]').count(), 0);
+    await desk.keyboard.press('Escape');
     await mkt(desk, 'links');
   });
   await step(

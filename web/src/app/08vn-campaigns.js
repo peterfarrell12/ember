@@ -44,6 +44,7 @@ function campStandRpc(st, name, a) {
       return st.people.filter(
         p =>
           (!x.ready || (p.rd || []).includes(x.ready)) &&
+          (!x.only || x.only.includes(p.k)) &&
           (!x.who || p.kind === x.who) &&
           (!x.stages.length || x.stages.includes(p.stage)) &&
           (!x.src.length || x.src.includes(p.src)) &&
@@ -1023,6 +1024,8 @@ function mkAudHtml() {
     lists = CO.mailLists || [],
     chip = (k, v, l) =>
       `<button type="button" class="mk-chip" data-act="mkAudT" data-k="${k}" data-v="${esc(v)}" aria-pressed="${a[k].includes(v)}">${esc(l)}</button>`;
+  if (a.only)
+    return `<p class="small" id="mkOnly"><b>${esc(mkAudWords(a))}.</b> <button class="link" data-act="mkAudOnlyOff">Choose a group instead</button></p><div class="mk-count" id="mkCount">${mkCountHtml()}</div>`;
   return `<div class="seg mk-who" role="group" aria-label="Who">${AUD_WHO.map(([v, l]) => `<button type="button" data-act="mkAudWho" data-v="${v}" aria-pressed="${!a.ready && a.who === v}">${l}</button>`).join('')}</div>
     <div class="mk-aud-g" id="mkReady"><span class="tiny muted">Or a ready-made group from Sales</span><div class="mk-chips">${AUD_READY.map(([k, l, d]) => `<button type="button" class="mk-chip" data-act="mkAudReady" data-v="${k}" aria-pressed="${a.ready === k}" title="${esc(d)}">${esc(l)}</button>`).join('')}</div></div>
     ${stages.length && a.who !== 'own' ? `<div class="mk-aud-g"><span class="tiny muted">At the stage</span><div class="mk-chips">${stages.map(k => chip('stages', k, mkStageName(k))).join('')}</div></div>` : ''}
@@ -1072,6 +1075,10 @@ function mkAudChanged() {
   if (box) box.innerHTML = mkAudHtml();
   mkAudLoad();
 }
+A.mkAudOnlyOff = () => {
+  MK.ed.c.aud = audClean({});
+  mkAudChanged();
+};
 A.mkAudWho = ({ v }) => {
   const a = MK.ed.c.aud;
   a.who = v;

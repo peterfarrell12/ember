@@ -184,6 +184,8 @@ export const SL_PLAN_EVERY = [
   ['2week', 'Every two weeks'],
   ['week', 'Every week'],
 ];
+const DAYS_APART = /** @type {Record<string, number>} */ ({ week: 7, '2week': 14, '4wk': 28 }),
+  MONTHS_APART = /** @type {Record<string, number>} */ ({ '3mo': 3, '6mo': 6, '12mo': 12 });
 /**
  * Lay a total out as a deposit and equal instalments. Whatever does not divide evenly goes on the last one,
  * so the parts always add up to the total.
@@ -199,7 +201,9 @@ export function slPlanMake(o) {
     rest = cents(value) - cents(dep),
     each = Math.floor(rest / n),
     step = i =>
-      o.every === 'week' ? addDays(first, 7 * i) : o.every === '2week' ? addDays(first, 14 * i) : slAddMonths(first, i);
+      DAYS_APART[o.every]
+        ? addDays(first, DAYS_APART[o.every] * i)
+        : slAddMonths(first, i * (MONTHS_APART[o.every] || 1));
   const inst = [];
   if (rest > 0)
     for (let i = 0; i < n; i++) {

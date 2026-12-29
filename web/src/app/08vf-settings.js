@@ -719,6 +719,7 @@ function coSetAcct() {
     rpAdminRow(),
     wpAdminRow(),
     slnAdminRow(),
+    snAdminRow(),
     mhAdminRow(),
     mnAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),

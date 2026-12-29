@@ -113,6 +113,7 @@ function seatCur() {
   if (S.tab === 'slmore' || S.tab === 'settings') return 'more';
   if (S.tab !== 'biz') return '';
   const v = slView();
+  if (snOn()) return snTab(v) === 'leads' ? 'today' : v;
   return v === 'calls' ? 'calls' : v === 'report' ? 'report' : v === 'board' || v === 'list' ? v : 'today';
 }
 function seatTabs() {
@@ -120,6 +121,15 @@ function seatTabs() {
     n = slWaiting(),
     tab = (k, icon, label, lit, more = '') =>
       `<button class="tab" data-act="slSeatGo" data-v="${k}" data-tab="sl-${k}" ${lit ? 'aria-current="page"' : ''}>${ic(icon)}${label}${more}</button>`;
+  // the simpler Sales is the same three places here as in its own tabs
+  if (snOn())
+    return (
+      tab('today', 'users', 'Leads', cur === 'today', n ? `<b class="tab-n">${n}</b>` : '') +
+      tab('calls', 'cal', 'Calls', cur === 'calls') +
+      `<button class="fab" data-act="slQuick" id="seatAdd" aria-label="Add a lead">${ic('plus')}</button>` +
+      tab('report', 'chart', 'Results', cur === 'report') +
+      tab('more', 'more', 'More', cur === 'more')
+    );
   return (
     tab('today', 'home', 'Today', cur === 'today', n ? `<b class="tab-n">${n}</b>` : '') +
     tab('board', 'users', 'Leads', cur === 'board' || cur === 'list') +
@@ -131,7 +141,7 @@ function seatTabs() {
 /* render() marks the bar again after each draw: this is the entry it should light */
 const seatLit = () => {
   const c = seatCur();
-  return 'sl-' + (c === 'list' ? 'board' : c === 'report' ? 'more' : c);
+  return 'sl-' + (c === 'list' ? 'board' : c === 'report' && !snOn() ? 'more' : c);
 };
 function seatSidebar() {
   const cur = seatCur(),
@@ -141,11 +151,9 @@ function seatSidebar() {
   return sbFrame(
     '',
     `<div class="sb-g">Sales</div>
-    ${item('today', 'home', 'Today', n ? `<b class="sb-n hot">${n}</b>` : '')}
-    ${item('board', 'grid', 'Pipeline')}
-    ${item('list', 'users', 'Leads')}
+    ${snOn() ? item('today', 'users', 'Leads', n ? `<b class="sb-n hot">${n}</b>` : '') : item('today', 'home', 'Today', n ? `<b class="sb-n hot">${n}</b>` : '') + item('board', 'grid', 'Pipeline') + item('list', 'users', 'Leads')}
     ${item('calls', 'cal', 'Calls')}
-    ${item('report', 'chart', 'Report')}
+    ${item('report', 'chart', snOn() ? 'Results' : 'Report')}
     <div class="sb-g">You</div>
     ${item('more', 'more', 'More')}
     <button class="sb-i" data-act="tab" data-tab="settings" ${S.tab === 'settings' ? 'aria-current="page"' : ''}>${ic('sliders')}<span>Settings</span></button>`,
@@ -157,8 +165,8 @@ A.slSeatGo = ({ v }) => {
   if ($('.scrim')) closeAll();
   SLS.open = '';
   if (v === 'more') return A.tab({ tab: 'slmore' });
-  SLS.view = v;
-  if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
+  SLS.view = snOn() && v === 'today' ? LS.get('ember:snView') || v : v;
+  if (!snOn() && ['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
   if (S.tab !== 'biz') return A.tab({ tab: 'biz' });
   render();
   $('#main').scrollTop = 0;
@@ -178,8 +186,7 @@ function seatMore() {
     <div class="between sl-h"><h2 class="sec-h pg-t">More</h2></div>
     ${who ? `<p class="small muted sl-sub" id="seatWho">You work in this team’s Sales as ${who}. You see its leads and calls, never its clients.</p>` : ''}
     <section class="card seat-rows">
-      ${row('slSeatGo', 'users', 'Everyone as a list', 'Search, filter and sort', 'data-v="list"')}
-      ${row('slSeatGo', 'chart', 'Report', 'Your own figures', 'data-v="report"')}
+      ${snOn() ? '' : row('slSeatGo', 'users', 'Everyone as a list', 'Search, filter and sort', 'data-v="list"') + row('slSeatGo', 'chart', 'Report', 'Your own figures', 'data-v="report"')}
       ${row('slScripts', 'pen', 'Scripts', 'Words to start from')}
     </section>
     <section class="card seat-rows">

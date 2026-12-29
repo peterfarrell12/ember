@@ -130,6 +130,7 @@ export const MODULES = [
   'salestidy.js',
   'salesnext.js',
   'salesone.js',
+  'salesnew.js',
   'salesin.js',
   'salesbeyond.js',
   'salesafter.js',
