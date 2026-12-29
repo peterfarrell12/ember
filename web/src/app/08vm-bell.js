@@ -282,7 +282,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();
-  if (i.go === 'money') return A.mnOpen();
+  if (i.go === 'money') return A.mnOpen({ v: i.v || 'month' });
   if (i.go === 'team') return A.tmGo();
   if (i.go === 'plan') return A.payPlan();
   if (i.c) A.coClient({ id: i.c.id });

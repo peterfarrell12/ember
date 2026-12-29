@@ -9,7 +9,7 @@ const f = (group, name, evidence, more = {}) => ({ group, name, evidence, ...mor
 
 export default {
   id: 'money',
-  name: 'Money',
+  name: 'Finance (Money in the code)',
   plan: 'https://claude.ai/artifact/QaoRmwX7ct1tzNnmMi5iJQ',
   scope: 'https://claude.ai/artifact/Y7T4fR4eto2bEjiqYKtjYc',
   // the database's side: functions whose names start with these, and its tables
@@ -98,7 +98,7 @@ export default {
   // the checks that already exist for it
   e2e: ['money', 'sales', 'bizcmd'],
   sqlTests: ['test:terms', 'test:money'],
-  screens: ['money'],
+  screens: ['money', 'money-month', 'money-renew', 'money-results'],
   features: [
     // ---- Wave A ----
     f('A1 Won sale to fee', 'An offer carries a fee and how often', ['src:OFFER_EVERY', 'test:every']),
@@ -283,11 +283,11 @@ export default {
     ]),
     // round two (18 December 2026, "Money: research, round two"): say what is on, the monthly job, the client's side
     f(
-      'R1 Live strip',
-      'A strip says what is switched on; card payments read Live only on Stripe’s word, no date promised',
+      'R1 What is on',
+      'Set up says what is switched on; card payments read Live only on Stripe’s word, no date promised',
       [
         'src:export function moneyLive',
-        'src:function mnLiveStrip',
+        'src:function mnSetMore',
         'test:card payments wait without a date',
         'test:only on Stripe',
       ],
@@ -296,10 +296,21 @@ export default {
       'src:function mnEmptyHtml',
       'test:three ways to start',
     ]),
-    f('R1 Phone header', 'On a phone the header is More and Log a payment, and fits at 320', [
-      'src:function mnHeadPhone',
-      'test:the header fits at 320',
+    // three tabs (29 December 2026, the Finance section of the flow analysis)
+    f('T1 Three tabs', 'This month, Renewals and Results, each with one main button; nothing behind a switch', [
+      'src:const MN_TABS',
+      'src:function mnTabsHtml',
+      'src:function mnMainBtn',
     ]),
+    f('T1 Three tabs', 'Set up is one button: bring in, payment details, who sees their term, card payments, Stripe', [
+      'src:function mnSetMore',
+      'src:export function moneySetup',
+    ]),
+    f('T1 Three tabs', 'Who has paid this month is listed under who has not; a name opens that client’s term', [
+      'src:function mnPaidCard',
+      'src:function mnName',
+    ]),
+    f('T1 Three tabs', 'Renew starts from any client with an end to their term', ['src:A.mnRenewPick']),
     f('R2 This month', 'Everything owed before the month ends, each ticked off with one press, with Undo', [
       'sql:function public\\.money_owed_ahead',
       'src:export function monthRows',

@@ -14,6 +14,7 @@
    "Remind" only opens the conversation with words to start from, unsent; a sample is shown only when asked,
    marked Sample, and kept on this device. */
 const MNS = {
+  tab: 'month', // the open tab: month, renew or results
   per: 30, // renewals shown this many days ahead
   f: 'all', // the payments' filter
   q: '', // the payments' search
@@ -56,27 +57,7 @@ const mnSum = (rows, f) => {
 };
 const mnFirst = n => esc(String(n || 'A client').split(' ')[0]);
 
-/* ---------- the page ---------- */
-function mnHeadRight() {
-  if (!trmCash() || !trmServer()) return '';
-  if (!coDesk()) return mnHeadPhone();
-  return `<div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="mnImport" id="mnImportB">Bring in</button><button class="btn sm ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
-}
-function mnPageBody() {
-  if (!trmCash() || !trmServer()) return '';
-  trmWant();
-  if (!TRN.at && !MNS.sample)
-    return `<div id="mnBody" class="stack"><section class="card"><div class="busy"><div class="spinner"></div>Reading what you logged</div></section></div>`;
-  const D = mnData(),
-    d = today(),
-    none = !D.terms.length && !D.pays.length && !D.owed.length;
-  if (none) return mnEmptyHtml();
-  return `<div id="mnBody" class="stack">${
-    D.sample
-      ? `<section class="card between" id="mnSampleBar"><span class="small"><span class="pill">Sample</span> Made-up figures from the Sample clients, on this device only. None of it is counted.</span><button class="btn sm ghost" data-act="mnSample">Put the sample away</button></section>`
-      : ''
-  }${mnTiles(D, d)}${mnMonthCard(D)}${mnNeeds(D, d)}${typeof mndRiskCard === 'function' ? mndRiskCard(D, d) : ''}${mnComingCard(D)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}${D.sample ? '' : mnCardsCard()}${typeof mndStripeCard === 'function' ? mndStripeCard(D) : ''}</div>`;
-}
+/* the page itself, its three tabs and its header are in 08vy-moneytabs.js */
 A.mnSample = () => {
   MNS.sample = !MNS.sample;
   render();
@@ -107,7 +88,6 @@ function mnTiles(D, d) {
     )}</div><p class="tiny muted">What you typed in, and anything Stripe took for you. A payment is missed three days after its day. Coach Command counts the same.</p></section>`;
 }
 
-/* what needs a look, made by rules: a payment that looks missed, a term ending with nothing recorded */
 /* packs of sessions (B3) that are used up, past their date or running out: from the coach's own record, never a sample's */
 function mnPackRows(D, d) {
   if (D.sample || typeof packState !== 'function') return [];
@@ -133,8 +113,10 @@ function mnPackRows(D, d) {
     })
     .filter(Boolean);
 }
+/* what needs a look besides the list to tick off: said they paid, agreements, packs. A payment that looks missed is a
+   late row of that list, and a term ending is a row of Renewals */
 function mnNeeds(D, d) {
-  const rows = moneyAlerts(D.terms, D.owed, d),
+  const rows = mnMissedLeft(D, d),
     packs = mnPackRows(D, d),
     more = mnMoreNeeds(D);
   if (!rows.length && !packs.length && !more.n) return '';
@@ -147,22 +129,8 @@ function mnNeeds(D, d) {
   return `<section class="card stack" id="mnNeeds"><div class="between"><h2>Needs a look</h2><span class="pill gold">${rows.length + packs.length + more.n}</span></div><div class="mn-list">${more.html}${packHtml}${rows
     .slice(0, 12)
     .map(a => {
-      const c = trmClientOf(a.ref || ''),
-        t = a.k === 'missed' ? null : D.terms.find(x => x.id === a.id),
-        btns =
-          a.k === 'missed'
-            ? (c && c.kind === 'live' && !D.sample
-                ? `<button class="btn sm ghost" data-act="mnRemind" data-c="${esc(c.id)}">${ic('chat')} Remind</button>`
-                : '') +
-              (c && !D.sample
-                ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>`
-                : a.lead && !D.sample
-                  ? `<button class="btn sm" data-act="slOpen" data-lead="${esc(a.lead)}">Open in Sales</button>`
-                  : '')
-            : t
-              ? `<button class="btn sm" data-act="mnOutcome" data-id="${esc(t.id)}">What happened?</button>`
-              : '';
-      return `<div class="mn-r" data-k="${a.k}"><span class="grow"><b>${esc(a.name || 'A client')}</b><span class="small muted">${esc(a.words)} · ${esc(a.k === 'missed' ? 'due ' + mnFmt(a.day) : 'ends ' + mnFmt(a.day))}</span></span><span class="row mn-b">${btns}</span></div>`;
+      const c = trmClientOf(a.ref || '');
+      return `<div class="mn-r" data-k="${a.k}"><span class="grow">${mnName(a.ref, a.name, D)}<span class="small muted">${esc(a.words)} · due ${esc(mnFmt(a.day))}</span></span><span class="row mn-b">${mnChaseBtns(a.ref, a.lead, D)}${c && !D.sample ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}</span></div>`;
     })
     .join('')}</div></section>`;
 }
@@ -188,8 +156,17 @@ A.mnRemind = ({ c: id }) => {
 function mnRenewals(D, d) {
   const rows = renewRows(D.terms, d, MNS.per),
     any = D.terms.some(t => t.kind !== 'rolling');
-  if (!any) return '';
-  return `<section class="card stack" id="mnRenew" data-tour="money.renew"><div class="between"><h2>Renewals</h2><div class="seg" role="tablist" aria-label="How far ahead">${[
+  if (!any)
+    return `<section class="card stack" id="mnRenewNone"><h2>No term with an end yet</h2><p class="small muted">Give a client a term of so many weeks or months and it shows here before it ends, so you can agree what happens next.${D.terms.length ? ' A rolling term carries on until you change it.' : ''}</p>${D.sample ? '' : `<button class="btn sm ghost" data-act="trmEditAny" style="align-self:flex-start">Set a term</button>`}</section>`;
+  const rate = renewalRate(D.terms, addDays(d, -90), d),
+    roll = D.terms.filter(t => t.kind === 'rolling' && activeOn(t, d)).length,
+    foot = [
+      rate ? `${Math.round(rate.v * 100)}% of the last ${rate.n} terms that ended were renewed.` : '',
+      roll ? `${roll} on a rolling term, which has no end, so not listed.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  return `<section class="card stack" id="mnRenew" data-tour="money.renew"><div class="between mn-rh"><h2>Renewals</h2><div class="seg" role="tablist" aria-label="How far ahead">${[
     30, 60, 90,
   ]
     .map(
@@ -201,11 +178,11 @@ function mnRenewals(D, d) {
       ? `<div class="mn-list">${rows
           .map(t => {
             const b = renewBand(t, d);
-            return `<div class="mn-r"><span class="grow"><b>${esc(t.name || 'A client')}</b><span class="small muted">${esc(termWords(t, mnFmt))}${t.fee ? ' · ' + esc(feeWords(t)) : ''}${t.outcome === 'talk' ? ' · Talking about it' + (t.follow_on ? ', back to it ' + esc(mnFmt(t.follow_on)) : '') : ''}</span></span>${b === 'over' ? '<span class="pill bad">Passed</span>' : b === '7' ? '<span class="pill gold">This week</span>' : ''}<span class="row mn-b">${!D.sample && typeof mndDraftBtn === 'function' ? mndDraftBtn(t) : ''}<button class="btn sm" data-act="mnOutcome" data-id="${esc(t.id)}">What happened?</button></span></div>`;
+            return `<div class="mn-r"><span class="grow">${mnName(t.client_ref, t.name, D)}<span class="small muted">${esc(termWords(t, mnFmt))}${t.fee ? ' · ' + esc(feeWords(t)) : ''}${t.outcome === 'talk' ? ' · Talking about it' + (t.follow_on ? ', back to it ' + esc(mnFmt(t.follow_on)) : '') : ''}</span></span>${b === 'over' ? '<span class="pill bad">Passed</span>' : b === '7' ? '<span class="pill gold">This week</span>' : ''}<span class="row mn-b">${!D.sample && typeof mndDraftBtn === 'function' ? mndDraftBtn(t) : ''}<button class="btn sm" data-act="mnOutcome" data-id="${esc(t.id)}">What happened?</button></span></div>`;
           })
           .join('')}</div>`
       : `<p class="small muted">Nobody's term ends in the next ${MNS.per} days without an answer recorded.</p>`
-  }</section>`;
+  }${foot ? `<p class="tiny muted" id="mnRenewFoot">${esc(foot)}</p>` : ''}</section>`;
 }
 A.mnPer = ({ n }) => {
   MNS.per = +n || 30;
@@ -251,7 +228,7 @@ function mnPayRows(D) {
   return `<div class="trm-pays">${shown
     .map(
       p =>
-        `<div class="trm-p"><span class="grow"><b>${esc(trmWho(p))}</b><span class="small muted">${esc(mnFmt(p.paid_on))} · ${esc(TRM_KIND[p.kind] || 'Payment')}${p.src === 'stripe' ? ' · From Stripe' : how[p.how] ? ' · ' + esc(how[p.how]) : ''}${p.ref && p.kind !== 'sale' ? ' · Ref ' + esc(p.ref) : ''}</span></span><b class="tn">${esc(amountWords(p.amount, p.currency))}</b>${typeof mndPayBtns === 'function' ? mndPayBtns(p, D) : ''}</div>`,
+        `<div class="trm-p"><span class="grow">${mnName(p.client_ref, trmWho(p), D)}<span class="small muted">${esc(mnFmt(p.paid_on))} · ${esc(TRM_KIND[p.kind] || 'Payment')}${p.src === 'stripe' ? ' · From Stripe' : how[p.how] ? ' · ' + esc(how[p.how]) : ''}${p.ref && p.kind !== 'sale' ? ' · Ref ' + esc(p.ref) : ''}</span></span><b class="tn">${esc(amountWords(p.amount, p.currency))}</b>${typeof mndPayBtns === 'function' ? mndPayBtns(p, D) : ''}</div>`,
     )
     .join(
       '',
@@ -280,7 +257,7 @@ function mnByClient(D, d) {
     .slice(0, 60)
     .map(r => {
       const c = trmClientOf(r.ref);
-      return `<div class="mn-tr" role="row"><span role="cell">${c && !D.sample ? `<button class="link" data-act="coClient" data-id="${esc(c.id)}">${esc(r.name || c.name)}</button>` : esc(r.name || (c && c.name) || 'A client')}${r.left ? ' <span class="pill">Left</span>' : r.paused ? ' <span class="pill gold">Fee paused</span>' : ''}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Paid in all">${esc(mnMoney(r.paid) || '–')}</span><span role="cell" class="tn" data-h="Owed">${esc(mnMoney(r.out) || 'Nothing')}${r.missed ? ' <span class="pill bad">Late</span>' : ''}</span></div>`;
+      return `<div class="mn-tr" role="row"><span role="cell">${c && !D.sample ? `<button class="link" data-act="mnTo" data-id="${esc(c.id)}">${esc(r.name || c.name)}</button>` : esc(r.name || (c && c.name) || 'A client')}${r.left ? ' <span class="pill">Left</span>' : r.paused ? ' <span class="pill gold">Fee paused</span>' : ''}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Paid in all">${esc(mnMoney(r.paid) || '–')}</span><span role="cell" class="tn" data-h="Owed">${esc(mnMoney(r.out) || 'Nothing')}${r.missed ? ' <span class="pill bad">Late</span>' : ''}</span></div>`;
     })
     .join('')}</div></section>`;
 }
@@ -362,7 +339,7 @@ function mnOutHtml(t) {
       )}</select></label></div>
       <p class="tiny muted">The next term starts the day this one ends, so nothing is counted twice. A new fee keeps the old one with its dates.</p>`
         : o.k === 'talk'
-          ? `<label class="f">Come back to it on<input class="inp" type="date" id="mnOutFollow" value="${esc(o.follow)}" data-on="mnOutF"></label><p class="tiny muted">It stays in Renewals and comes back to Needs a look on that day.</p>`
+          ? `<label class="f">Come back to it on<input class="inp" type="date" id="mnOutFollow" value="${esc(o.follow)}" data-on="mnOutF"></label><p class="tiny muted">It stays in Renewals and comes back to your To do on that day.</p>`
           : `<label class="f">Why<select class="inp" id="mnOutWhy" data-on="mnOutF">${opt(LEFT_WHY, o.why)}</select></label><p class="tiny muted">Their term runs to its end as agreed. End the coaching from their Set up when it is over.</p>`
     }
     <p class="tiny muted">Only you see this. Nothing is sent to them.</p>`;
@@ -515,7 +492,7 @@ function mnQueueRows() {
         what: a.words,
         why: a.k === 'missed' ? 'Due ' + mnFmt(a.day) : 'Term ends ' + mnFmt(a.day),
         go: a.k === 'missed' ? 'Finance' : a.k === 'over' ? 'What happened?' : 'Renewal',
-        act: a.k === 'missed' ? `data-act="mnOpen"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
+        act: a.k === 'missed' ? `data-act="mnOpen" data-v="month"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
       };
     }),
   );
@@ -539,6 +516,7 @@ function mnBellRows() {
       who: (trmClientOf(a.ref || '') || {}).name || a.name || 'A client',
       s: a.words,
       go: 'money',
+      v: a.k === 'missed' ? 'month' : 'renew',
     })),
   );
 }
@@ -607,17 +585,17 @@ if (typeof ATTN_MORE !== 'undefined') ATTN_MORE.push(mnAttn);
 if (typeof HO_MORE !== 'undefined') HO_MORE.push(trmHandRow);
 
 /* ---------- B4: by offer. Sales keeps the list; a term names one by its id, so a name changed in Sales is the name
-   here. "No offer" holds the rest, so the rows add up to the page's own figures. Drawn only once Sales has an offer. ---------- */
+   here. "No package" holds the rest, so the rows add up to the page's own figures. Drawn only once Sales has an offer. ---------- */
 function mnByOffer(D, d) {
   if (!(D.offers || []).length || !D.terms.length) return '';
   const rows = byOffer(D.terms, D.offers, d, addDays(d, -365), d);
   if (!rows.some(r => r.id)) return '';
-  return `<section class="card stack" id="mnByOffer"><div class="between"><h2>By offer</h2><span class="pill">${D.sample ? 'Sample' : 'Typed in'}</span></div><div class="mn-tab" role="table"><div class="mn-th" role="row"><span role="columnheader">Offer</span><span role="columnheader">Clients now</span><span role="columnheader">A month now</span><span role="columnheader">Renewed, last year</span></div>${rows
+  return `<section class="card stack" id="mnByOffer"><div class="between"><h2>By package</h2><span class="pill">${D.sample ? 'Sample' : 'Typed in'}</span></div><div class="mn-tab" role="table"><div class="mn-th" role="row"><span role="columnheader">Package</span><span role="columnheader">Clients now</span><span role="columnheader">A month now</span><span role="columnheader">Renewed, last year</span></div>${rows
     .map(
       r =>
         `<div class="mn-tr" role="row" data-offer="${esc(r.id)}"><span role="cell">${esc(r.n)}</span><span role="cell" class="tn" data-h="Clients now">${r.clients}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Renewed, last year">${r.rate ? Math.round(r.rate.v * 100) + '% of ' + r.rate.n : '–'}</span></div>`,
     )
     .join(
       '',
-    )}</div><p class="tiny muted">Offers are the ones you set up in Sales, and a term names one from its Billing. A renewal rate shows once five terms of an offer have come to their end.</p></section>`;
+    )}</div><p class="tiny muted">Packages are the ones you set up in Sales, and a term names one from its Billing. A renewal rate shows once five terms of a package have come to their end.</p></section>`;
 }

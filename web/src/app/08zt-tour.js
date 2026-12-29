@@ -23,6 +23,7 @@ const TU = {
   n: 0, // goes up with every step shown, so a wait that has been overtaken stops
   raf: 0,
   seen: [], // the steps shown this run, for the tests
+  money: false, // the Finance chapter switched its sample figures on
   sales: false, // the Sales chapter switched the sample pipeline on
 };
 const tuOn = () => guided();
@@ -109,6 +110,15 @@ async function tuSales(then) {
   if (S.tab !== 'biz') A.tab({ tab: 'biz' });
   SLS.open = '';
   then();
+}
+/* Finance for the tour, on its sample figures: a coach's own clients and amounts are never under a tour card */
+function tuMoney(/** @type {string} */ v) {
+  closeAll();
+  if (!MNS.sample) {
+    TU.money = true;
+    MNS.sample = true;
+  }
+  A.mnOpen({ v });
 }
 const TOUR_GO = {
   'co.home': () => tuHome(),
@@ -221,10 +231,9 @@ const TOUR_GO = {
     if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
     if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'capture') A.mkV({ v: 'capture' });
   },
-  'co.money': () => {
-    closeAll();
-    if (S.tab !== 'money') A.tab({ tab: 'money' });
-  },
+  'co.money': () => tuMoney('month'),
+  'co.moneyRenew': () => tuMoney('renew'),
+  'co.moneyResults': () => tuMoney('results'),
   // a Sample client's Billing, where their term and fee are
   'co.term': () => {
     if (!($('#chHd') && CC)) TOUR_GO['co.client']();
@@ -468,6 +477,13 @@ function tuEnd() {
   if (TU.sales) {
     TU.sales = false;
     if (typeof SLS === 'object' && SLS.sample) A.slSampleOff();
+  }
+  // and so do Finance's sample figures
+  if (TU.money) {
+    TU.money = false;
+    MNS.sample = false;
+    MNS.tab = 'month';
+    if (S.tab === 'money') render();
   }
 }
 function tuFinish() {

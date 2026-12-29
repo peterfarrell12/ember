@@ -209,20 +209,22 @@ test('round 3: Money, Ember AI and Team have Set up, and so does Community from 
   }
 });
 
-test('Money ticks from terms and payments typed in; card payments are a row only where they can be switched on', () => {
+test('Money ticks from terms and payments typed in; card payments say so while they are not open', () => {
   assert.deepEqual(
     moneySetup({}).map(r => r.k),
-    ['terms', 'pays', 'how'],
+    ['terms', 'pays', 'how', 'shown', 'cards'],
   );
   const by = f => Object.fromEntries(moneySetup(f).map(r => [r.k, r.done]));
   assert.deepEqual(by({ terms: 2, pays: 1, connect: true, cards: true, offers: 1, how: true }), {
     terms: true,
     pays: true,
     how: true,
+    shown: false,
     cards: true,
     offers: true,
   });
   assert.ok(setupCount(moneySetup({ terms: 1, pays: 1, connect: true })).all, 'card payments are to make it yours');
+  assert.equal(moneySetup({}).find(r => r.k === 'cards').go, 'Not open yet');
   // no amount is ever in a row's words
   assert.ok(!moneySetup({ connect: true }).some(r => /€|\d/.test(r.t + r.s)));
 });
