@@ -443,7 +443,7 @@ function bkStayCard(m) {
     )
     .join(
       '',
-    )}</div><p class="tiny muted">People who became clients from Sales, and how many were still coaching three months after they started. A share is shown from five up.</p><button class="link" data-act="slOpen" data-view="report">Open the report in Sales</button></section>`;
+    )}</div><p class="tiny muted">People who became clients from Sales, and how many were still coaching three months after they started. A share is shown from five up.</p><button class="link" data-act="slOpen" data-view="report" data-rest="1">Open the report in Sales</button></section>`;
 }
 const BK_WHY = [
   ['done', 'Reached their goal'],

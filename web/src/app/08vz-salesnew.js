@@ -568,7 +568,7 @@ function snLead(l) {
         ? `<div class="sn-more stack" id="snDetails">${slJourney(l, one)}${slGlance(l, one)}${slcLeadCard(l)}${SLS.sample ? '' : callWordsCard('lead', l.id)}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l).replace('<details', '<details open')}${slPeople(l)}${slEnd(l)}</div>`
         : ''
     }`;
-  return `<div class="sn-lead stack" id="slOne" data-id="${esc(l.id)}">${slWorkBar(l)}${head}${slDesk() ? '' : slSampleNote()}${snStrip(l, one)}${won ? slaTrackCard(l) + slxSaleCard(l) : ''}${slTimeline(l, one)}${slnLadder(l)}${talk}${slnNextStrip(l)}${quick}${planned}${details}${slActBar(l)}</div>`;
+  return `<div class="sn-lead stack" id="slOne" data-id="${esc(l.id)}">${slWorkBar(l)}${head}${slDesk() ? '' : slSampleNote()}${snStrip(l, one)}${won ? slaTrackCard(l) + slxSaleCard(l) : ''}${slTimeline(l, one)}${slnLadder(l)}${talk}${slnNextStrip(l)}${quick}${planned}${typeof mkSetLeadRow === 'function' ? mkSetLeadRow(l) : ''}${details}${slActBar(l)}</div>`;
 }
 /* where the words in the box are said: what they chose for this person, the app just opened, the last place either
    side wrote, then the first way there is to write to them. A number alone is not taken for WhatsApp. */

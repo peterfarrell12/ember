@@ -208,8 +208,11 @@ A.slOpen = (d = {}) => {
   closeAll();
   SLS.open = '';
   if (d.lead) SLS.open = d.lead;
-  else if (d.view) SLS.view = d.view;
-  else {
+  else if (d.view) {
+    SLS.view = d.view;
+    // what they came for is under Everything else in Results
+    if (d.rest) SNW.more = true;
+  } else {
     SLS.f = {};
     for (const k of ['stage', 'from', 'to', 'who', 'src', 'tag', 'link', 'linkName']) if (d[k]) SLS.f[k] = d[k];
     if (d.quiet) SLS.f.quiet = true;
