@@ -989,7 +989,7 @@ const CK_GO = [
   ['hbs', 'Habits', 'check'],
   ['biz', 'Sales: leads, pipeline, follow-ups', 'flag'],
   ['mkt', 'Marketing: your page, links and sources, email campaigns, contacts', 'flag'],
-  ['money', 'Money: who is paying, income', 'chart'],
+  ['money', 'Finance: who is paying, money in', 'chart'],
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],

@@ -66,7 +66,7 @@ A.mnCards = () => {
   const r = moneyLive(mnLiveFacts()).find(x => x.k === 'cards');
   if (r && r.w !== 'Not open yet' && r.w !== 'Checking' && payHere()) return A.payHome && A.payHome();
   openSheet(
-    `${sh('Card payments in Ember')}<div class="sheet-b stack" id="mnCardsB"><p class="small">${esc(CARDS_NOT_OPEN)}</p><p class="small muted">When they are switched on, you connect a Stripe account of your own and clients pay you directly. Ember never holds the money and takes no cut. Until then, every payment you log here counts the same in Money and Coach Command.</p><button class="btn" data-act="trmPayAny">Log a payment</button></div>`,
+    `${sh('Card payments in Ember')}<div class="sheet-b stack" id="mnCardsB"><p class="small">${esc(CARDS_NOT_OPEN)}</p><p class="small muted">When they are switched on, you connect a Stripe account of your own and clients pay you directly. Ember never holds the money and takes no cut. Until then, every payment you log here counts the same in Finance and Coach Command.</p><button class="btn" data-act="trmPayAny">Log a payment</button></div>`,
   );
 };
 /* who sees their term: every client with an account in one list, each with the switch from their Billing */
@@ -184,7 +184,7 @@ function mnMoreNeeds(D) {
 
 /* ---------- round 1: the empty page and the phone's header ---------- */
 function mnEmptyHtml() {
-  return `<div id="mnBody" class="stack"><section class="card stack" id="mnEmpty"><h2>Start with one of these</h2><p class="small muted">Money is what each client pays you and when. Only you see it, and every amount is your own typing until card payments are switched on.</p><div class="mn-starts">
+  return `<div id="mnBody" class="stack"><section class="card stack" id="mnEmpty"><h2>Start with one of these</h2><p class="small muted">Finance is what each client pays you and when. Only you see it, and every amount is your own typing until card payments are switched on.</p><div class="mn-starts">
     <button class="mn-start" data-act="trmEditAny" id="mnStartTerm"><b>Give a client a fee</b><span class="small muted">What they pay, how often, for how long. Ember then says what is owed and who renews.</span></button>
     <button class="mn-start" data-act="trmPayAny" id="mnStartPay"><b>Log a payment</b><span class="small muted">Something a client paid you, by bank, card, cash or Revolut.</span></button>
     <button class="mn-start" data-act="mnImport" id="mnStartImp"><b>Bring in past payments</b><span class="small muted">A bank statement or Stripe export as CSV, read on this device.</span></button>
@@ -195,7 +195,7 @@ function mnHeadPhone() {
 }
 A.mnMore = () => {
   openSheet(
-    `${sh('Money')}<div class="sheet-b stack" id="mnMoreS"><button class="btn ghost" data-act="mnMonth">This month</button><button class="btn ghost" data-act="mnImport" id="mnImportB">Bring in past payments</button><button class="btn ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn ghost" data-act="mnHow">Your payment details</button></div>`,
+    `${sh('Finance')}<div class="sheet-b stack" id="mnMoreS"><button class="btn ghost" data-act="mnMonth">This month</button><button class="btn ghost" data-act="mnImport" id="mnImportB">Bring in past payments</button><button class="btn ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn ghost" data-act="mnHow">Your payment details</button></div>`,
   );
 };
 

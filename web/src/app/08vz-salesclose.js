@@ -912,7 +912,7 @@ function slxOffDraw() {
   const cash = slxCash(),
     pk = libOn() && LIB.items ? pkgList() : [],
     progs = coachingOn() ? ciProgs() : [];
-  box.innerHTML = `<p class="small muted">Each package is something a lead can say yes to. Money reads the same list for a client's term. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the phase and programme they start on. Nothing here is shown to a lead unless you put a package on a page of its own.</p>
+  box.innerHTML = `<p class="small muted">Each package is something a lead can say yes to. Finance reads the same list for a client's term. Choosing one when you win a sale fills in its name${cash ? ', what it is worth and how it is paid' : ''}, and the phase and programme they start on. Nothing here is shown to a lead unless you put a package on a page of its own.</p>
     ${
       SLX.off.length
         ? SLX.off
@@ -934,7 +934,7 @@ function slxOffDraw() {
                 )
                 .join('')}</select></label></div>
               <div class="sl-two"><label class="f">Their fee once they start, if any<input class="inp" data-on="slxOffF" data-i="${i}" data-k="fee" inputmode="decimal" maxlength="10" value="${esc(o.fee || '')}" placeholder="None"></label><label class="f">Paid<select class="inp" data-on="slxOffF" data-i="${i}" data-k="every">${TERM_EVERY.map(([k, w]) => `<option value="${k}" ${k === (o.every || 'month') ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label></div>
-              <p class="tiny muted">The fee fills in their term in Money when you invite them from a sale. Leave it empty if the sale above is all they pay.</p>`
+              <p class="tiny muted">The fee fills in their term in Finance when you invite them from a sale. Leave it empty if the sale above is all they pay.</p>`
                   : ''
               }
               ${slxPayLinkOn() ? `<label class="f">Your payment link for it, if you have one<input class="inp" data-on="slxOffF" data-i="${i}" data-k="pay" type="url" maxlength="280" autocapitalize="none" value="${esc(o.pay || '')}" placeholder="https://"></label><p class="tiny muted">A link of your own, such as Stripe, PayPal or Revolut. Ember takes no payment: you copy it from the sale and paste it to them.</p>` : ''}

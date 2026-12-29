@@ -484,7 +484,7 @@ function slFoot() {
   if (!SLS.sample && slOwner() && coachingOn() && typeof mkPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="page">${ic('flag')} Your page</button>`);
   if (!SLS.sample && slOwner() && coachingOn() && !isNative() && typeof moneyPage !== 'function')
-    links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Money</button>`);
+    links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Finance</button>`);
   // the owner's stages, booking, what you sell and scripts are on the Setup page (Set up in the header)
   if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   return links.length ? `<div class="sl-foot">${links.join('')}</div>` : '';

@@ -464,7 +464,7 @@ function trmOutcomeLine(c, t) {
 /* ---------- Sales' hand-over card: a prompt to set the term from the sale (the Clients area draws it) ---------- */
 function trmHandRow(c) {
   if (!trmCan(c) || c.kind === 'sample' || !trmCash() || !TRN.at || termOf(c)) return '';
-  return `<div class="row mn-hand" id="trmHand" style="gap:var(--s2);flex-wrap:wrap"><span class="small grow">No term or fee set for ${mnFirst(c.name)} yet. Money counts what is owed after their payment plan from it.</span><button class="btn sm" data-act="trmEdit" data-c="${esc(c.id)}">Set their term</button></div>`;
+  return `<div class="row mn-hand" id="trmHand" style="gap:var(--s2);flex-wrap:wrap"><span class="small grow">No term or fee set for ${mnFirst(c.name)} yet. Finance counts what is owed after their payment plan from it.</span><button class="btn sm" data-act="trmEdit" data-c="${esc(c.id)}">Set their term</button></div>`;
 }
 
 /* ---------- ending the coaching: why they left, asked once ---------- */
@@ -514,7 +514,7 @@ function mnQueueRows() {
         tone: a.k === 'missed' || a.k === 'over' ? 'gold' : '',
         what: a.words,
         why: a.k === 'missed' ? 'Due ' + mnFmt(a.day) : 'Term ends ' + mnFmt(a.day),
-        go: a.k === 'missed' ? 'Money' : a.k === 'over' ? 'What happened?' : 'Renewal',
+        go: a.k === 'missed' ? 'Finance' : a.k === 'over' ? 'What happened?' : 'Renewal',
         act: a.k === 'missed' ? `data-act="mnOpen"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
       };
     }),
@@ -560,12 +560,12 @@ A.mnCsv = ({ k }) => {
 /* ---------- an Ember admin: what is live for money (Settings, Account). It switches nothing ---------- */
 const mnAdminRow = () =>
   coachingOn() && WEB.admin
-    ? stLink('mnAdmin', 'Money: what is live', 'Plans, payments and typed money, counted', 'Admin')
+    ? stLink('mnAdmin', 'Finance: what is live', 'Plans, payments and typed money, counted', 'Admin')
     : '';
 A.mnAdmin = async () => {
   if (!WEB.admin && !trmStand()) return;
   MNS.adm = null;
-  openSheet(`${sh('Money: what is live')}<div class="sheet-b stack" id="mnAdm">${mnAdmHtml()}</div>`, true);
+  openSheet(`${sh('Finance: what is live')}<div class="sheet-b stack" id="mnAdm">${mnAdmHtml()}</div>`, true);
   try {
     MNS.adm = (await trmRpc('money_admin_state')) || {};
   } catch (e) {

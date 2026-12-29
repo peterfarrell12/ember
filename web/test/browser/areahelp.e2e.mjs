@@ -146,7 +146,7 @@ const stands = {
   ].join('\n;\n'),
 };
 const AREAS3 = [
-  ['money', 'money', 'Money', ['A fee and a term for each client', 'Log a payment']],
+  ['money', 'money', 'Finance', ['A fee and a term for each client', 'Log a payment']],
   ['ai', 'ai', 'Ember AI', ['How you write', 'Your business, in a few lines', 'Words you never use']],
   ['team', 'team', 'Team', ['Start your team', 'Invite a coach', 'A setter or closer']],
 ];
@@ -172,7 +172,7 @@ for (const [tab, a, name, rows] of AREAS3)
     await act(d3, 'close');
   });
 for (const [tab, name] of [
-  ['money', 'Money'],
+  ['money', 'Finance'],
   ['ai', 'Ember AI'],
   ['team', 'Team'],
   ['mkt', 'Marketing'],

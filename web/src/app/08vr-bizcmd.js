@@ -447,7 +447,7 @@ function bkStayCard(m) {
 }
 const BK_WHY = [
   ['done', 'Reached their goal'],
-  ['money', 'Money'],
+  ['money', 'Finance'],
   ['time', 'No time'],
   ['fit', 'Not the right fit'],
   ['other', 'Another coach or app'],
@@ -496,13 +496,13 @@ function bkSoonCard(m) {
   if (!soon.length) return '';
   return `<section class="card bk-c" id="bkSoon"><h3>Figures still to come</h3><p class="small muted">${esc(
     soon.map(f => f.n).join(', '),
-  )} are counted from Sales and Money once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p></section>`;
+  )} are counted from Sales and Finance once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p></section>`;
 }
 
 /* the first time: what to do to make the half yours */
 function bkStartCard(m) {
   if (m.tg.length || bkRec().started) return '';
-  return `<section class="card bk-start" id="bkStart"><h3>Make it yours</h3><ol class="small"><li><button class="link" data-act="bkTargets">Set your first targets</button>, so each figure says whether it is on target</li>${m.real.leads && m.real.leads.v ? '' : `<li><button class="link" data-act="tab" data-tab="biz">Add your enquiries</button>, so leads and where they came from are counted</li>`}<li>Enter what each client pays, once Money is ready, for recurring income and renewals</li></ol><div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See it with sample figures'}</button><button class="link" data-act="bkStartHide">Not now</button></div></section>`;
+  return `<section class="card bk-start" id="bkStart"><h3>Make it yours</h3><ol class="small"><li><button class="link" data-act="bkTargets">Set your first targets</button>, so each figure says whether it is on target</li>${m.real.leads && m.real.leads.v ? '' : `<li><button class="link" data-act="tab" data-tab="biz">Add your enquiries</button>, so leads and where they came from are counted</li>`}<li>Enter what each client pays, once Finance is ready, for recurring income and renewals</li></ol><div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See it with sample figures'}</button><button class="link" data-act="bkStartHide">Not now</button></div></section>`;
 }
 A.bkStartHide = () => {
   bkRec().started = 1;
