@@ -27,6 +27,8 @@
    salesNew   on (the owner's word, 29 December 2026). The simpler Sales (08vz-salesnew.js, approved 22 December
               2026): Leads, Calls and Results. One device can go back to the older Sales with ?try=off and forward
               again with ?try=sales, until the older screens are taken out.
+   marketingNew  on (the same word, the same day). The simpler Marketing (08vz-mktnew.js and 08vz-mktpage.js): Promote
+              and My page. One device can go back with ?try=off and forward again with ?try=marketing.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -43,6 +45,7 @@ export const FEATURES = {
   cmRevPush: false,
   renewTalk: false,
   salesNew: true,
+  marketingNew: true,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

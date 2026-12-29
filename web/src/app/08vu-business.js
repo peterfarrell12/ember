@@ -106,7 +106,7 @@ A.bzOpen = async (d, el) => {
   el.disabled = true;
   try {
     const api = await cgApi();
-    await api.savePage({ ...p, open });
+    await api.savePage({ ...((await api.myPage()) || p), open });
     CG.page = await api.myPage();
     // the page's address travels with the coach's name to each client only while it takes applications
     for (const l of CG.clients.filter(x => x.client_id && x.status !== 'invited'))

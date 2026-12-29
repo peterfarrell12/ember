@@ -6,6 +6,8 @@
 // Marketing, with Instagram API with Instagram Login and the permissions instagram_business_basic,
 // instagram_business_manage_messages and instagram_business_manage_comments. Meta sends notices of comments only once
 // the app is Live with Advanced Access to that last one, and only for a public account. The secrets are never in the app or in git:
+// Posting by itself (coach_posts, 20270521100000_coach_posts.sql) also needs instagram_business_content_publish, with
+// Advanced Access, on the same app; the database's clock calls this function with x-ember-cron when a post is due.
 //   IG_APP_ID, IG_APP_SECRET, IG_VERIFY_TOKEN (any long random string, typed into the app's webhook settings too)
 // Register this function's own address as both the OAuth redirect and the webhook callback, subscribed to messages and comments:
 //   https://<project>.supabase.co/functions/v1/instagram
@@ -47,6 +49,12 @@ const handler = createHandler({
     if (error) throw error;
     return data;
   },
+  async cronOk(secret: string) {
+    const { data, error } = await admin.rpc("automations_secret_ok", { p: String(secret || "") });
+    return !error && data === true;
+  },
+  // Instagram fetches a post's picture itself, so it is one of the coach's own in the public bucket
+  picUrl: (path: string) => SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/mail-pictures/" + path,
   states: {
     async put(state: string, ws: string, back: string) {
       await admin.from("ig_states").delete().lt("created_at", new Date(Date.now() - 3600000).toISOString());
@@ -88,6 +96,11 @@ Deno.serve(async (req) => {
   if (sig) {
     const raw = await req.text();
     const r = await handler.notice(raw, sig);
+    return json(r.status, r.body);
+  }
+  const cron = req.headers.get("x-ember-cron");
+  if (cron) {
+    const r = await handler.posts(cron);
     return json(r.status, r.body);
   }
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");

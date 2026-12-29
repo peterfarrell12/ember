@@ -3,7 +3,7 @@
 // claim. No network, no database.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, noticeComments, noticeMessages, replyText, signBody, IG_SCOPES } from "../functions/instagram/handler.js";
+import { createHandler, noticeComments, noticeMessages, replyText, signBody, IG_SCOPES, POST_SCOPE } from "../functions/instagram/handler.js";
 
 const SECRET = "app-secret";
 const APP = "https://ember.example/";
@@ -36,6 +36,9 @@ function setup({ ig = {}, db = {}, ready = true } = {}) {
         return v || null;
       },
     },
+    cronOk: async s => s === "cron",
+    picUrl: p => "https://pics.example/" + p,
+    wait: async () => {},
     random: () => "state-0123456789abcdef",
   });
   return { h, calls, rpcs, states };
@@ -277,4 +280,85 @@ test("a comment is answered on the post or privately, only through its claim, gi
   dead = true;
   assert.equal((await say({ how: "priv" })).body.error.code, "unsure");
   assert.equal(rpcs.filter(x => x[0] === "ig_comment_release").length, 1, "one that may have gone is not offered again at once");
+});
+
+const due = (o = {}) => ({
+  ws: "coach-1",
+  piece: "p1",
+  words: "Six places for January.",
+  pic: "u/a.jpg",
+  ig_id: "17841400000000001",
+  username: "coachann",
+  token: "tok",
+  expires_at: new Date(Date.now() + 40 * 864e5).toISOString(),
+  ...o,
+});
+
+test("a due post is claimed, given to Instagram with its picture and published once; only the clock may ask", async () => {
+  let asked = 0;
+  const { h, rpcs, calls } = setup({
+    ig: {
+      "/media_publish": () => [200, { id: "media-1" }],
+      "/17841400000000001/media": () => [200, { id: "box-1" }],
+      "/box-1?fields=status_code": () => [200, { status_code: asked++ ? "FINISHED" : "IN_PROGRESS" }],
+    },
+    db: { coach_post_claim: () => [due()] },
+  });
+  assert.equal((await h.posts("wrong")).status, 401);
+  assert.equal(rpcs.length, 0);
+  assert.deepEqual((await h.posts("cron")).body, { sent: 1, failed: 0 });
+  assert.deepEqual(JSON.parse(calls.find(c => c.url.endsWith("/media")).init.body), {
+    image_url: "https://pics.example/u/a.jpg",
+    caption: "Six places for January.",
+  });
+  assert.equal(calls.filter(c => c.url.includes("media_publish")).length, 1);
+  assert.deepEqual(rpcs.at(-1), ["coach_post_done", { p_ws: "coach-1", p_piece: "p1", p_ok: true, p_why: "" }]);
+});
+
+test("a post that does not go says why, and one that may have gone is not tried again", async () => {
+  const run = async (ig, o) => {
+    const { h, rpcs, calls } = setup({ ig, db: { coach_post_claim: () => [due(o)] } });
+    await h.posts("cron");
+    return { why: rpcs.find(x => x[0] === "coach_post_done")[1].p_why, calls };
+  };
+  assert.equal((await run({}, { expires_at: "2020-01-01T00:00:00Z" })).why, "reconnect");
+  assert.equal((await run({ "/media": () => [400, { error: { code: 10 } }] })).why, "not_allowed");
+  assert.equal((await run({ status_code: () => [200, { status_code: "ERROR" }], "/media": () => [200, { id: "box-1" }] })).why, "picture");
+  const lost = await run({
+    status_code: () => [200, { status_code: "FINISHED" }],
+    media_publish: () => {
+      throw new Error("lost");
+    },
+    "/media": () => [200, { id: "box-1" }],
+  });
+  assert.equal(lost.why, "unsure");
+  assert.equal(lost.calls.filter(c => c.url.includes("media_publish")).length, 1);
+  const says = async (status, out) =>
+    (await run({ status_code: () => [200, { status_code: "FINISHED" }], media_publish: () => [status, out], "/media": () => [200, { id: "box-1" }] })).why;
+  // only a plain refusal is a post that did not go: anything else may be up, and is never called a failure
+  assert.equal(await says(500, { error: { code: 2 } }), "unsure");
+  assert.equal(await says(400, { error: { code: 1 } }), "unsure");
+  assert.equal(await says(502, null), "unsure");
+  assert.equal(await says(200, {}), "unsure");
+  assert.equal(await says(403, { error: { code: 10 } }), "not_allowed");
+});
+
+test("posting is asked for only where it is offered, and is on only where Instagram named it", async () => {
+  const go = async (offered, permissions) => {
+    const { h, rpcs } = setup({
+      ig: {
+        "oauth/access_token": () => [200, { access_token: "short", user_id: "17841400000000001", permissions }],
+        "access_token?grant_type=ig_exchange_token": () => [200, { access_token: "long", expires_in: 5184000 }],
+        "/me?fields=user_id,username": () => [200, { user_id: "17841400000000001", username: "coachann" }],
+        subscribed_apps: () => [200, { success: true }],
+      },
+      db: { ig_state_for: () => ({ offered: true }), coach_post_offered: () => offered },
+    });
+    const u = new URL((await h.handle({ token: "good", body: { ask: "start", back: APP } })).body.url);
+    await h.callback({ code: "c", state: "state-0123456789abcdef" });
+    return [u.searchParams.get("scope").includes(POST_SCOPE), rpcs.find(x => x[0] === "ig_posts_allowed")[1].p_on];
+  };
+  assert.deepEqual(await go(true, [...IG_SCOPES, POST_SCOPE]), [true, true]);
+  assert.deepEqual(await go(true, IG_SCOPES), [true, false]);
+  assert.deepEqual(await go(false, undefined), [false, false]);
 });

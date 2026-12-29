@@ -40,6 +40,11 @@ export default {
     'app/sitepreview',
     'marketing.css',
     'campaigns.css',
+    'app/08vz-mktnew',
+    'app/08vz-mktpage',
+    'app/promos',
+    'app/08vv-calbiz',
+    'marketingnew.css',
   ],
   // one area reading another: a word of the source must be in a file that reads it
   seams: [
@@ -274,5 +279,58 @@ export default {
       ['test:B7: a lead who became a client'],
     ),
     f('B7 Consent', 'Broadcasts and Campaigns each say what the other is for', ['src:castElse', 'src:mkElse']),
+    f('Simpler Marketing', 'Two tabs, Promote and My page, and nothing drawn with nothing behind it', [
+      'src:mqPage',
+      'src:mqPromote',
+      'test:two tabs',
+    ]),
+    f(
+      'Simpler Marketing',
+      'A promotion: a goal, posts, an email and one link, planned by Ember AI from the coach’s words or laid out to write by hand',
+      ['fn:promo_plan', 'src:promoPlanCheck', 'src:planPieces', 'test:a promotion is planned'],
+    ),
+    f(
+      'Simpler Marketing',
+      'Its leads, calls and places filled are Sales’ own figures by its link, and open Sales on those people',
+      ['src:promoFigs', 'src:mqLeadsOf', 'test:a promotion’s link brings a lead'],
+    ),
+    f(
+      'Simpler Marketing',
+      'My page: one list of blocks edited where they stand, the page beside them, hidden, moved and added from one button',
+      ['src:mqMine', 'src:mqAddTo', 'test:blocks are added from one button'],
+    ),
+    f('Simpler Marketing', 'A change to a live page waits for Publish changes', [
+      'src:mqBar',
+      'test:waits for Publish changes',
+    ]),
+    f(
+      'Simpler Marketing',
+      'A post goes to Instagram by itself at its time, once, or the phone reminds the coach',
+      ['sql:coach_post_put', 'src:mqClock', 'test:scheduled; it is on the server'],
+      { off: 'Needs the owner’s Meta app and its approval for publishing' },
+    ),
+    f(
+      'Joined up',
+      'One calendar: follow-ups, sales calls, posts and emails beside clients, with who each belongs to, one area at a time, and the hours people can book',
+      [
+        'src:cclFollows',
+        'src:cclOut',
+        'src:cclFilters',
+        'src:dayHours',
+        'test:a post is opened and moved from the calendar',
+      ],
+    ),
+    f('Joined up', 'Results says what each promotion brought, and its leads open in Sales', [
+      'src:snByPromo',
+      'test:Results says what each promotion brought',
+    ]),
+    f('Joined up', 'A post Ember could not send, or one only the coach can post, is in Needs you on Coach Command', [
+      'src:mqQueueRows',
+      'test:is on Coach Command',
+    ]),
+    f('Joined up', 'Business sits under Clients in the side bar and in More', [
+      'src:jnOn',
+      'test:Business is under Clients',
+    ]),
   ],
 };

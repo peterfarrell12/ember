@@ -113,6 +113,8 @@ function coSidebar() {
     ${teamOn() ? item('team', 'users', 'Team') : ''}`,
         ],
       ];
+    // Business sits under Clients once Sales and Marketing are the simpler ones (the approved plan, round 3)
+    if (jnOn()) groups.splice(1, 0, ...groups.splice(3, 1));
     return sbFrame(
       '',
       `${item('home', 'target', 'Coach Command')}

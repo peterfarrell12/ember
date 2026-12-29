@@ -122,6 +122,8 @@ const AS_B = {
     live: () => wpEdLive(),
     sync: () => wpKeep(),
     snap: () => JSON.stringify(wpPatch()),
+    // a draft remembers the page it was made from, so only what the coach changed is ever laid over a newer one
+    kept: s => JSON.stringify({ ...JSON.parse(s), _b: WPE.base }),
     write: () => wpWrite(wpPatch()),
     load: (ed, snap) => wpTake(JSON.parse(snap)),
     draftWords: 'Your published page has not changed',
@@ -370,13 +372,13 @@ async function asTick() {
       AV.key = b.key(ed); // a new item has its id now
       AV.st = 'saved';
     } else {
-      asDraftPut(AV.key, s);
+      asDraftPut(AV.key, b.kept ? b.kept(s) : s);
       AV.st = 'draft';
       AV.at = Date.now();
     }
     AV.last = s;
   } catch (e) {
-    if (b.server && ed.id) asDraftPut(AV.key, s); // kept on the coach's account until Ember can be reached
+    if (b.server && ed.id) asDraftPut(AV.key, b.kept ? b.kept(s) : s); // kept on the coach's account until Ember can be reached
     AV.st = 'off';
   }
   AV.busy = false;
@@ -432,6 +434,9 @@ function asPaint() {
   }
   const up = $('#asUpd');
   if (up) up.hidden = AV.st !== 'draft';
+  // My page has the button that publishes them beside it, there only while something waits
+  const go = $('#wpGo[data-wait]');
+  if (go) go.hidden = AV.st !== 'draft';
 }
 
 /* ---------- Done ---------- */
@@ -465,6 +470,12 @@ A.asUpdate = () => (AV.n === 'menu' ? A.mpSave() : AV.n === 'pkg' ? A.pkgSave() 
   const toTab = A.tab;
   A.tab = (d, el, e) => {
     if (asOn()) asSaveNow();
+    mqLeave();
+    // Marketing pressed while it is open goes back to its front page
+    if (d.tab === 'mkt' && el && S.tab === 'mkt' && mnOn()) {
+      Object.assign(MK, { v: 'home', ed: null, rep: null });
+      Object.assign(MQ, { id: '', all: false });
+    }
     return toTab(d, el, e);
   };
 }

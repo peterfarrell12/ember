@@ -17,6 +17,7 @@ import { asUser, ledger, num, words } from '../probe.mjs';
 
 // this pass walks the older Sales, for as long as ?try=off goes back to it
 process.env.EMBER_OLDER_SALES = '1';
+process.env.EMBER_OLDER_MARKETING = '1';
 
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);

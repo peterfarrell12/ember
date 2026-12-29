@@ -327,6 +327,42 @@ export default [
     },
   },
   {
+    id: 'sh.race',
+    name: 'a switch turned while the app is reading the link again stays where it was put, on the screen and in the copy',
+    run: async ctx => {
+      const { b, assert, until } = ctx;
+      await ctx.home(b);
+      await yourCoach(ctx, b);
+      // the account's answer to the next read of the link is taken now and held back until the switch has been turned
+      let held = null,
+        letGo = () => {};
+      const go = new Promise(r => (letGo = () => r(null)));
+      const reads = u => u.pathname.endsWith('/rest/v1/coach_links') && !u.searchParams.has('id');
+      await b.route(reads, async route => {
+        if (route.request().method() !== 'GET' || held) return route.fallback();
+        held = await route.fetch();
+        await go;
+        await route.fulfill({ response: held });
+      });
+      await until('the read an open app makes every so often, with the old answer', () => !!held, 40000);
+      const pressed = () => b.getAttribute('.sheet [data-act="cgShare"][data-area="weight"]', 'aria-pressed');
+      await b.click('.sheet [data-act="cgShare"][data-area="weight"]');
+      await until('weight off on the server', async () => (await linkNow(ctx)).share.weight === false);
+      letGo();
+      await ctx.settle(b, 2500);
+      await yourCoach(ctx, b);
+      assert.equal(await pressed(), 'false', 'the old answer does not put the switch back on');
+      assert.ok(!((await ctx.shared()).share || {}).weight, 'and the copy is still cut to the new choice');
+      await b.unroute(reads);
+      await b.click('.sheet [data-act="cgShare"][data-area="weight"]');
+      await until(
+        'weight shared again',
+        async () => (await linkNow(ctx)).share.weight === true && !!((await ctx.shared()).share || {}).weight,
+      );
+      await ctx.closeSheets(b);
+    },
+  },
+  {
     id: 'sh.areas',
     name: 'what the coach can see; Weight off and on; stopping sharing and sharing again, with the coach told in the bell; ending it is for the coach, and asking for it is a message',
     run: async ctx => {

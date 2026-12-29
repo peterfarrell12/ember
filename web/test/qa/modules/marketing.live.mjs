@@ -13,6 +13,9 @@ import { local, closeSheets, until } from '../local.mjs';
 import { asUser, ledger, num, words } from '../probe.mjs';
 import { CALL_STARTER } from '../../../src/app/salescalls.js';
 
+// this pass was written for the older Marketing, which ?try=off goes back to
+process.env.EMBER_OLDER_MARKETING = '1';
+
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;

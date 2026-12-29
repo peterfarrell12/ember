@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 5,
+      v: 6,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -61,6 +61,13 @@ export const TOURS = {
           wide: 'phone',
           t: 'More',
           s: 'Every other page, in the side bar’s groups: Clients, Library, Community and Business, then adding clients and Settings. A heading folds its group away.',
+          nw: {
+            at: 'nav.more',
+            go: 'co.home',
+            wide: 'phone',
+            t: 'More',
+            s: 'Every other page, in the side bar’s groups: Clients, Business, Library and Community, then adding clients and Settings. A heading folds its group away.',
+          },
         },
         {
           at: 'nav.msgs',
@@ -98,7 +105,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 6,
+      v: 7,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -127,6 +134,12 @@ export const TOURS = {
           go: 'co.home',
           t: 'Needs you, first on the page',
           s: 'Everything waiting about someone sits on their row, the most pressing first, with Sales and money beside your clients. The chips above keep one kind.',
+          nw: {
+            at: 'dash.todo',
+            go: 'co.home',
+            t: 'Needs you, first on the page',
+            s: 'Everything waiting on you, the most pressing first: clients, leads, money, and a post that did not go out or is yours to put up. The chips above keep one kind.',
+          },
         },
         {
           at: 'dash.brief',
@@ -485,7 +498,7 @@ export const TOURS = {
     },
     {
       id: 'co-cal',
-      v: 2,
+      v: 3,
       t: 'The calendar',
       s: 'Every client’s days in one calendar, then what is on each of one client’s days, and putting something there.',
       mins: 1,
@@ -496,12 +509,24 @@ export const TOURS = {
           go: 'co.ccalNav',
           t: 'Everyone’s calendar',
           s: 'Calendar puts every client’s days in one month or week: sessions planned and done, check-ins due, calls and what you set.',
+          nw: {
+            at: 'nav.ccal',
+            go: 'co.ccalNav',
+            t: 'One calendar for everything',
+            s: 'Your clients’ days, your calls and follow-ups, and what you are posting, in one month or week.',
+          },
         },
         {
           at: 'ccal.view',
           go: 'co.ccal',
           t: 'One month for everyone',
           s: 'Filter it by sessions, check-ins or calls. Pick a day to see it in full, and open a row to go to that client’s own calendar on that day.',
+          nw: {
+            at: 'ccal.view',
+            go: 'co.ccal',
+            t: 'Your whole week in one place',
+            s: 'Clients, Sales and Marketing each have a colour: sessions and check-ins, calls and follow-ups, posts and emails. Show one at a time, or press anything to go to it.',
+          },
         },
         {
           at: 'client.tab.cal',
@@ -625,7 +650,7 @@ export const TOURS = {
        every coach area", approved 17 December 2026); a chapter with an area is offered only where its page is drawn */
     {
       id: 'co-mkt',
-      v: 1,
+      v: 2,
       t: 'Marketing',
       s: 'Your page, where people find you, and what you post.',
       mins: 2,
@@ -637,30 +662,60 @@ export const TOURS = {
           go: 'co.mkt',
           t: 'What is live',
           s: 'Your page, its form, booking and email, each in a word: not set up, a draft, closed or live. It is worked out from the same switches a visitor meets.',
+          nw: {
+            at: 'mkt.live',
+            go: 'co.mktNew',
+            t: 'What it brings',
+            s: 'On a sample, so nothing here is saved. What is planned for the next nine days, the leads that came from it, and how many places are filled.',
+          },
         },
         {
           at: 'mkt.tabs',
           go: 'co.mkt',
           t: 'Four parts',
           s: 'Home, your page, every way people find you, and Grow, where your content plan and email are. Ember posts nothing for you: you copy, post and mark it done.',
+          nw: {
+            at: 'mkt.next',
+            go: 'co.mktNew',
+            t: 'Going out next',
+            s: 'Every post, story and email on its day. Open one to check it. Ember posts to Instagram for you once that is connected; anything else is one press to copy.',
+          },
         },
         {
           at: 'biz.web',
           go: 'co.mktPage',
           t: 'Your page',
           s: 'One clear state, from not built yet to live, and one step to publish. Someone who asks about coaching there lands in Sales by themselves.',
+          nw: {
+            at: 'biz.web',
+            go: 'co.mktMine',
+            t: 'My page',
+            s: 'The one page you share. Open a block, change it where it stands, and press Publish when it is ready. Whoever asks or books there lands in Sales.',
+          },
         },
         {
           at: 'mkt.sources',
           go: 'co.mktCapture',
           t: 'Where people come from',
           s: 'Every link you put out, with the visits, enquiries, calls and yeses it brought. Counted from Sales, never guessed.',
+          nw: {
+            at: 'mkt.what',
+            go: 'co.mktNew',
+            t: 'What you are promoting',
+            s: 'Pick one thing to fill and it gets its own posts, email and link. The people who come through that link open in Sales with one press.',
+          },
         },
         {
           at: 'area.how',
           go: 'co.mkt',
           t: 'How this works and Set up',
           s: 'How this works brings this back at any time. Set up beside it lists what gets Marketing working, each ticked once it is saved.',
+          nw: {
+            at: 'area.how',
+            go: 'co.mktNew',
+            t: 'Help, whenever you want it',
+            s: 'This button brings the tour back, shows the sample again, or says how Marketing works.',
+          },
         },
       ],
     },

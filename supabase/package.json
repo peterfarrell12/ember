@@ -42,7 +42,7 @@
     "test:salesquick": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-quick.sql",
     "test:connections:e2e": "node tests/connect.e2e.mjs",
     "test:connections": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/connections.sql",
-    "test:marketing": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/marketing.sql -f tests/marketing-groups.sql -f tests/marketing-refer.sql -f tests/marketing-sets.sql -f tests/marketing-capture.sql",
+    "test:marketing": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/marketing.sql -f tests/marketing-groups.sql -f tests/marketing-refer.sql -f tests/marketing-sets.sql -f tests/marketing-capture.sql -f tests/coach-posts.sql",
     "test:challenges": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/challenges.sql -f tests/challenge-extras.sql",
     "test:moves": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/coach-moves.sql",
     "test:terms": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/client-terms.sql",

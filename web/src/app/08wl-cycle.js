@@ -630,10 +630,7 @@ async function cyShareSet(lv) {
   if (!share.cycle) delete share.cycle;
   try {
     await (await cgApi()).setShare(l.id, share);
-    l.share = share;
-    cgLinkKeep(l);
-    CG.sent = '';
-    CG.wkSent = {}; // the weekly summaries are removed with any change to what is shared: send them again
+    cgShareKept(l, share);
     lastPub = 0;
     cgPublish();
     return true;

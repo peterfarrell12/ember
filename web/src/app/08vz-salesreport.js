@@ -81,6 +81,7 @@ async function slrLoad() {
 }
 /** After anything in the pipeline changes, the report is asked for again when it is next opened. */
 const slrStale = () => {
+  SNP.key = ''; // by promotion counts the same people
   SLR.data = {};
   SLR.row = null;
   SLN.day = null;

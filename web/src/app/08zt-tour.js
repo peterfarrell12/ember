@@ -97,6 +97,8 @@ function tuHome() {
   // the coaching cards are on the Coaching half of Command
   if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() !== 'c') A.cmHalf({ h: 'c' });
 }
+/* whether this chapter's page is the rebuilt one, which has its own words (nw in tours.js) */
+const tuNew = ch => (ch.area === 'mkt' ? mnOn() : ['co-cal', 'co-start', 'co-desk'].includes(ch.id) ? jnOn() : snOn());
 /* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
 async function tuSales(then) {
   closeAll();
@@ -110,6 +112,16 @@ async function tuSales(then) {
   if (S.tab !== 'biz') A.tab({ tab: 'biz' });
   SLS.open = '';
   then();
+}
+function tuMkt(promote) {
+  closeAll();
+  ckClose();
+  if (promote && !MQ.sample) {
+    TU.mkt = true;
+    A.mqSample({ on: 1 });
+  }
+  if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+  A.mqTab({ v: promote ? 'promote' : 'page' });
 }
 /* Finance for the tour, on its sample figures: a coach's own clients and amounts are never under a tour card */
 function tuMoney(/** @type {string} */ v) {
@@ -231,6 +243,9 @@ const TOUR_GO = {
     if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
     if (typeof mkMailOn === 'function' && mkMailOn() && mkView() !== 'capture') A.mkV({ v: 'capture' });
   },
+  /* the simpler Marketing, on its sample: a coach's own promotions are never under a tour card */
+  'co.mktNew': () => tuMkt(true),
+  'co.mktMine': () => tuMkt(false),
   'co.money': () => tuMoney('month'),
   'co.moneyRenew': () => tuMoney('renew'),
   'co.moneyResults': () => tuMoney('results'),
@@ -478,6 +493,10 @@ function tuEnd() {
     TU.sales = false;
     if (typeof SLS === 'object' && SLS.sample) A.slSampleOff();
   }
+  if (TU.mkt) {
+    TU.mkt = false;
+    if (MQ.sample) A.mqSample({});
+  }
   // and so do Finance's sample figures
   if (TU.money) {
     TU.money = false;
@@ -547,7 +566,7 @@ A.tuStart = ({ id, from } = {}) => {
   tuEnd();
   TU.side = side;
   TU.ch = ch;
-  TU.steps = tourSteps(ch, tuDesk(), snOn());
+  TU.steps = tourSteps(ch, tuDesk(), tuNew(ch));
   TU.seen = [];
   tuSave(side, tourKeep({ ...st, off: 1 }, ch.id, from === 'top' ? 0 : Math.max(0, ch.at)));
   render(); // the offer on the desk goes once the tour is under way
@@ -668,7 +687,7 @@ document.addEventListener('mousedown', e => {
 /* turning a phone, or the window crossing between the two frames, ends a tour whose steps were for the other */
 window.addEventListener('resize', () => {
   if (!TU.ch) return;
-  const steps = tourSteps(TU.ch, tuDesk(), snOn());
+  const steps = tourSteps(TU.ch, tuDesk(), tuNew(TU.ch));
   if (steps.length !== TU.steps.length) {
     const at = TU.steps[TU.i];
     TU.steps = steps;

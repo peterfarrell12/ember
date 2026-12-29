@@ -208,6 +208,18 @@ export const COACH_SCREENS = [
     ],
   },
   {
+    id: 'mkt-new',
+    area: 'Business',
+    name: 'The simpler Marketing: Promote, on its sample',
+    go: async p => {
+      await p.evaluate(() => localStorage.setItem('ember:marketingNew', '1'));
+      await tab('mkt')(p);
+      await act(p, 'mqSample', { on: 1 });
+      await p.evaluate(() => localStorage.removeItem('ember:marketingNew'));
+    },
+    files: ['08vz-mktnew.js', '08vz-mktpage.js', 'promos.js', 'marketingnew.css'],
+  },
+  {
     id: 'money',
     area: 'Business',
     name: 'Finance, before anything is set (web only)',

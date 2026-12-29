@@ -495,7 +495,7 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Sales[\s\S]*Settings/i,
+      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Business[\s\S]*Sales[\s\S]*Marketing[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Settings/i,
     );
     // Payments is a row in Settings, Plan and payments, and a Home shortcut on a phone: not in the side bar
     assert.equal(await a.locator('nav.tabs [data-act="payHome"]').count(), 0);

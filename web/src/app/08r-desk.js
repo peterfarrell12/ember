@@ -309,6 +309,8 @@ function coQueue(opts = {}) {
   }
   // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
   if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
+  // Marketing: a post that did not go out, or is the coach's to post now (08vv-calbiz.js)
+  for (const q of mqQueueRows()) add(q);
   // Clients: an invitation gone quiet, and someone who joined from sales (08va-firstdays.js, 08va-handover.js)
   if (typeof fdQueueRows === 'function') for (const q of fdQueueRows()) add(q);
   if (typeof hoQueueRows === 'function') for (const q of hoQueueRows()) add(q);
@@ -510,10 +512,7 @@ async function cgAskAnswer(yes) {
     for (const x of a.areas || []) if (SHARE_AREAS.includes(x)) share[x] = true;
     try {
       await (await cgApi()).setShare(l.id, share);
-      l.share = share;
-      cgLinkKeep(l);
-      CG.sent = '';
-      CG.wkSent = {};
+      cgShareKept(l, share);
     } catch (e) {
       return toast(cgWhy(e));
     }

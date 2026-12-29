@@ -12,6 +12,7 @@
      written to either person's account while it is open (LENS, in 01-core.js). */
 const CG = {
   coach: null,
+  shareN: 0, // how many times what is shared has been changed here (cgShareKept)
   clients: [],
   at: 0,
   busy: /** @type {Promise<void> | null} */ (null), // the read under way
@@ -70,6 +71,16 @@ async function cgSureNow() {
   if (CG.coach && CG.coach.kept) toast(cgWhy({ code: 'unavailable' }));
   return cgSure();
 }
+/* What is shared was changed and the account has it. A read of the link already under way when it changed brings the
+   old answer: it must not put the switch back where it was, nor have a copy sent that is cut to the old choice. */
+function cgShareKept(l, share) {
+  CG.shareN++;
+  l.share = share;
+  if (CG.coach && CG.coach.id === l.id) CG.coach.share = share; // the link may have been read again meanwhile
+  cgLinkKeep(l);
+  CG.sent = '';
+  CG.wkSent = {}; // the weekly summaries were removed with the old choice: send them again, cut to the new one
+}
 function cgLinkKeep(coach) {
   if (coach && coach.status !== 'invited') LS.set(cgLinkKey(), coach);
   else LS.del(cgLinkKey());
@@ -93,6 +104,7 @@ async function cgLoad(force) {
   return CG.busy;
 }
 async function cgRead(force) {
+  const shareN = CG.shareN;
   const mark = () =>
     JSON.stringify([
       CG.coach,
@@ -152,6 +164,7 @@ async function cgRead(force) {
     if (P.coHad) ask('set', () => api.assigned(P.coHad));
     const { clients, coach } = await get('links');
     CG.clients = clients;
+    if (coach && CG.coach && CG.coach.id === coach.id && CG.shareN !== shareN) coach.share = CG.coach.share; // changed since this was asked for
     CG.coach = coach;
     cgLinkKeep(coach);
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
@@ -451,6 +464,15 @@ async function cgPublish() {
   const wait = 60000 - (Date.now() - lastPub);
   if (wait > 0) return void (CG.later = setTimeout(cgPublish, wait + 500)); // the latest change still goes, a little later
   lastPub = Date.now();
+  const shareN = CG.shareN;
+  // what is shared changed while this copy was being made or sent: another goes at once, cut to the new choice
+  const again = () => {
+    if (shareN === CG.shareN) return false;
+    CG.sent = '';
+    lastPub = 0;
+    cgPublish();
+    return true;
+  };
   try {
     const copy = sharedCopy(
       {
@@ -483,7 +505,10 @@ async function cgPublish() {
     if (ech.length) copy.ech = ech;
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
-    await (await cgApi()).publish(copy);
+    const api = await cgApi();
+    if (again()) return;
+    await api.publish(copy);
+    if (again()) return;
     CG.sent = same;
   } catch (e) {}
 }
@@ -893,10 +918,7 @@ A.cgShare = async ({ area }, el) => {
   const share = { ...l.share, [area]: on };
   try {
     await (await cgApi()).setShare(l.id, share);
-    l.share = share;
-    cgLinkKeep(l);
-    CG.sent = '';
-    CG.wkSent = {}; // the weekly summaries were removed with the old choice: send them again, cut to the new one
+    cgShareKept(l, share);
     lastPub = 0;
     cgPublish();
     toast(
@@ -1338,6 +1360,13 @@ function cgLeaveLens(o) {
    to share, exactly as with a code. The page's colour also marks the coach's name in their clients' apps. */
 const cgPageLink = slug => siteBase() + '#c=' + slug;
 A.cgPage = () => {
+  // My page holds every part of it (08vz-mktpage.js), so there is one place to change it
+  if (mnOn() && guided()) {
+    closeAll();
+    if (CG.page && CG.page.slug) return mqPgEdit();
+    MK.v = 'page';
+    return A.tab({ tab: 'mkt' });
+  }
   const p = CG.page || {
     slug: '',
     name: P.coachName || '',
@@ -1407,6 +1436,7 @@ A.pgPhotoPick = () => {
       PG_PHOTO = got;
       $('#pgPhAt').innerHTML = pgPhotoHtml(got, '');
       $('#pgPhX').classList.remove('hide');
+      mqPhoto(got);
     } catch (e) {
       toast('That picture could not be read. Try a JPEG or a PNG.');
     }
@@ -1417,6 +1447,7 @@ A.pgPhotoX = () => {
   PG_PHOTO = '';
   $('#pgPhAt').innerHTML = pgPhotoHtml('', $('#pgName').value);
   $('#pgPhX').classList.add('hide');
+  mqPhoto('');
 };
 A.cgPageOpen = (d, el) =>
   el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');

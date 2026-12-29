@@ -132,6 +132,23 @@ function campStandRpc(st, name, a) {
     for (const p of rows(a.p_aud)) by[p.st] = (by[p.st] || 0) + 1;
     return { n: by.ok || 0, by, left: st.left ?? 200, cap: st.cap ?? 200, ready: st.ready || 'ok' };
   }
+  // posts that go out by themselves (08vz-mktnew.js): the server's row a piece, as coach_post_put answers
+  if (name === 'coach_posts_mine') return st.posts || { offered: false, connected: false, live: [], rows: [] };
+  if (name === 'coach_post_put') {
+    if (st.posts && st.posts.lost) throw new Error('Failed to fetch');
+    const at = Date.parse(a.p.at || '');
+    if (!st.posts) return { no: 'empty' };
+    if (!(at > Date.now())) return { no: 'past' };
+    st.posts.rows = st.posts.rows.filter(r => r.id !== a.p.id);
+    st.posts.rows.push({ id: a.p.id, state: 'queued', at: a.p.at, words: a.p.words });
+    st.posted = (st.posted || []).concat([a.p]);
+    return { ok: true, auto: a.p.k === 'post' && (a.p.to || []).includes('ig') && !!a.p.pic };
+  }
+  if (name === 'coach_post_drop') {
+    if (st.posts && st.posts.lost) throw new Error('Failed to fetch');
+    if (st.posts) st.posts.rows = st.posts.rows.filter(r => r.id !== a.p_piece);
+    return true;
+  }
   // Marketing's home (08vz-mkhome.js): the report, the strip and the admin's list, as the seed gives them
   if (name === 'mkt_sources') {
     const src = st.sources || { rows: [], total: { visits: 0, leads: 0, booked: 0, showed: 0, won: 0 }, role: 'owner' };
@@ -225,13 +242,14 @@ async function mkRpc(name, args) {
   if (error) throw error;
   return data;
 }
-const mkDraw = () => S.tab === 'mkt' && !sheets.length && render();
+const mkDraw = () => ['mkt', 'ccal'].includes(S.tab) && !sheets.length && render();
 const mkErr = e => sendWhy(String((e && e.message) || '').match(/[a-z_]+$/)?.[0] || '');
 
 async function mkLoad(force) {
   if (MK.loading || !campAcct()) return;
   if (!force && MK.people !== undefined && Date.now() - MK.at < 20000) return;
   MK.loading = true;
+  const asked = Date.now();
   try {
     const [people, camps, fields, aud] = await Promise.all([
       mkRpc('mkt_contacts'),
@@ -241,6 +259,7 @@ async function mkLoad(force) {
     ]);
     MK.people = Array.isArray(people) ? people : [];
     MK.camps = Array.isArray(camps) ? camps : [];
+    MK.campsAt = Array.isArray(camps) ? asked : 0;
     MK.fields = fields || {};
     MK.ready = (aud && aud.ready) || '';
     MK.all = aud || null;

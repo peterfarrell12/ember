@@ -39,6 +39,7 @@ export const PUSH_COACH = [
     sub: 'Once a day, from what you typed in. Never with the amount',
     bell: true,
   },
+  { k: 'post', t: 'A post is ready for you to post', sub: 'In Marketing, at the time you chose. Never its words' },
   {
     k: 'sale_lead',
     t: 'Someone new asks about coaching',
@@ -177,6 +178,7 @@ export function pushRoute(url) {
     'sl',
     'slc',
     'money',
+    'post',
   ];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }

@@ -11,6 +11,7 @@ import { serve, browser, coachPage, act, settle } from '../qa/boot.mjs';
 // its Sales steps walk the older Sales, for as long as ?try=off goes back to it (the simpler one has a help button
 // and a settings button, which salesnew.e2e.mjs presses)
 process.env.EMBER_OLDER_SALES = '1';
+process.env.EMBER_OLDER_MARKETING = '1';
 
 const seed = o => ({ content: `window.__salesStand = ${JSON.stringify(o)};` });
 const s = await serve(8829),

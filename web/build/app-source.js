@@ -109,6 +109,7 @@ export const MODULES = [
   'refer.js',
   'sets.js',
   'content.js',
+  'promos.js',
   'brief.js',
   'formlink.js',
   'links.js',

@@ -23,8 +23,9 @@ const SN_KEY = 'ember:salesNew';
 try {
   const q = new URLSearchParams(location.search),
     t = q.get('try');
-  if (t === 'sales' || t === 'off') {
-    LS.set(SN_KEY, t === 'sales' ? 1 : 0);
+  if (t === 'sales' || t === 'marketing' || t === 'off') {
+    if (t !== 'marketing') LS.set(SN_KEY, t === 'sales' ? 1 : 0);
+    if (t !== 'sales') LS.set('ember:marketingNew', t === 'marketing' ? 1 : 0);
     q.delete('try');
     history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '') + location.hash);
   }
@@ -685,7 +686,7 @@ function snCalls() {
     !callTypes(SLS.settings).length || SLS.sample
       ? ''
       : live
-        ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small sn-url">${esc(url.replace(/^https?:\/\//, ''))}</p><div class="sn-write-a"><button class="btn sm ember" data-act="slcLinkCopy" data-u="${esc(url)}" id="snBookCopy">${ic('copy')} Copy link</button>${can ? `<button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button>` : ''}<button class="btn sm ghost" data-act="tab" data-tab="ccal">See my calendar</button></div></section>`
+        ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small sn-url">${esc(url.replace(/^https?:\/\//, ''))}</p><div class="sn-write-a"><button class="btn sm ember" data-act="slcLinkCopy" data-u="${esc(url)}" id="snBookCopy">${ic('copy')} Copy link</button>${can ? `<button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button>` : ''}${isCoach() ? '<button class="btn sm ghost" data-act="tab" data-tab="ccal">See my calendar</button>' : ''}</div></section>`
         : can && st
           ? `<section class="card stack sn-book" id="snBook"><h2>Your booking link</h2><p class="small muted">Not on yet, so nobody can book a call by themselves.</p><div class="sn-write-a"><button class="btn sm" data-act="slCallsEd" data-tab="pages">Turn it on</button><button class="btn sm ghost" data-act="slCallsEd" data-tab="hours">Hours</button></div></section>`
           : '';
@@ -705,7 +706,7 @@ function snResults() {
       `<div class="sn-bar3" data-k="${k}"><span>${w}</span><span class="slr-bar"><i style="width:${n ? Math.max(3, Math.round((100 * n) / max)) : 0}%"></i></span><b class="tn">${n || 0}</b></div>`;
   return `<div class="stack" id="snResults"><div class="slr-top" id="slrTop" data-tour="sales.report"><label class="slr-per"><span class="tiny muted">Period</span><select class="inp" id="slrP" data-on="slrP" aria-label="The period">${SR_PERIODS.map(([k, w]) => `<option value="${k}" ${k === p ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label><button class="btn sm ghost" data-act="slrCsv" id="slrCsv">Export</button></div>
     <section class="card stack" id="snHead"><h2 id="snLine">${esc(resultsLine(x, cash && x.contracted ? moneyWords(x.contracted, slCur()) + ' agreed' : ''))}</h2>${bar('leads', 'Leads', x.leads)}${bar('showed', 'Had a call', x.showed)}${bar('won', 'Joined', x.won)}</section>
-    ${snFrom(d, r, cash)}${slnDayCard()}
+    ${snFrom(d, r, cash)}${snByPromo(r)}${slnDayCard()}
     <button class="sn-det" id="snRest" data-act="snRest" aria-expanded="${SNW.more}">Everything else: rates, reply time, why people said no, money${ic(SNW.more ? 'chev-u' : 'chev-d')}</button>${
       SNW.more ? `<div class="stack sn-rest" id="snRestB">${slReport(true)}</div>` : ''
     }</div>`;
@@ -749,7 +750,12 @@ A.snSet = (d, el) => {
           go('qual', 'Questions and forms', 'copy'),
           go('stages', 'Stages and follow-ups', 'sliders'),
           ...(typeof mkMailOn === 'function' && mkMailOn()
-            ? [{ act: 'mkOpen', data: { sub: 'sets' }, label: 'Emails that follow up for you', icon: 'send' }]
+            ? [
+                { act: 'mkOpen', data: { sub: 'sets' }, label: 'Emails that follow up for you', icon: 'send' },
+                ...(mnOn()
+                  ? [{ act: 'mkOpen', data: { sub: 'people' }, label: 'Who gets your emails', icon: 'users' }]
+                  : []),
+              ]
             : []),
           ...(cnOn() ? [{ act: 'cnOpen', label: 'Connected tools', icon: 'link' }] : []),
           { act: 'slSetup', label: 'All Sales settings', icon: 'menu' },

@@ -37,12 +37,13 @@ const KIND_OF = {
   pay: 'biz', // a payment that did not go through
   lead: 'biz', // a lead to get back to
   sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
+  mk: 'biz', // Marketing: a post that did not go out, or is the coach's to post now (08vv-calbiz.js)
   tm: 'look', // Team: a coach full or away, a move or hand-over waiting, spot checks
   rev: 'biz', // the coach's own weekly review, from the review day until it is done
   money: 'biz', // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js)
 };
 /* which area of Ember a queue item comes from, named on its row in Needs you */
-const AREA_OF = { pay: 'Finance', app: 'Sales', lead: 'Sales', sl: 'Sales', rev: 'Your week' };
+const AREA_OF = { pay: 'Finance', app: 'Sales', lead: 'Sales', sl: 'Sales', mk: 'Marketing', rev: 'Your week' };
 /**
  * The area a queue item comes from: Clients unless it is Sales, Money or the coach's own week.
  * @param {string} id

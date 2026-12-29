@@ -347,3 +347,18 @@ export function previewDoc(p, a = {}) {
     .replace(/ (src|href)="\/_c\//g, (_, at) => ` ${at}="${a.coverBase || ''}`)
     .replace('</head>', '<style>a,button,input,select,textarea,summary,label{pointer-events:none}</style></head>');
 }
+
+/**
+ * What the picture beside the editor leaves out for the blocks a coach has hidden, the same way the database does
+ * for a visitor (coach_page_web, 20270521100000_coach_posts.sql).
+ * @param {string[]} [hid]
+ */
+export function pageHidden(hid) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const h of hid || [])
+    if (SEC_KEYS.includes(/** @type {any} */ (h))) out[h] = '';
+    else if (['plans', 'faqs', 'results', 'team', 'magnets', 'forms'].includes(h)) out[h] = [];
+    else if (h === 'booking') Object.assign(out, { booking: false, times: null, book: '' });
+  return out;
+}

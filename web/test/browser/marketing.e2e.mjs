@@ -158,6 +158,8 @@ async function coachPage(br, base, { width = 1280, height = 900, theme = 'light'
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
+    // the older Marketing, held to what it does for as long as ?try=off goes back to it
+    localStorage.setItem('ember:marketingNew', '0');
   });
   await ctx.addInitScript(aiStand);
   await ctx.addInitScript(init);

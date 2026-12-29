@@ -11,9 +11,15 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const WEB = fileURLToPath(new URL('../..', import.meta.url));
 const PROTO = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
-/* the older Sales, for the tests written for it: it stays a press away (?try=off) until it is taken out */
+/* the older Sales or Marketing, for the tests written for them: each stays a press away (?try=off) until it is taken out */
 const olderSales = ctx =>
-  process.env.EMBER_OLDER_SALES ? ctx.addInitScript(() => localStorage.setItem('ember:salesNew', '0')) : null;
+  ctx.addInitScript(
+    ([sales, mkt]) => {
+      if (sales) localStorage.setItem('ember:salesNew', '0');
+      if (mkt) localStorage.setItem('ember:marketingNew', '0');
+    },
+    [!!process.env.EMBER_OLDER_SALES, !!process.env.EMBER_OLDER_MARKETING],
+  );
 
 /* serve web/dist on a free port; the caller builds first (npm run qa does). QA_DIST names another build
    folder, so a fix can be tried (`npx vite build --outDir dist-try`) while a long run still reads web/dist */

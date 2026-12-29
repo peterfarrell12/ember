@@ -101,6 +101,15 @@ export function callsOf(settings) {
 }
 /** The types a call can be booked as now. */
 export const callTypes = settings => callsOf(settings).types.filter(t => t.on);
+/**
+ * The hours of one day in words, "18:00 to 21:00", or '' where nobody can book: no hours that weekday, or a day off.
+ * @param {any} settings @param {string} day
+ */
+export function dayHours(settings, day) {
+  const c = callsOf(settings);
+  if (c.off.includes(day)) return '';
+  return (c.week[new Date(day + 'T12:00:00Z').getUTCDay()] || []).map(([a, b]) => `${a} to ${b}`).join(' and ');
+}
 /** Monday to Friday, nine to five: what the hours start as when a coach has set none. */
 export const WEEK_STARTER = () => Object.fromEntries([1, 2, 3, 4, 5].map(d => [d, [['09:00', '17:00']]]));
 export const hasHours = settings => Object.keys(callsOf(settings).week).length > 0;

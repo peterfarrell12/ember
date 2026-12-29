@@ -10,6 +10,9 @@ import { act, settle } from './boot.mjs';
 import { local, closeSheets, until, celebrations } from './local.mjs';
 import { pageHtml, thanksHtml } from '../../../site/src/page.js';
 
+// this pass was written for the older Marketing, which ?try=off goes back to
+process.env.EMBER_OLDER_MARKETING = '1';
+
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;
@@ -459,7 +462,9 @@ try {
           await shot(p2, `editor-page-390-${theme}`);
           await closeSheets(p2);
           await act(p2, 'wpFormOpen', {
-            id: (await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).single()).data.id,
+            id: (
+              await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).is('quiz', null).limit(1).single()
+            ).data.id,
           });
           await p2.waitForSelector('#wfQs');
           await shot(p2, `form-390-${theme}`);

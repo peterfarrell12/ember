@@ -127,6 +127,8 @@ export async function local({ port = 8799, build = true } = {}) {
       localStorage.setItem('ember:usage:asked', '1');
     });
     // a pass written for the older Sales (?try=off) says so before it signs anyone in
+    if (process.env.EMBER_OLDER_MARKETING)
+      await ctx.addInitScript(() => localStorage.setItem('ember:marketingNew', '0'));
     if (process.env.EMBER_OLDER_SALES) await ctx.addInitScript(() => localStorage.setItem('ember:salesNew', '0'));
     await offFunctions(ctx);
     const pg = await ctx.newPage();
