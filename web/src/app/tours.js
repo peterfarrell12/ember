@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 5,
+      v: 6,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -105,7 +105,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 6,
+      v: 7,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -498,7 +498,7 @@ export const TOURS = {
     },
     {
       id: 'co-cal',
-      v: 2,
+      v: 3,
       t: 'The calendar',
       s: 'Every client’s days in one calendar, then what is on each of one client’s days, and putting something there.',
       mins: 1,
@@ -560,7 +560,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 5,
+      v: 6,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -650,7 +650,7 @@ export const TOURS = {
        every coach area", approved 17 December 2026); a chapter with an area is offered only where its page is drawn */
     {
       id: 'co-mkt',
-      v: 1,
+      v: 2,
       t: 'Marketing',
       s: 'Your page, where people find you, and what you post.',
       mins: 2,
@@ -722,7 +722,7 @@ export const TOURS = {
     {
       id: 'co-money',
       v: 2,
-      t: 'Money',
+      t: 'Finance',
       s: 'What each client pays, what came in, and who renews soon.',
       mins: 2,
       needs: 'samples',
@@ -1083,7 +1083,7 @@ export const TOUR_LEFT_OUT = {
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
     'nav.journeys':
       'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
-    'nav.money': 'The Money chapter opens the page by its own move; never inside the phone apps',
+    'nav.money': 'The Finance chapter opens the page by its own move; never inside the phone apps',
     'nav.ai': 'The Ember AI chapter opens the page by its own move and lights each of its parts',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',

@@ -208,8 +208,11 @@ A.slOpen = (d = {}) => {
   closeAll();
   SLS.open = '';
   if (d.lead) SLS.open = d.lead;
-  else if (d.view) SLS.view = d.view;
-  else {
+  else if (d.view) {
+    SLS.view = d.view;
+    // what they came for is under Everything else in Results
+    if (d.rest) SNW.more = true;
+  } else {
     SLS.f = {};
     for (const k of ['stage', 'from', 'to', 'who', 'src', 'tag', 'link', 'linkName']) if (d[k]) SLS.f[k] = d[k];
     if (d.quiet) SLS.f.quiet = true;
@@ -490,7 +493,7 @@ function slFoot() {
   if (!SLS.sample && slOwner() && coachingOn() && typeof mkPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="page">${ic('flag')} Your page</button>`);
   if (!SLS.sample && slOwner() && coachingOn() && !isNative() && typeof moneyPage !== 'function')
-    links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Money</button>`);
+    links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Finance</button>`);
   // the owner's stages, booking, what you sell and scripts are on the Setup page (Set up in the header)
   if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   return links.length ? `<div class="sl-foot">${links.join('')}</div>` : '';

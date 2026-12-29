@@ -109,7 +109,7 @@ function coSidebar() {
           salesWaiting(),
           `${item('biz', 'card', 'Sales', salesWaiting(), true)}
     ${areaOn('mkt') ? item('mkt', 'flag', 'Marketing') : ''}
-    ${areaOn('money') ? item('money', 'chart', 'Money') : ''}
+    ${areaOn('money') ? item('money', 'chart', 'Finance') : ''}
     ${teamOn() ? item('team', 'users', 'Team') : ''}`,
         ],
       ];

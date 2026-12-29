@@ -68,7 +68,7 @@ function slaTrackCard(l) {
       )
       .join('')}</ol>
     ${t.stuck ? `<p class="small sla-why">${esc(stuckWords(t.stuck, first, t.days).why)}</p>` : ''}
-    <p class="tiny muted">Each step is done where it always is: the sale, Money, the invitation and their page. Nothing here sends anything.</p></section>`;
+    <p class="tiny muted">Each step is done where it always is: the sale, Finance, the invitation and their page. Nothing here sends anything.</p></section>`;
 }
 
 /* ---------- the board's columns after Won ---------- */

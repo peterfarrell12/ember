@@ -24,11 +24,11 @@
    renewTalk  off. The renewal conversation (Money B2, 08vy-moneyb.js): from 30 days before their term ends a client
               who is shown their term has "I'd like to carry on" and "Talk to my coach", each one message to the
               coach about their coaching. It stays off until the owner approves the wording.
-   salesNew   off. The simpler Sales (08vz-salesnew.js, approved by the owner 22 December 2026): Leads, Calls and
-              Results. Off until the owner has tried it; one device can turn it on for itself with ?try=sales and
-              off again with ?try=off, or from its own settings menu.
-   marketingNew  off. The simpler Marketing (08vz-mktnew.js and 08vz-mktpage.js, the same approval): Promote and My
-              page. Off until the owner has tried it; ?try=marketing turns it on for one device, ?try=off turns it off.
+   salesNew   on (the owner's word, 29 December 2026). The simpler Sales (08vz-salesnew.js, approved 22 December
+              2026): Leads, Calls and Results. One device can go back to the older Sales with ?try=off and forward
+              again with ?try=sales, until the older screens are taken out.
+   marketingNew  on (the same word, the same day). The simpler Marketing (08vz-mktnew.js and 08vz-mktpage.js): Promote
+              and My page. One device can go back with ?try=off and forward again with ?try=marketing.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -44,8 +44,8 @@ export const FEATURES = {
   winAsk: false,
   cmRevPush: false,
   renewTalk: false,
-  salesNew: false,
-  marketingNew: false,
+  salesNew: true,
+  marketingNew: true,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

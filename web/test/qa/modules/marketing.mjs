@@ -283,31 +283,26 @@ export default {
       'Simpler Marketing',
       'Two tabs, Promote and My page, and nothing drawn with nothing behind it',
       ['src:mqPage', 'src:mqPromote', 'test:two tabs'],
-      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
     ),
     f(
       'Simpler Marketing',
       'A promotion: a goal, posts, an email and one link, planned by Ember AI from the coach’s words or laid out to write by hand',
       ['fn:promo_plan', 'src:promoPlanCheck', 'src:planPieces', 'test:a promotion is planned'],
-      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
     ),
     f(
       'Simpler Marketing',
       'Its leads, calls and places filled are Sales’ own figures by its link, and open Sales on those people',
       ['src:promoFigs', 'src:mqLeadsOf', 'test:a promotion’s link brings a lead'],
-      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
     ),
     f(
       'Simpler Marketing',
       'My page: one list of blocks edited where they stand, the page beside them, hidden, moved and added from one button',
       ['src:mqMine', 'src:mqAddTo', 'test:blocks are added from one button'],
-      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
     ),
     f(
       'Simpler Marketing',
       'A change to a live page waits for Publish changes',
       ['src:mqBar', 'test:waits for Publish changes'],
-      { off: 'FEATURES.marketingNew is false until the owner has tried it (?try=marketing)' },
     ),
     f(
       'Simpler Marketing',
@@ -325,25 +320,21 @@ export default {
         'src:dayHours',
         'test:a post is opened and moved from the calendar',
       ],
-      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
     ),
     f(
       'Joined up',
       'Results says what each promotion brought, and its leads open in Sales',
       ['src:snByPromo', 'test:Results says what each promotion brought'],
-      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
     ),
     f(
       'Joined up',
       'A post Ember could not send, or one only the coach can post, is in Needs you on Coach Command',
       ['src:mqQueueRows', 'test:is on Coach Command'],
-      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
     ),
     f(
       'Joined up',
       'Business sits under Clients in the side bar and in More',
       ['src:jnOn', 'test:Business is under Clients'],
-      { off: 'Shown only while the simpler Sales or Marketing is switched on (?try=sales, ?try=marketing)' },
     ),
   ],
 };

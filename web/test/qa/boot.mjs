@@ -11,6 +11,16 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const WEB = fileURLToPath(new URL('../..', import.meta.url));
 const PROTO = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
+/* the older Sales or Marketing, for the tests written for them: each stays a press away (?try=off) until it is taken out */
+const olderSales = ctx =>
+  ctx.addInitScript(
+    ([sales, mkt]) => {
+      if (sales) localStorage.setItem('ember:salesNew', '0');
+      if (mkt) localStorage.setItem('ember:marketingNew', '0');
+    },
+    [!!process.env.EMBER_OLDER_SALES, !!process.env.EMBER_OLDER_MARKETING],
+  );
+
 /* serve web/dist on a free port; the caller builds first (npm run qa does). QA_DIST names another build
    folder, so a fix can be tried (`npx vite build --outDir dist-try`) while a long run still reads web/dist */
 export async function serve(port = 8797) {
@@ -48,6 +58,7 @@ export async function coachPage(
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
   });
+  await olderSales(ctx);
   if (init) await ctx.addInitScript(init);
   const pg = await ctx.newPage();
   pg.qaErrors = [];
@@ -93,6 +104,7 @@ export async function freshPage(br, base, { width = 390, height = 844, theme = '
       localStorage.setItem('ember:device-only', '1');
       localStorage.setItem('ember:guided', '1');
     });
+    await olderSales(ctx);
     await ctx.addInitScript({ path: PROTO + 'mock.js' });
   }
   const pg = await ctx.newPage();

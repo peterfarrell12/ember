@@ -322,7 +322,7 @@ function slDetails(l) {
     ${slnRefField(l)}
     ${l.tag ? `<p class="small" id="slLinkTag">Came in on the link ${slLinkLabel(l.tag) ? `<b>${esc(slLinkLabel(l.tag))}</b> (tagged ${esc(l.tag)})` : `tagged <b>${esc(l.tag)}</b>`}.</p>` : ''}
     ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}
-    ${typeof mkSetLeadRow === 'function' ? mkSetLeadRow(l) : ''}</section>`;
+    ${typeof mkSetLeadRow === 'function' && !snOn() ? mkSetLeadRow(l) : ''}</section>`;
 }
 document.addEventListener('change', async e => {
   const el = /** @type {HTMLInputElement} */ (e.target),

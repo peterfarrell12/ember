@@ -8,6 +8,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { serve, browser, coachPage, act, settle } from '../qa/boot.mjs';
 
+// its Sales steps walk the older Sales, for as long as ?try=off goes back to it (the simpler one has a help button
+// and a settings button, which salesnew.e2e.mjs presses)
+process.env.EMBER_OLDER_SALES = '1';
+process.env.EMBER_OLDER_MARKETING = '1';
+
 const seed = o => ({ content: `window.__salesStand = ${JSON.stringify(o)};` });
 const s = await serve(8829),
   br = await browser(),
@@ -146,7 +151,7 @@ const stands = {
   ].join('\n;\n'),
 };
 const AREAS3 = [
-  ['money', 'money', 'Money', ['A fee and a term for each client', 'Log a payment']],
+  ['money', 'money', 'Finance', ['A fee and a term for each client', 'Log a payment']],
   ['ai', 'ai', 'Ember AI', ['How you write', 'Your business, in a few lines', 'Words you never use']],
   ['team', 'team', 'Team', ['Start your team', 'Invite a coach', 'A setter or closer']],
 ];
@@ -172,7 +177,7 @@ for (const [tab, a, name, rows] of AREAS3)
     await act(d3, 'close');
   });
 for (const [tab, name] of [
-  ['money', 'Money'],
+  ['money', 'Finance'],
   ['ai', 'Ember AI'],
   ['team', 'Team'],
   ['mkt', 'Marketing'],

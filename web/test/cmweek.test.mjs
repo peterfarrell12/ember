@@ -144,7 +144,7 @@ test('where the figures come from: every state says what it is and the one step'
     [
       ['clients', true, 'Set check-ins'],
       ['sales', false, 'Set up Sales'],
-      ['money', false, 'Open Money'],
+      ['money', false, 'Open Finance'],
       ['mkt', false, 'Open Marketing'],
     ],
   );
@@ -186,7 +186,7 @@ test('the line under Today at a glance names only what is not counted', () => {
   );
   assert.equal(
     notCountedLine(cmSources({ clients: 0, ckSet: 0, sales: 'off', money: 'off', mkt: 'draft' })),
-    'Not counted yet: Sales, Money and Marketing',
+    'Not counted yet: Sales, Finance and Marketing',
   );
   assert.equal(notCountedLine(cmSources({ clients: 1, ckSet: 1, sales: 'wait', money: 'wait', mkt: '' })), '');
 });
@@ -216,7 +216,7 @@ test('the weekly review files under Business in Needs you and is named as your w
   assert.equal(rowArea('rev:2026-12-14'), 'Your week');
   assert.equal(rowArea('ck:1'), 'Clients');
   assert.equal(rowArea('flag:a'), 'Clients');
-  assert.equal(rowArea('pay:1'), 'Money');
+  assert.equal(rowArea('pay:1'), 'Finance');
   assert.equal(rowArea('sl:new:1'), 'Sales');
   assert.equal(rowArea('lead:1:2026-12-01'), 'Sales');
 });

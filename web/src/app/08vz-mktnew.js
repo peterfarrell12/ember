@@ -5,8 +5,8 @@
    one of Marketing's own campaigns, written and sent as it always was (08vn-campaigns.js).
    Ember posts by itself only where the server says so (coach_posts_mine: Instagram, once the coach has connected it
    for posting); everything else is copied, or the phone reminds the coach. Nothing goes out until they say so.
-   Behind a switch until the owner has tried it: FEATURES.marketingNew, or this device's own choice (?try=marketing
-   in the address, ?try=off to go back, read in 08vz-salesnew.js).
+   On for everyone since 29 December 2026 (FEATURES.marketingNew). One device can go back to the older Marketing
+   with ?try=off in the address and forward again with ?try=marketing (read in 08vz-salesnew.js).
    State: MQ, for the visit only. */
 const MQ = {
   id: '', // the promotion that is open
@@ -36,12 +36,12 @@ A.mqTurn = ({ on }) => {
   render();
   toast(on ? 'The new Marketing is on, on this device.' : 'Back to the older Marketing, on this device.');
 };
-/* the row an Ember admin has under Settings, Account, until everyone has it */
+/* the row an Ember admin has under Settings, Account, until the older Marketing is taken out */
 const mqAdminRow = () =>
   mhOn() && slnAdminOn()
     ? stLink(
         'mqTurn',
-        mnOn() ? 'Go back to the older Marketing' : 'Try the new Marketing',
+        mnOn() ? 'Go back to the older Marketing' : 'Back to the new Marketing',
         'On this device only. Nothing you have saved changes',
         'Admin',
         mnOn() ? '' : 'data-on="1"',

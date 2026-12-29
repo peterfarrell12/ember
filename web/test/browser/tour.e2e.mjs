@@ -198,6 +198,7 @@ const expected = (id, desk) =>
   tourSteps(
     [...TOURS.coach, ...TOURS.me].find(c => c.id === id),
     desk,
+    true, // the simpler Sales is on for everyone
   )
     .map(s => s.at || 'intro')
     .filter(a => !NO_ACCOUNT.includes(a));

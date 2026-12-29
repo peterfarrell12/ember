@@ -354,8 +354,8 @@ export default {
       'src:slnEndCard',
       'test:endAsks',
     ]),
-    // the simpler Sales (22 December 2026), behind FEATURES.salesNew until the owner has tried it
-    f('Simpler Sales', 'Three places: Leads, Calls and Results, behind a switch, with the older Sales one press away', [
+    // the simpler Sales (22 December 2026), on for everyone since the 29th
+    f('Simpler Sales', 'Three places: Leads, Calls and Results, with ?try=off back to the older Sales', [
       'src:snTurn',
       'test:snTabs',
     ]),
