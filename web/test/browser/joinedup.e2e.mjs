@@ -64,7 +64,7 @@ const sales = (more = {}) => ({
   ...more,
 });
 const seed = (c, s, off = false) => ({
-  content: `window.__campStand = ${JSON.stringify(c)}; window.__salesStand = ${JSON.stringify(s || sales())}; window.__pushStand = true; if (!${off}) { localStorage.setItem('ember:marketingNew', '1'); localStorage.setItem('ember:salesNew', '1'); }`,
+  content: `window.__campStand = ${JSON.stringify(c)}; window.__salesStand = ${JSON.stringify(s || sales())}; window.__pushStand = true; { const v = ${off ? "'0'" : "'1'"}; localStorage.setItem('ember:marketingNew', v); localStorage.setItem('ember:salesNew', v); }`,
 });
 /* the stand-in for Ember AI: a plan for a promotion, and one more post */
 const aiStand = () => {
