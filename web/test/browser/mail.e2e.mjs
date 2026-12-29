@@ -260,7 +260,7 @@ try {
 
   const p3 = await coach(1280, {
     ...READY,
-    paused_at: '2026-12-14T09:00:00Z',
+    paused_at: new Date(Date.now() - 2 * 864e5).toISOString(), // the bell shows what is recent
     paused_why: 'complaints',
     left: 0,
     complaints: 3,

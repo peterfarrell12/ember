@@ -137,7 +137,12 @@ try {
     await pg.click('#caGo');
     await pg.waitForSelector('.toast >> text=/3 added/');
     assert.ok((await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count()) === 1);
+    // late in a month the week after is on next month's grid
+    const later = !(await pg.locator(`.cal-c[data-d="${plus(k1, 7)}"]`).count());
+    if (later) await pg.click('[data-act="cvCalNav"][data-n="1"]');
+    await pg.waitForSelector(`.cal-c[data-d="${plus(k1, 7)}"]`);
     assert.ok((await pg.locator(`.cal-c[data-d="${plus(k1, 7)}"] .cal-ch.co >> text=Run, 25 min`).count()) === 1);
+    if (later) await pg.click('[data-act="cvCalNav"][data-n="-1"]');
   });
 
   await step('each kind can be added: a workout written out, a body stat, photos and a form', async () => {
