@@ -1,19 +1,63 @@
-/* Money, round two (18 December 2026): the strip, the empty page's three ways to start, This month, Coming in and
+/* Finance: the tabs, the empty page's three ways to start, This month, Coming in and
    the client's payment details. The rest of Money's styles sit in client.css with the term card. */
-#mnLive .mh-live {
-  margin-bottom: 0;
+/* Finance's three tabs (08vy-moneytabs.js) */
+.mn-tabs {
+  width: 100%;
+  max-width: 460px;
 }
-#mnLive button.mh-live-i {
+.mn-tabs button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.mn-tabs b {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ember-soft, var(--surface-2));
+  color: var(--ember-ink);
+  font-size: 12px;
+  line-height: 20px;
+}
+/* the title and how far ahead go on two lines where they do not fit on one */
+.mn-rh {
+  flex-wrap: wrap;
+}
+/* the smallest phones: the header stays on one line, with Set up as its icon */
+@media (max-width: 359px) {
+  #mnPage .ah-bar {
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  #mnPage #ahSetBtn {
+    font-size: 0;
+    gap: 0;
+  }
+  #mnPage #ahSetBtn svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+/* a client's name in a row opens their term */
+.mn-nm {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
+  font-weight: 700;
   text-align: left;
-  background: transparent;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
-#mnLive button.mh-live-i:hover {
-  border-color: var(--ink-3, var(--line));
+.mn-nm:hover {
+  text-decoration: underline;
 }
-#mnLive .mh-live-i .tiny {
-  color: var(--ink-2, var(--muted));
+.mn-late {
+  color: var(--ember-ink);
+  font-weight: 600;
 }
 .mn-starts {
   display: grid;
@@ -55,11 +99,9 @@
   color: var(--ink-3, var(--muted));
   font-weight: 500;
 }
-#mnMonthCard .grow {
-  min-width: 0;
-}
 .mn-month-opts .f {
-  flex: 1 1 140px;
+  flex: 0 1 200px;
+  margin: 0;
 }
 #mnMonthL .mn-r b.tn {
   white-space: nowrap;

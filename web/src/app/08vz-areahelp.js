@@ -49,7 +49,7 @@ function ahClientFacts() {
   };
 }
 function ahMoneyFacts() {
-  const s = PAY.srv;
+  const s = mndSrv();
   return {
     terms: (TRN.rows || []).length,
     pays: (TRN.pays || []).length,
@@ -57,6 +57,9 @@ function ahMoneyFacts() {
     cards: !!(PAY.acct && PAY.acct.ready),
     offers: (PAY.offers || []).length,
     how: !!payHowClean(CO.payHow),
+    shown: mnLiveFacts().shown,
+    clients: mnLiveFacts().clients,
+    card: moneyLive({ ...mnLiveFacts(), srv: mndSrv() }).find(r => r.k === 'cards').w,
   };
 }
 function ahAiFacts() {
@@ -253,6 +256,7 @@ function ahSetupHtml(/** @type {string} */ a) {
   return `${sample}<div class="row ah-sum" style="gap:12px">${ahRing(rows.filter(r => r.part === 'work'))}<p class="small muted">${esc(setupLine(c))}</p></div>
     <h3 class="ah-h">Get it working</h3><div class="cs-items ah-items">${part('work')}</div>
     ${(y => (y ? `<h3 class="ah-h">Make it yours</h3><div class="cs-items ah-items">${y}</div>` : ''))(part('yours'))}
+    ${a === 'money' ? mnSetMore() : ''}
     ${links.length ? `<h3 class="ah-h">Connected to</h3><div class="ah-links">${links.map(l => `<button class="ah-link" data-act="ahTab" data-tab="${esc(l.tab)}" id="ahL-${esc(l.k)}"><b>${esc(l.t)}</b><small>${esc(l.s)}</small></button>`).join('')}</div>` : ''}`;
 }
 A.ahSetup = ({ a }) => {
@@ -287,6 +291,11 @@ A.ahSetup = ({ a }) => {
     `${sh('Set up ' + AREA_HELP[a].n)}<div class="sheet-b stack" id="ahSetup">${ahSetupHtml(a)}</div><div class="sheet-f row ah-foot">${ch ? `<button class="link" data-act="ahTour" data-a="${a}">${ic('play')} Show me round</button>` : ''}${ask ? `<button class="link" data-act="ahAsk" data-a="${a}">${ic('spark')} Ask Ember AI how</button>` : ''}</div>`,
   );
 };
+/** the open Setup sheet drawn again, when something it says has changed @param {string} a */
+function ahRedraw(a) {
+  const box = $('#ahSetup');
+  if (box && AH.a === a) box.innerHTML = ahSetupHtml(a);
+}
 /* a row opens its editor; when that editor is closed the Setup sheet is not reopened, but the ring in the header
    has caught up with what was saved */
 A.ahGo = (d, el) => {

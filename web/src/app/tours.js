@@ -636,7 +636,7 @@ export const TOURS = {
     },
     {
       id: 'co-money',
-      v: 2,
+      v: 3,
       t: 'Finance',
       s: 'What each client pays, what came in, and who renews soon.',
       mins: 2,
@@ -644,16 +644,28 @@ export const TOURS = {
       area: 'money',
       steps: [
         {
-          at: 'money.live',
+          at: 'money.tabs',
           go: 'co.money',
-          t: 'What is switched on',
-          s: 'Each way money reaches you, in a word. Payments you log count from day one; card payments say Live only once Stripe says your account can take them.',
+          t: 'Three questions, three tabs',
+          s: 'Who has paid, who is ending and how it is going. These are sample figures, made up and never counted.',
+        },
+        {
+          at: 'money.month',
+          go: 'co.money',
+          t: 'Tick off who has paid',
+          s: 'Everything owed this month in one list, late ones marked. Press Paid when the money is in and it is logged for you.',
+        },
+        {
+          at: 'money.renew',
+          go: 'co.moneyRenew',
+          t: 'Renew before it ends',
+          s: 'Every term with an end, soonest first. Renew, extend, come back to it later or note that they are not carrying on.',
         },
         {
           at: 'money.figs',
-          go: 'co.money',
-          t: 'Where it stands',
-          s: 'What came in this month, what is owed and who renews, counted from what you logged. This month ticks off what is due with one press each.',
+          go: 'co.moneyResults',
+          t: 'How it is going',
+          s: 'What came in and what recurs, then by client, by package and every payment, with an export for your accountant.',
         },
         {
           at: 'client.term',
@@ -665,7 +677,7 @@ export const TOURS = {
           at: 'area.how',
           go: 'co.money',
           t: 'How this works and Set up',
-          s: 'How this works brings this back at any time. Set up beside it adds a fee for each client and a payment, and ticks each once it is saved.',
+          s: 'How this works brings this back at any time. Set up beside it holds what you do once: fees, your payment details, card payments and past payments from a file.',
         },
       ],
     },

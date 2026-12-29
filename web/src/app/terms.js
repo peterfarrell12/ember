@@ -849,7 +849,7 @@ export function termLines(part, d, cash, fmtDay = s => s) {
 }
 
 /* ---------- B4: by offer. Sales keeps the list of offers; a term names one by its id, so a name changed in Sales
-   is the name here. A term naming no offer, or one since removed, is under "No offer", so the rows add up. ---------- */
+   is the name here. A term naming no offer, or one since removed, is under "No package", so the rows add up. ---------- */
 /**
  * @param {Term[]} terms @param {{ id: string, n: string }[]} offers @param {string} d @param {string} from @param {string} to
  * @returns {{ id: string, n: string, clients: number, month: Record<string, number>, rate: { v: number, n: number } | null }[]}
@@ -872,7 +872,7 @@ export function byOffer(terms, offers, d, from, to) {
     }
     rows.push({
       id,
-      n: id ? /** @type {string} */ (names.get(id)) : 'No offer',
+      n: id ? /** @type {string} */ (names.get(id)) : 'No package',
       clients: new Set(on.map(t => t.client_ref)).size,
       month,
       rate: renewalRate(ts, from, to),

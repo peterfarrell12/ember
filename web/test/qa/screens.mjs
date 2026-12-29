@@ -39,6 +39,26 @@ const click = (selector, before) => async pg => {
   await tap(pg, selector);
 };
 
+// Finance reads the coach's terms from the server, so in this device-only mode an empty stand-in answers for it
+// (window.__termStand) and the three tabs are looked at on the sample it offers
+const finance = v => async pg => {
+  await pg.evaluate(() => {
+    const none = () => [];
+    window.__termStand = window.__termStand || {
+      client_terms_mine: none,
+      money_ledger: none,
+      money_owed: none,
+      money_owed_ahead: none,
+      money_offers: none,
+    };
+  });
+  await act(pg, 'tab', { tab: 'money' });
+  await settle(pg, 300);
+  if (!v) return;
+  if (!(await pg.locator('#mnSampleBar').count())) await act(pg, 'mnSample');
+  await act(pg, 'mnOpen', { v });
+};
+
 export const COACH_SCREENS = [
   // Dashboard
   {
@@ -190,9 +210,62 @@ export const COACH_SCREENS = [
   {
     id: 'money',
     area: 'Business',
-    name: 'Money, on a page of its own (web only)',
-    go: tab('money'),
-    files: ['08vu-business.js', '08vz-areas.js', 'business.css'],
+    name: 'Finance, before anything is set (web only)',
+    go: finance(''),
+    files: [
+      '08vy-moneytabs.js',
+      '08vy-money.js',
+      '08vy-moneyc.js',
+      '08vy-moneyd.js',
+      '08vz-areahelp.js',
+      'terms.js',
+      'money.css',
+    ],
+  },
+  {
+    id: 'money-month',
+    area: 'Business',
+    name: 'Finance: This month (sample)',
+    go: finance('month'),
+    files: [
+      '08vy-moneytabs.js',
+      '08vy-money.js',
+      '08vy-moneyc.js',
+      '08vy-moneyd.js',
+      '08vz-areahelp.js',
+      'terms.js',
+      'money.css',
+    ],
+  },
+  {
+    id: 'money-renew',
+    area: 'Business',
+    name: 'Finance: Renewals (sample)',
+    go: finance('renew'),
+    files: [
+      '08vy-moneytabs.js',
+      '08vy-money.js',
+      '08vy-moneyc.js',
+      '08vy-moneyd.js',
+      '08vz-areahelp.js',
+      'terms.js',
+      'money.css',
+    ],
+  },
+  {
+    id: 'money-results',
+    area: 'Business',
+    name: 'Finance: Results (sample)',
+    go: finance('results'),
+    files: [
+      '08vy-moneytabs.js',
+      '08vy-money.js',
+      '08vy-moneyc.js',
+      '08vy-moneyd.js',
+      '08vz-areahelp.js',
+      'terms.js',
+      'money.css',
+    ],
   },
   {
     id: 'team',

@@ -253,7 +253,8 @@ try {
     cmdClose = cmd.close ? nOf(cmd.close) : undefined;
 
   /* ---------- Money ---------- */
-  await act(pg, 'tab', { tab: 'money' });
+  // the figures and every payment are under Results
+  await act(pg, 'mnOpen', { v: 'results' });
   await settle(pg, 1200);
   await shot('money');
   const money = (await words(pg, '#mnPage')) || (await words(pg, '#main')) || '';

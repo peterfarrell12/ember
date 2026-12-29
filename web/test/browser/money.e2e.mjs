@@ -25,6 +25,11 @@ const step = async (name, run) => {
     ]);
   }
 };
+// Finance is three tabs: This month (month), Renewals (renew) and Results (results)
+const ftab = async (pg, v) => {
+  await pg.click(`#mnTabs [data-v="${v}"]`);
+  await settle(pg, 300);
+};
 const billing = async (pg, id) => {
   await act(pg, 'coClient', { id });
   await settle(pg, 500);
@@ -186,6 +191,9 @@ await step('the Money page lists one ledger: a sale names its lead, the tiles co
   });
   await desk.click('.sb-i[data-tab="money"]');
   await settle(desk, 800);
+  assert.match(await desk.innerText('#mnIn'), /€1,100/);
+  assert.match(await desk.innerText('#mnPaid'), /Orla Kane/, 'who paid this month');
+  await ftab(desk, 'results');
   assert.match(await desk.innerText('#mnCash'), /€1,100/);
   const t = await desk.innerText('#mnPays');
   assert.match(t, /Orla Kane/, 'a sale with no client yet is named by its lead');
@@ -208,15 +216,19 @@ await step('an empty Money page offers the sample, and the sample is marked Samp
   await dk.click('#mnSampleOn');
   await settle(dk, 500);
   assert.equal(await dk.locator('#mnSampleBar').count(), 1);
+  assert.equal(await dk.locator('#mnTabs [role="tab"]').count(), 3, 'three tabs');
+  assert.match(await dk.innerText('#mnMonthCard'), /Sample/);
+  assert.equal(await dk.locator('[data-act="mnTick"]').count(), 0, 'nothing to press on made-up figures');
+  await ftab(dk, 'results');
   assert.match(await dk.innerText('#mnTiles'), /Sample/);
-  assert.ok((await dk.locator('#mnRenew').count()) === 1, 'renewals are drawn');
-  // B4: by offer, from the two made-up offers, and the clients in it add up to the By client table's open terms
   const offer = await dk.innerText('#mnByOffer');
-  assert.match(offer, /By offer[\s\S]*Sample[\s\S]*12 weeks of coaching[\s\S]*Monthly coaching/);
+  assert.match(offer, /By package[\s\S]*Sample[\s\S]*12 weeks of coaching[\s\S]*Monthly coaching/);
   const n = await dk.$$eval('#mnByOffer .mn-tr [data-h="Clients now"]', els =>
     els.reduce((a, e) => a + Number(e.textContent), 0),
   );
-  assert.ok(n >= 1, 'clients counted by offer');
+  assert.ok(n >= 1, 'clients counted by package');
+  await ftab(dk, 'renew');
+  assert.ok((await dk.locator('#mnRenew').count()) === 1, 'renewals are drawn');
 });
 await step('a renewal outcome on a sample client: Renewed settles that term, kept on this device', async () => {
   const btn = dk.locator('#mnRenew [data-act="mnOutcome"]').first();
@@ -231,7 +243,19 @@ await step('a renewal outcome on a sample client: Renewed settles that term, kep
   await settle(dk, 400);
   assert.equal(await dk.locator(`[data-act="mnOutcome"][data-id="${id}"]`).count(), 0, 'it is no longer to settle');
 });
+await step('Renew asks who, soonest first, and opens the same sheet', async () => {
+  await dk.click('#mnRenewB');
+  await settle(dk, 300);
+  const who = dk.locator('#mnRenewS [data-act="mnRenewGo"]');
+  assert.ok((await who.count()) >= 1, 'someone still to settle');
+  await who.first().click();
+  await settle(dk, 400);
+  assert.equal(await dk.locator('#mnOutB').count(), 1);
+  await act(dk, 'close');
+  await settle(dk, 200);
+});
 await step('Export offers payments and terms as spreadsheets', async () => {
+  await ftab(dk, 'results');
   await dk.click('#mnExportB');
   await settle(dk, 300);
   assert.equal(await dk.locator('[data-act="mnCsv"]').count(), 2);
@@ -292,6 +316,8 @@ await step(
     const file =
       'Date,Description,Paid out,Paid in\n03/11/2026,AOIFE BYRNE,,100.00\n04/11/2026,TESCO STORES,42.10,\n05/11/2026,Someone Else,,60.00\n';
     const bring = async () => {
+      await dk.click('#ahSetBtn');
+      await settle(dk, 300);
       await dk.click('#mnImportB');
       await settle(dk, 200);
       const [fc] = await Promise.all([dk.waitForEvent('filechooser'), dk.click('#mniPick')]);
@@ -323,7 +349,7 @@ await step(
 await step('no errors on the second computer', async () => assert.deepEqual(dk.qaErrors, []));
 
 const m2 = await coachPage(br, s.url, { width: 1440 });
-await step('round two: the strip says what is switched on, and card payments wait without a date', async () => {
+await step('Set up says what is switched on, and card payments wait without a date', async () => {
   await m2.evaluate(() => {
     const d = new Date(),
       day = n => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10),
@@ -375,20 +401,27 @@ await step('round two: the strip says what is switched on, and card payments wai
   });
   await m2.click('.sb-i[data-tab="money"]');
   await settle(m2, 900);
-  const live = await m2.innerText('#mnLive');
-  assert.match(live, /Payments you log\s*Live/);
-  assert.match(live, /Card payments in Ember\s*Not open yet/);
-  assert.match(live, /Your payment details\s*Not set/);
-  assert.match(await m2.innerText('#mnCardsLine'), /not switched on yet/);
+  assert.equal(await m2.locator('#mnPage #ahSetBtn').count(), 1, 'set-up is one button');
+  await m2.click('#ahSetBtn');
+  await settle(m2, 400);
+  const live = await m2.innerText('#ahSetup');
+  assert.match(live, /Your payment details[\s\S]*Add them/);
+  assert.match(live, /Clients who see their term[\s\S]*Choose/);
+  assert.match(live, /Card payments in Ember\s*Not switched on yet[\s\S]*Not open yet/);
+  assert.match(live, /Bring in past payments[\s\S]*See it with sample figures/);
+  await m2.click('#ahR-cards');
+  await settle(m2, 300);
+  assert.match(await m2.innerText('#mnCardsB'), /not switched on yet/);
+  await act(m2, 'close');
+  await settle(m2, 200);
   assert.equal(await m2.locator('#bzMoney').count(), 0, 'the old card with its empty lines is gone');
-  assert.equal(await m2.locator('[data-tour="money.live"]').count(), 1);
+  assert.equal(await m2.locator('[data-tour="money.tabs"]').count(), 1);
+  assert.match(await m2.innerText('#mnTabs [data-v="month"]'), /1/, 'the tab says one is late');
 });
 await step(
   'This month: a late fee ticked off with one press is logged as typed in, and Undo takes it back',
   async () => {
     assert.match(await m2.innerText('#mnMonthCard'), /1 to tick off, 1 late\b/);
-    await m2.click('#mnMonthB');
-    await settle(m2, 300);
     assert.match(await m2.innerText('#mnMonthS'), /Aoife Byrne[\s\S]*late, due[\s\S]*€80/);
     await m2.selectOption('#mnMonthHow', 'revolut');
     await m2.click('#mnMonthS [data-act="mnTick"]');
@@ -404,8 +437,6 @@ await step(
     await settle(m2, 600);
     assert.deepEqual(await m2.evaluate(() => window.__mnDropped), ['np0']);
     assert.match(await m2.innerText('#mnMonthS'), /Aoife Byrne/, 'back to tick off');
-    await act(m2, 'close');
-    await settle(m2, 200);
   },
 );
 await step('Coming in: the next 30 days by week, marked Expected', async () => {
@@ -414,8 +445,10 @@ await step('Coming in: the next 30 days by week, marked Expected', async () => {
   assert.match(c, /€80/);
   assert.equal(await m2.locator('#mnComing .mn-wk').count(), 5);
 });
-await step('your payment details: an http link is refused, an https one kept, and the strip says Set', async () => {
-  await m2.click('#mnLive [data-k="how"]');
+await step('your payment details: an http link is refused, an https one kept, and Set up says Done', async () => {
+  await m2.click('#ahSetBtn');
+  await settle(m2, 300);
+  await m2.click('#ahR-how');
   await settle(m2, 300);
   await m2.fill('#mnHowT', 'Revolut @coachaoife');
   await m2.fill('#mnHowU', 'http://pay.example');
@@ -425,7 +458,10 @@ await step('your payment details: an http link is refused, an https one kept, an
   await m2.fill('#mnHowU', 'https://revolut.me/coachaoife');
   await act(m2, 'mnHowSave');
   await settle(m2, 400);
-  assert.match(await m2.innerText('#mnLive'), /Your payment details\s*Set/);
+  await m2.click('#ahSetBtn');
+  await settle(m2, 300);
+  assert.match(await m2.innerText('#ahR-how'), /Your payment details[\s\S]*Done/);
+  await act(m2, 'close');
 });
 await step('no errors on the third computer', async () => assert.deepEqual(m2.qaErrors, []));
 
@@ -523,19 +559,23 @@ await step('wave C: with card payments live, a client at risk is counted, and St
   }, bk);
   await m3.click('.sb-i[data-tab="money"]');
   await settle(m3, 900);
+  await ftab(m3, 'renew');
   const risk = await m3.innerText('#mndRisk');
   assert.match(risk, /Brian Kelly[\s\S]*A payment looks missed/);
   assert.match(risk, /Nobody is told, and Ember AI is not asked/);
+  await m3.click('#ahSetBtn');
+  await settle(m3, 300);
   await m3.click('#mndStripe [data-act="mndMoney"]');
   await settle(m3, 400);
   const st = await m3.innerText('#mndStripe');
   assert.match(st, /Disputed €99[\s\S]*Needs an answer/);
   assert.match(st, /€150/);
   assert.match(st, /Available €40/);
+  await act(m3, 'close');
+  await settle(m3, 200);
 });
 await step('wave C: a late fee is asked for by card from This month, and the link is shown to copy', async () => {
-  await m3.click('#mnMonthB');
-  await settle(m3, 300);
+  await ftab(m3, 'month');
   await m3.click('#mnMonthS [data-act="mndAskTerm"]');
   await settle(m3, 400);
   assert.match(await m3.inputValue('#mndUrl'), /abcDEF123/);
@@ -546,10 +586,17 @@ await step('wave C: a late fee is asked for by card from This month, and the lin
   assert.equal(calls[0][1].amount, undefined, "the amount is the server's, never sent by the app");
   await act(m3, 'close');
   await settle(m3, 200);
+});
+await step("a client's name in a row opens their own term, and Back returns to Finance", async () => {
+  await m3.click('#mnMonthL .mn-nm');
+  await settle(m3, 500);
+  assert.equal(await m3.locator('#trmCard').count(), 1);
   await act(m3, 'close');
-  await settle(m3, 200);
+  await settle(m3, 400);
+  assert.equal(await m3.locator('#mnMonthL').count(), 1);
 });
 await step('wave C: a card payment is given back in part; a typed one has a receipt, never a Give back', async () => {
+  await ftab(m3, 'results');
   assert.equal(await m3.locator('#mnPays [data-act="mndBack"]').count(), 1);
   assert.equal(await m3.locator('#mnPays [data-act="mndReceipt"]').count(), 1);
   await m3.click('#mnPays [data-act="mndBack"]');
@@ -580,7 +627,11 @@ await step("wave C: without Stripe's yes nothing of it is drawn, and a term card
   await settle(m3, 300);
   await m3.click('.sb-i[data-tab="money"]');
   await settle(m3, 800);
+  await m3.click('#ahSetBtn');
+  await settle(m3, 300);
   assert.equal(await m3.locator('#mndStripe').count(), 0);
+  await act(m3, 'close');
+  await settle(m3, 200);
   assert.equal(await m3.locator('[data-act="mndBack"]').count(), 0);
   assert.equal(await m3.locator('[data-act="mndAskTerm"]').count(), 0);
   assert.equal(await m3.locator('#mnPays [data-act="mndReceipt"]').count(), 1, 'a receipt needs nothing switched on');
@@ -613,29 +664,24 @@ await step('the Money page at 320 in the dark: the sample fits and nothing runs 
   await settle(ph, 300);
   await act(ph, 'mnOpen');
   await settle(ph, 800);
-  // round one: the phone's header is More and Log a payment, and fits
-  assert.equal(await ph.locator('#mnMoreB').count(), 1);
   const head = await ph.evaluate(
     () =>
       [...document.querySelectorAll('#mnPage .ah-bar *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
         .length,
   );
   assert.equal(head, 0, 'the header fits at 320');
-  await ph.click('#mnMoreB');
-  await settle(ph, 300);
-  assert.match(
-    await ph.innerText('#mnMoreS'),
-    /This month[\s\S]*Bring in past payments[\s\S]*Export[\s\S]*Your payment details/,
-  );
-  await act(ph, 'close');
-  await settle(ph, 200);
   if (await ph.locator('#mnSampleOn').count()) await ph.click('#mnSampleOn');
   await settle(ph, 500);
-  const wide = await ph.evaluate(
-    () =>
-      [...document.querySelectorAll('#mnBody *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length,
-  );
-  assert.equal(wide, 0);
+  for (const v of ['month', 'renew', 'results']) {
+    await ftab(ph, v);
+    const wide = await ph.evaluate(
+      () =>
+        [...document.querySelectorAll('#mnBody *, #mnPage .ah-bar *')].filter(
+          e => e.getBoundingClientRect().right > innerWidth + 1,
+        ).length,
+    );
+    assert.equal(wide, 0, v);
+  }
   assert.deepEqual(ph.qaErrors, []);
 });
 
@@ -662,6 +708,7 @@ await step('B3: a pack used up joins Needs a look, with no price beside it', asy
   await settle(dk, 200);
   await dk.click('.sb-i[data-tab="money"]');
   await settle(dk, 600);
+  await ftab(dk, 'month');
   const row = dk.locator('#mnNeeds [data-k="pk-renew"]');
   assert.equal(await row.count(), 1);
   assert.match(await row.innerText(), /Aoife Byrne[\s\S]*Pack used up/);
