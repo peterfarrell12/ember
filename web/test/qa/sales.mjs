@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 import { act, settle } from './boot.mjs';
 import { local, until, closeSheets, text } from './local.mjs';
 
+// this pass walks the older Sales, for as long as ?try=off goes back to it
+process.env.EMBER_OLDER_SALES = '1';
+
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;

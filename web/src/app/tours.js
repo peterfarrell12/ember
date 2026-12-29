@@ -535,7 +535,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 5,
+      v: 6,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,

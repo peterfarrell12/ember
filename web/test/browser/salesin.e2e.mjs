@@ -8,6 +8,9 @@
 import assert from 'node:assert/strict';
 import { serve, browser, coachPage, act } from '../qa/boot.mjs';
 
+// this file holds the older Sales to what it does, for as long as ?try=off goes back to it
+process.env.EMBER_OLDER_SALES = '1';
+
 const seed = { content: `window.__salesStand = ${JSON.stringify({ leads: 'people' })};` };
 const s = await serve(8824),
   br = await browser(),

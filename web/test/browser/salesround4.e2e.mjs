@@ -6,6 +6,9 @@
 import assert from 'node:assert/strict';
 import { serve, browser, coachPage, mePage, act, settle } from '../qa/boot.mjs';
 
+// this file holds the older Sales to what it does, for as long as ?try=off goes back to it
+process.env.EMBER_OLDER_SALES = '1';
+
 const ago = h => new Date(Date.now() - h * 36e5).toISOString();
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const lead = (id, first, src, kind, more = {}) => ({

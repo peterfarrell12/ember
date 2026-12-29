@@ -2,8 +2,8 @@
    Three tabs: Leads, as a table or a board (a list on a phone), with a person opening beside the list; Calls, with
    the booking link at the top; Results, one report. The rules are in salesnew.js; everything saved, asked or drawn
    for one person (the sale, forms, the call screen, Ember AI's drafts) is the piece that was already there.
-   Behind a switch until the owner has tried it: FEATURES.salesNew, or this device's own choice (?try=sales in the
-   address, ?try=off to go back, or the last line of the settings menu).
+   On for everyone since 29 December 2026 (FEATURES.salesNew). One device can go back to the older Sales with
+   ?try=off in the address and forward again with ?try=sales, until the older screens are taken out.
    State: SNW, for the visit only. */
 const SNW = {
   chip: 'all',
@@ -42,12 +42,12 @@ A.snTurn = ({ on }) => {
   closeAll();
   toast(on ? 'The new Sales is on, on this device.' : 'Back to the older Sales, on this device.');
 };
-/* the row an Ember admin has under Settings, Account, until everyone has it */
+/* the row an Ember admin has under Settings, Account, until the older Sales is taken out */
 const snAdminRow = () =>
   slOn() && slnAdminOn()
     ? stLink(
         'snTurn',
-        snOn() ? 'Go back to the older Sales' : 'Try the new Sales',
+        snOn() ? 'Go back to the older Sales' : 'Back to the new Sales',
         'On this device only. Nothing you have saved changes',
         'Admin',
         snOn() ? '' : 'data-on="1"',
