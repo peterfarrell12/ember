@@ -583,11 +583,11 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-g');
-    // in a month's last days there is nothing left in it to drag, so look at the next one
+    // in a month's last week there may be no session left in it to drag, so the next month is used
     const now = new Date();
-    if (new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() < 7)
+    if (now.getDate() > new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - 7)
       await pg.click('[data-act="cvCalNav"][data-n="1"]');
-    await pg.waitForSelector('#cvCal .cal-c:not(.out) [data-drag]');
+    await pg.waitForSelector('#cvCal .cal-c [data-drag]');
     // the last session inside this month: one in the grey days of next month has no free day after it here
     const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
