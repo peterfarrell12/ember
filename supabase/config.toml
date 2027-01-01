@@ -502,3 +502,7 @@ verify_jwt = false
 # their token, which the function checks
 [functions.connect]
 verify_jwt = false
+
+# Ember as a connector: no sign-in, the key at the end of the address is checked by the database
+[functions.mcp]
+verify_jwt = false
