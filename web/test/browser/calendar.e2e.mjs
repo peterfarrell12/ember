@@ -116,7 +116,11 @@ try {
   await step('a sample client has a sample month of things set, done and missed', async () => {
     assert.ok((await pg.locator('#cvCal .cal-ch.co').count()) >= 6, 'items on the days');
     assert.ok((await pg.locator('#cvCal .cal-ch.co.done').count()) >= 1, 'some done');
+    // the count is of days gone by in the month shown, so early in a month it is read on the month before
+    const early = !/Done of what you set/.test(await text(pg, '#calStats')) && new Date().getDate() < 8;
+    if (early) await pg.click('[data-act="cvCalNav"][data-n="-1"]');
     assert.match(await text(pg, '#calStats'), /\d+ of \d+ \| Done of what you set/);
+    if (early) await pg.click('[data-act="cvCalNav"][data-n="1"]');
     assert.match(await text(pg, '#cvCal'), /sample client[\s\S]*sent to nobody/);
     await shot(pg, 'cal-month');
   });
@@ -180,9 +184,9 @@ try {
   await step('dragging an item to another day moves it; with Ctrl it is copied', async () => {
     const k3 = plus(today(), 3),
       chip = pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co[draggable="true"]`, { hasText: 'Run, 25 min' });
-    // the day it goes to can be a row further down, below the window on some days of the week: a drag does not
-    // scroll the page, so bring that row into view first
-    await pg.locator(`.cal-c[data-d="${k3}"]`).scrollIntoViewIfNeeded();
+    // the day it goes to can be a row further down, below the window or under the check-in bar at its foot on some
+    // days of the week: a drag does not scroll the page, so bring that row to the middle first
+    await pg.locator(`.cal-c[data-d="${k3}"]`).evaluate(el => el.scrollIntoView({ block: 'center' }));
     await chip.dragTo(pg.locator(`.cal-c[data-d="${k3}"]`));
     await pg.waitForSelector('.toast >> text=/Moved to/');
     assert.equal(await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count(), 0);

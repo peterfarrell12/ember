@@ -191,7 +191,7 @@ try {
       await pg.click('.ckr-min');
       await pg.waitForSelector('#ckrDock .ckr-bar');
       assert.equal(await pg.locator('#ckrBody').count(), 0);
-      assert.match(await text(pg, '#ckrDock'), /Check-in, \d+ \w+ \| Reply started \| Open/);
+      assert.match(await text(pg, '#ckrDock'), /Check-in, \d+ \w+( \d{4})? \| Reply started \| Open/);
       await shot(pg, 'desk-review-min');
       await pg.click('#ckrDock .ckr-bar');
       await pg.waitForSelector('#ckrBody');
